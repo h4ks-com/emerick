@@ -104,6 +104,7 @@ struct MidiClip {
     // own length, and the clip loops only while loopLength is longer.
     Ticks loopLength = 0;
     std::string name;
+    nlohmann::json data;  // owned by the plugin of the track kind, such as a drummer region's settings
 
     bool operator==(const MidiClip&) const = default;
 };

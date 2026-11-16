@@ -67,8 +67,21 @@ TEST_CASE("catalog.export writes the libraries, plugins and cartridges as JSON")
     CHECK(exported.at("libraries").size() == curatedLibraries().size());
     CHECK(exported.at("libraries")[0].at("programs")[0].at("gmSounds")[0] == "Acoustic Grand Piano");
     CHECK(exported.at("soundFont").at("name") == "GeneralUser GS v2.0.3");
+    CHECK(exported.at("drumPatterns").at("license") == "CC-BY-4.0");
     CHECK(exported.at("cartridges").size() > 0);
     CHECK(std::ranges::contains(exported.at("plugins"), Json("org.emerick.sampler"),
                                 [](const Json& plugin) { return plugin.at("id"); }));
     CHECK(rig.run("catalog.export") == exported);
+}
+
+TEST_CASE("project.credits credits the Groove MIDI Dataset only while a Drummer plays") {
+    CreditsRig rig;
+    CHECK(rig.run("project.credits").at("drumPatterns").empty());
+    model::Track track;
+    track.kind = "midi";
+    track.instrument = model::PluginSlot{.pluginId = kDrummerPluginId};
+    rig.controller->project().addTrack(std::move(track));
+    const Json credits = rig.run("project.credits");
+    REQUIRE(credits.at("drumPatterns").size() == 1);
+    CHECK(credits.at("drumPatterns")[0].at("license") == "CC-BY-4.0");
 }

@@ -17,6 +17,8 @@ struct Meter {
     bool operator==(const Meter&) const = default;
 };
 
+Ticks ticksPerBar(Meter meter);
+
 // Bars and beats count from 1, ticks from 0, as musicians and Logic write them.
 struct BarBeatTick {
     int bar = 1;

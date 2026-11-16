@@ -11,3 +11,8 @@ https://github.com/asb2m10/dexed/tree/v1.0.1
 Airwindows Consolidated d013e10, GPL-3.0 as built with JUCE, MIT for its own sources
 https://github.com/baconpaul/airwin2rack/tree/d013e1024141a93c2dd2dff88692cf6adb4d0573
 https://github.com/baconpaul/airwin2rack/blob/d013e1024141a93c2dd2dff88692cf6adb4d0573/LICENSE.md
+
+The Drummer plays drum patterns from the Groove MIDI Dataset 1.0.0 by Google Magenta, CC BY 4.0, which Emerick cut
+into bars and fills and scored.
+https://magenta.tensorflow.org/datasets/groove
+https://creativecommons.org/licenses/by/4.0/

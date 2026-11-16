@@ -3,6 +3,7 @@
 #include <random>
 #include <vector>
 
+#include "emerick/core/swing.hpp"
 #include "emerick/model/document.hpp"
 
 namespace emerick::model {
@@ -25,11 +26,11 @@ MidiClip unrolled(const MidiClip& clip);
 // same tick.
 std::vector<MidiEvent> clipEvents(const MidiClip& clip);
 
-inline constexpr double kStraightSwing = 50.0;
-inline constexpr double kMaxSwing = 100.0;
+using core::kMaxSwing;
+using core::kStraightSwing;
 
-// Moves at toward its nearest grid step by strength, from 0 (unchanged) to 1 (on the grid). Swing from 0 to 100 places
-// every odd step at swing / 50 grid steps after the step before it: 50 is straight, 66.7 a triplet feel and 75 dotted.
+// Moves at toward its nearest grid step, swung as core::swingOffset swings it, by strength, from 0 (unchanged) to 1
+// (on the grid).
 Ticks quantized(Ticks at, Ticks grid, double strength, double swing = kStraightSwing);
 
 // The largest random change humanize makes to a note.

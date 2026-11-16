@@ -17,11 +17,10 @@ namespace {
 using core::Ticks;
 using yamaha::Section;
 
-// A block that starts more than this far from where the last one ended follows a locate or a cycle jump.
-constexpr double kJumpTolerance = 1.0;
+using clap_support::kFrameEpsilon;
+using clap_support::kJumpTolerance;
+
 constexpr std::size_t kCapacity = 4096;
-// The host's beat positions carry rounding, so a loop end a hair past a frame still lands on it.
-constexpr double kFrameEpsilon = 1e-6;
 
 Ticks floorTo(Ticks value, Ticks unit) { return (value >= 0 ? value / unit : -((-value + unit - 1) / unit)) * unit; }
 

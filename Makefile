@@ -97,6 +97,7 @@ e2e: docker-build
 
 service-check:
 	cd service && uv sync --frozen && uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest
+	cd tools/drummer && uv sync --frozen && uv run ruff format --check . && uv run ruff check .
 
 service-run: build
 	@bin=$(CURDIR)/build/dev/app/emerick; [ -x $$bin ] || bin=$$bin.app/Contents/MacOS/emerick; \

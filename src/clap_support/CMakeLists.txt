@@ -1,0 +1,3 @@
+add_library(emerick_clap_support INTERFACE)
+target_include_directories(emerick_clap_support INTERFACE include)
+target_link_libraries(emerick_clap_support INTERFACE emerick_core clap)

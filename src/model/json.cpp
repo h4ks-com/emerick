@@ -166,7 +166,8 @@ MidiClip midiClipFromJson(const nlohmann::json& json) {
                   {},
                   json.value("muted", false),
                   json.value("loopLength", Ticks{0}),
-                  json.value("name", std::string{})};
+                  json.value("name", std::string{}),
+                  json.value("data", nlohmann::json{})};
     const auto notes = json.find("notes");
     if (notes == json.end()) {
         gatherNotes(clip);
@@ -205,33 +206,37 @@ constexpr std::array kClipTypes{
 static_assert(kClipTypes.size() == std::variant_size_v<Clip>);
 
 nlohmann::json clipToJson(const Clip& clip) {
-    nlohmann::json json =
-        std::visit(core::Overloaded{[](const AudioClip& audio) -> nlohmann::json {
-                                        return {{"id", audio.id.value},
-                                                {"start", audio.start},
-                                                {"length", audio.length},
-                                                {"sourceOffset", audio.sourceOffset},
-                                                {"file", audio.file},
-                                                {"gainDb", audio.gainDb},
-                                                {"fadeIn", audio.fadeIn},
-                                                {"fadeOut", audio.fadeOut},
-                                                {"fadeInShape", core::fadeShapeId(audio.fadeInShape)},
-                                                {"fadeOutShape", core::fadeShapeId(audio.fadeOutShape)},
-                                                {"fadeInCurve", audio.fadeInCurve},
-                                                {"fadeOutCurve", audio.fadeOutCurve},
-                                                {"muted", audio.muted}};
-                                    },
-                                    [](const MidiClip& midi) -> nlohmann::json {
-                                        return {{"id", midi.id.value},
-                                                {"start", midi.start},
-                                                {"length", midi.length},
-                                                {"events", midi.events},
-                                                {"notes", midi.notes | std::views::transform(noteToJson) |
-                                                              std::ranges::to<nlohmann::json::array_t>()},
-                                                {"muted", midi.muted},
-                                                {"loopLength", midi.loopLength}};
-                                    }},
-                   clip);
+    nlohmann::json json = std::visit(
+        core::Overloaded{[](const AudioClip& audio) -> nlohmann::json {
+                             return {{"id", audio.id.value},
+                                     {"start", audio.start},
+                                     {"length", audio.length},
+                                     {"sourceOffset", audio.sourceOffset},
+                                     {"file", audio.file},
+                                     {"gainDb", audio.gainDb},
+                                     {"fadeIn", audio.fadeIn},
+                                     {"fadeOut", audio.fadeOut},
+                                     {"fadeInShape", core::fadeShapeId(audio.fadeInShape)},
+                                     {"fadeOutShape", core::fadeShapeId(audio.fadeOutShape)},
+                                     {"fadeInCurve", audio.fadeInCurve},
+                                     {"fadeOutCurve", audio.fadeOutCurve},
+                                     {"muted", audio.muted}};
+                         },
+                         [](const MidiClip& midi) -> nlohmann::json {
+                             nlohmann::json written{{"id", midi.id.value},
+                                                    {"start", midi.start},
+                                                    {"length", midi.length},
+                                                    {"events", midi.events},
+                                                    {"notes", midi.notes | std::views::transform(noteToJson) |
+                                                                  std::ranges::to<nlohmann::json::array_t>()},
+                                                    {"muted", midi.muted},
+                                                    {"loopLength", midi.loopLength}};
+                             if (!midi.data.is_null()) {
+                                 written["data"] = midi.data;
+                             }
+                             return written;
+                         }},
+        clip);
     json["type"] = kClipTypes.at(clip.index()).name;
     if (!clipName(clip).empty()) {
         json["name"] = clipName(clip);

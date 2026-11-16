@@ -37,6 +37,13 @@ Json generalUserCredit() {
             {"url", "https://github.com/mrbumpy409/GeneralUser-GS"}};
 }
 
+Json grooveMidiCredit() {
+    return {{"name", "Groove MIDI Dataset v1.0.0"},
+            {"author", "Google Magenta"},
+            {"license", "CC-BY-4.0"},
+            {"url", "https://magenta.tensorflow.org/datasets/groove"}};
+}
+
 Json stateJson(const model::PluginSlot& slot) {
     return Json::parse(slot.state.begin(), slot.state.end(), nullptr, false);
 }
@@ -66,8 +73,9 @@ public:
         }
         plugins_.try_emplace(slot.pluginId + "/" + plugin.at("format").get<std::string>(), std::move(plugin));
         using Credit = void (CreditList::*)(const model::PluginSlot&);
-        const std::array<std::pair<std::string_view, Credit>, 4> sounds{
+        const std::array<std::pair<std::string_view, Credit>, 5> sounds{
             {{kSamplerPluginId, &CreditList::addSfz},
+             {kDrummerPluginId, &CreditList::addDrumPatterns},
              {kDexedPluginId, &CreditList::addCartridge},
              {kGeneralMidiPluginId, &CreditList::addSoundFont},
              {kVoicesPluginId, &CreditList::addVoice}}};
@@ -84,6 +92,7 @@ public:
                 {"cartridges", values(cartridges_)},
                 {"soundFonts", values(soundFonts_)},
                 {"expansionPacks", expansionPacks_},
+                {"drumPatterns", drumPatterns_ ? Json::array({grooveMidiCredit()}) : Json::array()},
                 {"plugins", values(plugins_)},
                 {"message", std::to_string(libraries_.size()) + " libraries, " + std::to_string(cartridges_.size()) +
                                 " cartridges, " + std::to_string(plugins_.size()) + " plugins"}};
@@ -139,6 +148,8 @@ private:
                                : Json{{"name", std::filesystem::path{path}.filename().string()}, {"path", path}});
     }
 
+    void addDrumPatterns(const model::PluginSlot& /*unused*/) { drumPatterns_ = true; }
+
     void addVoice(const model::PluginSlot& slot) {
         const Json state = stateJson(slot);
         if (std::string pack =
@@ -155,6 +166,7 @@ private:
     std::map<std::string, Json> cartridges_;
     std::map<std::string, Json> soundFonts_;
     std::set<std::string> expansionPacks_;
+    bool drumPatterns_ = false;
     std::map<std::string, Json> plugins_;
 };
 
@@ -174,7 +186,8 @@ void registerCreditActions(Registry& registry, ProjectController& controller, co
              "Lists the credit of every sound the open project plays: libraries [{id, name, description, license, "
              "url, programs}] with the .sfz files used, sfz paths outside any library, DX7 cartridges [{id, name, "
              "license, url, programs}], General MIDI soundFonts [{name, author, license, url} or {name, path}], "
-             "expansionPacks by name, and plugins [{id, name, vendor, format, license}], license only where known.",
+             "expansionPacks by name, drumPatterns with the Groove MIDI Dataset's credit when a Drummer plays, and "
+             "plugins [{id, name, vendor, format, license}], license only where known.",
          .aliases = {"credits", "attribution", "sample licenses"},
          .category = "Project",
          .run = [&controller, &libraries](const Json&) {
@@ -198,7 +211,8 @@ void registerCreditActions(Registry& registry, ProjectController& controller, co
              "Writes every sound Emerick can play as JSON to path, or returns it without path: libraries as "
              "library.list lists them with their programs and General MIDI mappings, plugins as plugins.list lists "
              "them with the license of the ones Emerick ships, the DX7 cartridges Emerick ships with their credits, "
-             "and the General MIDI soundFont's credit.",
+             "the General MIDI soundFont's credit, and the credit of the Groove MIDI Dataset, whose patterns the "
+             "Drummer plays.",
          .aliases = {"export credits", "export libraries", "sound list"},
          .category = "Export",
          .schema = {{"properties", {{"path", {{"type", "string"}, {"description", "the .json file to write"}}}}}},
@@ -207,7 +221,8 @@ void registerCreditActions(Registry& registry, ProjectController& controller, co
                  Json exported{{"libraries", registry.run("library.list").at("libraries")},
                                {"plugins", registry.run("plugins.list").at("plugins")},
                                {"cartridges", shippedCartridgeCredits()},
-                               {"soundFont", generalUserCredit()}};
+                               {"soundFont", generalUserCredit()},
+                               {"drumPatterns", grooveMidiCredit()}};
                  const std::optional<std::string> path = optionalParam<std::string>(params, "path");
                  if (!path) {
                      return exported;

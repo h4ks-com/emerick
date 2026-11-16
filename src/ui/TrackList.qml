@@ -314,6 +314,12 @@ Rectangle {
                         iconName: "arrows-merge"
                         iconColor: Theme.inkDim
                     }
+                    ChromeButton {
+                        objectName: "drummer.add"
+                        visible: Registry.actionInfo("drummer.add").title !== undefined
+                        iconName: "metronome"
+                        iconColor: Theme.inkDim
+                    }
                 }
             }
         }

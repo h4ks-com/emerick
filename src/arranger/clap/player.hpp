@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "emerick/arranger/arranger.hpp"
+#include "emerick/clap_support/device.hpp"
 #include "emerick/core/time.hpp"
 #include "emerick/yamaha/chord.hpp"
 #include "emerick/yamaha/sysex.hpp"
@@ -24,17 +25,7 @@ public:
         std::array<std::uint8_t, 3> bytes{};
     };
 
-    // The host transport at the block's first frame, in core ticks.
-    struct Block {
-        std::uint32_t frames = 0;
-        bool playing = false;
-        double ticks = 0.0;
-        double ticksPerFrame = 0.0;
-        core::Ticks ticksPerBar = core::kTicksPerQuarter * 4;
-        bool looping = false;
-        double loopStart = 0.0;
-        double loopEnd = 0.0;
-    };
+    using Block = clap_support::TransportBlock;
 
     Player();
 

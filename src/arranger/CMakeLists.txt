@@ -6,7 +6,7 @@ emerick_target(emerick_arranger)
 set_target_properties(emerick_arranger emerick_core emerick_yamaha_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(emerick_arranger_device MODULE clap/arranger_plugin.cpp clap/player.cpp)
-target_link_libraries(emerick_arranger_device PRIVATE emerick_arranger clap nlohmann_json::nlohmann_json)
+target_link_libraries(emerick_arranger_device PRIVATE emerick_arranger emerick_clap_support nlohmann_json::nlohmann_json)
 set_target_properties(emerick_arranger_device PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "Emerick Arranger"
     LIBRARY_OUTPUT_DIRECTORY ${emerick_bundled_clap_folder})
 if(APPLE)

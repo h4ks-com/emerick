@@ -24,6 +24,7 @@
 
 #include "emerick/arranger/arranger.hpp"
 #include "emerick/arranger/style.hpp"
+#include "emerick/clap_support/device.hpp"
 #include "emerick/core/base64.hpp"
 #include "emerick/core/midi.hpp"
 #include "emerick/yamaha/sysex.hpp"
@@ -53,10 +54,7 @@ struct Plugin {
     std::vector<std::uint8_t> styleBytes;
     bool published = false;
     std::atomic<bool> autoFill{true};
-    // The main thread hands a new arranger over through pending; the audio thread takes it when retired is empty and
-    // leaves the one it played there.
-    std::atomic<Loaded*> pending{nullptr};
-    std::atomic<Loaded*> retired{nullptr};
+    emerick::clap_support::Handoff<Loaded> handoff;
     // Audio thread only.
     std::unique_ptr<Loaded> current;
     Player player;
@@ -65,18 +63,7 @@ struct Plugin {
 
 Plugin& pluginOf(const clap_plugin* plugin) { return *static_cast<Plugin*>(plugin->plugin_data); }
 
-// CLAP hands every event as its header, and the type in that header says which struct it starts.
-template <typename Event>
-const Event& eventAs(const clap_event_header* header) {
-    return *reinterpret_cast<const Event*>(header);
-}
-
-void freeRetired(Plugin& plugin) { std::unique_ptr<Loaded>{plugin.retired.exchange(nullptr)}.reset(); }
-
-void publish(Plugin& plugin, std::unique_ptr<Loaded> next) {
-    freeRetired(plugin);
-    std::unique_ptr<Loaded>{plugin.pending.exchange(next.release())}.reset();
-}
+using emerick::clap_support::eventAs;
 
 std::optional<std::vector<std::uint8_t>> readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
@@ -156,45 +143,14 @@ void receive(Plugin& plugin, const clap_event_header* header) {
     }
 }
 
-Player::Block blockOf(const Plugin& plugin, const clap_process* process) {
-    Player::Block block{.frames = process->frames_count};
-    const clap_event_transport* transport = process->transport;
-    if (transport == nullptr) {
-        return block;
-    }
-    const auto ticks = [](clap_beattime beats) {
-        return static_cast<double>(beats) * emerick::core::kTicksPerQuarter / CLAP_BEATTIME_FACTOR;
-    };
-    const std::uint32_t flags = transport->flags;
-    const bool timed = (flags & CLAP_TRANSPORT_HAS_TEMPO) != 0 && (flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE) != 0;
-    block.playing = timed && (flags & CLAP_TRANSPORT_IS_PLAYING) != 0;
-    block.ticks = ticks(transport->song_pos_beats);
-    block.ticksPerFrame = transport->tempo / 60.0 * emerick::core::kTicksPerQuarter / plugin.sampleRate;
-    if ((flags & CLAP_TRANSPORT_HAS_TIME_SIGNATURE) != 0 && transport->tsig_denom > 0) {
-        block.ticksPerBar = emerick::core::kTicksPerQuarter * 4 * transport->tsig_num / transport->tsig_denom;
-    }
-    block.looping = (flags & CLAP_TRANSPORT_IS_LOOP_ACTIVE) != 0;
-    block.loopStart = ticks(transport->loop_start_beats);
-    block.loopEnd = ticks(transport->loop_end_beats);
-    return block;
-}
-
-void adoptPending(Plugin& plugin) {
-    if (plugin.retired.load(std::memory_order_acquire) != nullptr) {
-        return;
-    }
-    if (Loaded* next = plugin.pending.exchange(nullptr, std::memory_order_acq_rel)) {
-        plugin.retired.store(plugin.current.release(), std::memory_order_release);
-        plugin.current.reset(next);
-        plugin.host->request_callback(plugin.host);
-    }
-}
-
 clap_process_status process(const clap_plugin* clapPlugin, const clap_process* process) {
     Plugin& plugin = pluginOf(clapPlugin);
-    adoptPending(plugin);
+    if (plugin.handoff.adopt(plugin.current)) {
+        plugin.host->request_callback(plugin.host);
+    }
     Arranger* arranger = plugin.current ? plugin.current->arranger.get() : nullptr;
-    plugin.player.begin(blockOf(plugin, process), arranger, plugin.autoFill.load(std::memory_order_relaxed));
+    plugin.player.begin(emerick::clap_support::transportBlock(process, plugin.sampleRate), arranger,
+                        plugin.autoFill.load(std::memory_order_relaxed));
     const std::uint32_t count = process->in_events->size(process->in_events);
     for (std::uint32_t index = 0; index < count; ++index) {
         receive(plugin, process->in_events->get(process->in_events, index));
@@ -216,33 +172,10 @@ clap_process_status process(const clap_plugin* clapPlugin, const clap_process* p
 std::uint32_t notePortCount(const clap_plugin* /*unused*/, bool /*unused*/) { return 1; }
 
 bool notePortGet(const clap_plugin* /*unused*/, std::uint32_t index, bool isInput, clap_note_port_info* info) {
-    if (index != 0) {
-        return false;
-    }
-    *info = {};
-    info->id = isInput ? 0 : 1;
-    info->supported_dialects = CLAP_NOTE_DIALECT_MIDI;
-    info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
-    std::strncpy(std::data(info->name), isInput ? "Style control" : "Parts", std::size(info->name));
-    return true;
+    return emerick::clap_support::notePort(index, isInput, info, "Style control", "Parts");
 }
 
 const clap_plugin_note_ports kNotePorts{notePortCount, notePortGet};
-
-const clap_plugin_audio_ports kAudioPorts{
-    [](const clap_plugin*, bool) -> std::uint32_t { return 0; },
-    [](const clap_plugin*, std::uint32_t, bool, clap_audio_port_info*) { return false; }};
-
-bool writeAll(const clap_ostream* stream, std::string_view text) {
-    while (!text.empty()) {
-        const std::int64_t count = stream->write(stream, text.data(), text.size());
-        if (count <= 0) {
-            return false;
-        }
-        text.remove_prefix(static_cast<std::size_t>(count));
-    }
-    return true;
-}
 
 bool saveState(const clap_plugin* clapPlugin, const clap_ostream* stream) {
     const Plugin& plugin = pluginOf(clapPlugin);
@@ -252,23 +185,15 @@ bool saveState(const clap_plugin* clapPlugin, const clap_ostream* stream) {
     if (!plugin.styleBytes.empty()) {
         state["data"] = emerick::core::toBase64(plugin.styleBytes);
     }
-    return writeAll(stream, state.dump());
+    return emerick::clap_support::writeAll(stream, state.dump());
 }
 
 bool loadState(const clap_plugin* clapPlugin, const clap_istream* stream) {
-    std::string text;
-    std::array<char, 4096> chunk{};
-    for (;;) {
-        const std::int64_t count = stream->read(stream, chunk.data(), chunk.size());
-        if (count < 0) {
-            return false;
-        }
-        if (count == 0) {
-            break;
-        }
-        text.append(chunk.data(), static_cast<std::size_t>(count));
+    const std::optional<std::string> text = emerick::clap_support::readAll(stream);
+    if (!text) {
+        return false;
     }
-    const Json state = Json::parse(text, nullptr, false);
+    const Json state = Json::parse(*text, nullptr, false);
     if (!state.is_object()) {
         return false;
     }
@@ -290,7 +215,7 @@ bool loadState(const clap_plugin* clapPlugin, const clap_istream* stream) {
     plugin.stylePath = path;
     plugin.styleHash = data.empty() || !hash.empty() ? hash : emerick::arranger::styleHash(data);
     plugin.styleBytes = std::move(data);
-    publish(plugin, loadStyle(plugin));
+    plugin.handoff.publish(loadStyle(plugin));
     plugin.published = true;
     return true;
 }
@@ -360,7 +285,7 @@ const clap_plugin_params kParams{
 
 const void* extension(const clap_plugin* /*unused*/, const char* id) {
     if (std::strcmp(id, std::data(CLAP_EXT_AUDIO_PORTS)) == 0) {
-        return &kAudioPorts;
+        return &emerick::clap_support::kNoAudioPorts;
     }
     if (std::strcmp(id, std::data(CLAP_EXT_NOTE_PORTS)) == 0) {
         return &kNotePorts;
@@ -387,11 +312,7 @@ const clap_plugin_descriptor kDescriptor{CLAP_VERSION_INIT,
                                          "Plays a Yamaha style on the chords and sections of the Style track",
                                          kFeatures.data()};
 
-void destroy(const clap_plugin* clapPlugin) {
-    std::unique_ptr<Plugin> plugin{&pluginOf(clapPlugin)};
-    freeRetired(*plugin);
-    std::unique_ptr<Loaded>{plugin->pending.exchange(nullptr)}.reset();
-}
+void destroy(const clap_plugin* clapPlugin) { std::unique_ptr<Plugin>{&pluginOf(clapPlugin)}.reset(); }
 
 bool activate(const clap_plugin* clapPlugin, double sampleRate, std::uint32_t /*unused*/, std::uint32_t /*unused*/) {
     pluginOf(clapPlugin).sampleRate = sampleRate;
@@ -415,7 +336,7 @@ const clap_plugin* createPlugin(const clap_plugin_factory* /*unused*/, const cla
                       [](const clap_plugin*) {},
                       process,
                       extension,
-                      [](const clap_plugin* clapPlugin) { freeRetired(pluginOf(clapPlugin)); }};
+                      [](const clap_plugin* clapPlugin) { pluginOf(clapPlugin).handoff.freeRetired(); }};
     return &plugin.release()->plugin;
 }
 

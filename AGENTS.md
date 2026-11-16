@@ -9,7 +9,7 @@ Emerick is a small native DAW in C++23 and Qt 6.11 QML. It records and plays aud
 - How code is written (types at the boundary, realtime rules, QML rules, names): `docs/CODE_STYLE.md`
 - Architecture and layer rules: `docs/architecture.md`
 - Visual design tokens and layout: `docs/design.md`
-- Layers: `src/core`, `src/model`, `src/engine` (no Qt), `src/app` (Qt glue, registry, MCP, Lua), `src/ui` (QML), `src/viewer` (the read-only viewer, built for WebAssembly), `src/gm` (the bundled General MIDI CLAP instrument), `src/voices` (the bundled Expansion Voices CLAP instrument), `src/sampler` (the bundled Emerick Sampler CLAP instrument, SFZ through sfizz, no Qt), `src/arranger` (the Yamaha style arranger engine and the bundled Arranger CLAP device, no Qt), `plugins/<name>`, `app/` (executable)
+- Layers: `src/core`, `src/model`, `src/engine` (no Qt), `src/app` (Qt glue, registry, MCP, Lua), `src/ui` (QML), `src/viewer` (the read-only viewer, built for WebAssembly), `src/gm` (the bundled General MIDI CLAP instrument), `src/voices` (the bundled Expansion Voices CLAP instrument), `src/sampler` (the bundled Emerick Sampler CLAP instrument, SFZ through sfizz, no Qt), `src/arranger` (the Yamaha style arranger engine and the bundled Arranger CLAP device, no Qt), `src/drummer` (the drummer engine, its pattern library and the bundled Drummer CLAP device, no Qt), `plugins/<name>`, `app/` (executable)
 - Tests sit next to their module in `tests/`, one Catch2 binary per module
 
 ## Commands (the Makefile is the single interface)
@@ -34,7 +34,7 @@ Emerick is a small native DAW in C++23 and Qt 6.11 QML. It records and plays aud
 - `make viewer-wasm` build the read-only viewer for WebAssembly into `build/viewer-wasm/site`; it installs Qt for WebAssembly and emsdk into `~/.cache/emerick/wasm-toolchain` once
 - `make docker-build` build the image (Qt 6.11, builds the `release` preset, then a slim runtime with the service)
 - `make e2e` build the Docker image and drive the headless app and the service over MCP
-- `make service-check` ruff, pyright strict and pytest for the session service in `service/`
+- `make service-check` ruff, pyright strict and pytest for the session service in `service/`, and ruff for `tools/drummer`
 - `make release VERSION=x.y.z` set the version in `VERSION`, its only home, and commit the bump locally; pushing stays a step you run yourself
 - `make publish` wait for green CI on the pushed `origin/main` and create the GitHub release for `VERSION`; `NOTES` (text or a file) replaces the generated notes
 - `docker run --rm -p 127.0.0.1:8080:8080 emerick` run the Emerick service, which starts one headless app per session (`service/README.md`)

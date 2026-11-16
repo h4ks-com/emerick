@@ -59,7 +59,8 @@ Document sampleDocument() {
                                       {{.pitch = 60, .velocity = 90, .start = 0, .length = 480, .channel = 3}},
                                       false,
                                       0,
-                                      {}});
+                                      {},
+                                      {{"seed", 7}}});
     document.tracks.push_back(track);
     document.tracks.push_back(named("Bass"));
     document.markers = {{.name = "Intro", .at = 0}, {.name = "Chorus", .at = 7680, .color = 3}};

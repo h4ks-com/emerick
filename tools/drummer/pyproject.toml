@@ -1,0 +1,22 @@
+[project]
+name = "emerick-drummer-library"
+version = "1"
+description = "Builds the drum pattern library of Emerick's drummer from the Groove MIDI Dataset"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = ["mido>=1.3"]
+
+[dependency-groups]
+dev = ["ruff>=0.14"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "BLE", "C4", "SIM", "RUF", "PL", "N", "ANN", "S", "PTH", "TRY", "RET"]
+ignore = ["PLR2004", "TRY003", "PLR0913", "S310"]
+

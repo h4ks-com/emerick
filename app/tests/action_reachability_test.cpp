@@ -18,6 +18,7 @@
 #include "emerick/app/script_library.hpp"
 #include "emerick/app/ui_api.hpp"
 #include "emerick/broadcast/plugin.hpp"
+#include "emerick/drummer/plugin.hpp"
 #include "emerick/yamaha/plugin.hpp"
 #include "project_rig.hpp"
 
@@ -88,6 +89,7 @@ void withEveryAction(const std::function<void(const Registry&)>& check) {
     registerTrackPresetActions(rig.registry, *rig.controller, rig.nav, plugins, rig.path("presets"));
     const auto yamaha = emerick::yamaha::registerWith(rig.registry, *rig.controller, rig.nav);
     const auto broadcasts = emerick::broadcast::registerWith(rig.registry, *rig.controller, rig.nav);
+    const auto drummer = emerick::drummer::registerWith(rig.registry, *rig.controller, rig.nav);
     const auto monitors = registerMonitors(rig.registry, *rig.controller, rig.nav);
     const auto libraries = registerLibraries(rig.registry, rig.nav, rig.path("libraries"));
     check(rig.registry);

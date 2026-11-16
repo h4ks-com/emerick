@@ -35,7 +35,9 @@ BarBeatTick BarBeatTick::parse(const std::string& text) {
 
 Ticks TempoMap::ticksPerBeat() const { return kTicksPerQuarter * 4 / meter.denominator; }
 
-Ticks TempoMap::ticksPerBar() const { return ticksPerBeat() * meter.numerator; }
+Ticks ticksPerBar(Meter meter) { return kTicksPerQuarter * 4 / meter.denominator * meter.numerator; }
+
+Ticks TempoMap::ticksPerBar() const { return core::ticksPerBar(meter); }
 
 double TempoMap::ticksToSeconds(Ticks ticks) const {
     return static_cast<double>(ticks) / static_cast<double>(kTicksPerQuarter) * 60.0 / bpm;

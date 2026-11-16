@@ -52,6 +52,7 @@
 #include "emerick/app/ui_api.hpp"
 #include "emerick/app/view_engine.hpp"
 #include "emerick/broadcast/plugin.hpp"
+#include "emerick/drummer/plugin.hpp"
 #include "emerick/engine/plugin.hpp"
 #include "emerick/yamaha/plugin.hpp"
 
@@ -245,6 +246,7 @@ int run(int argc, char** argv) {
     registerTrackPresetActions(registry, controller, nav, plugins, profileSubfolder(profileFolder, "presets"));
     const auto yamaha = emerick::yamaha::registerWith(registry, controller, nav);
     const auto broadcasts = emerick::broadcast::registerWith(registry, controller, nav);
+    const auto drummer = emerick::drummer::registerWith(registry, controller, nav);
     const auto monitors = registerMonitors(registry, controller, nav);
     const auto libraries = registerLibraries(registry, nav, libraryFolder(profileFolder));
     registerCreditActions(registry, controller, *libraries);

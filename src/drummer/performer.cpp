@@ -166,17 +166,38 @@ bool backbeatInEveryBar(const Library& library, const Pattern& pattern) {
     return true;
 }
 
-// A backbeat style in 4/4 plays only grooves with the snare on 2 and 4 in every bar, when it has any.
+bool groundedInEveryBar(const Library& library, const Pattern& pattern) {
+    const auto grounds = [](const Hit& hit) {
+        return !keepsTime(hit.piece) && hit.piece != KitPiece::SnareGhost && hit.piece != KitPiece::Crash &&
+               hit.piece != KitPiece::Crash2;
+    };
+    for (int bar = 0; bar < pattern.bars; ++bar) {
+        const std::vector<Hit>& hits = library.bars[pattern.firstBar + static_cast<std::size_t>(bar)].hits;
+        if (std::ranges::none_of(hits, grounds)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<Candidate> keptWhere(std::vector<Candidate> beats, const auto& keeps) {
+    std::vector<Candidate> kept =
+        beats | std::views::filter([&](const Candidate& candidate) { return keeps(candidate.pattern); }) |
+        std::ranges::to<std::vector>();
+    return kept.empty() ? beats : kept;
+}
+
+// Grooves with a drum under the cymbals in every bar, since a bar of ride alone sounds empty, and in a backbeat style
+// in 4/4 with the snare on 2 and 4 in every bar, each when the style has any.
 std::vector<Candidate> groovesFor(const Library& library, Style style, core::Meter meter) {
-    std::vector<Candidate> beats = candidatesFor(library, PatternKind::Beat, style, meter);
+    std::vector<Candidate> beats =
+        keptWhere(candidatesFor(library, PatternKind::Beat, style, meter),
+                  [&](std::size_t pattern) { return groundedInEveryBar(library, library.patterns[pattern]); });
     if (!playsBackbeat(style) || meter != core::Meter{}) {
         return beats;
     }
-    std::vector<Candidate> backbeats = beats | std::views::filter([&](const Candidate& candidate) {
-                                           return backbeatInEveryBar(library, library.patterns[candidate.pattern]);
-                                       }) |
-                                       std::ranges::to<std::vector>();
-    return backbeats.empty() ? beats : backbeats;
+    return keptWhere(std::move(beats),
+                     [&](std::size_t pattern) { return backbeatInEveryBar(library, library.patterns[pattern]); });
 }
 
 bool endsInSongTime(const Song& song, TimeFeel feel) {

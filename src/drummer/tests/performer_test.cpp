@@ -567,3 +567,13 @@ TEST_CASE("a backbeat style in 4/4 plays only grooves with a backbeat, when it h
     addGroove(fiveFour, five, {1920});
     CHECK(groovesPlayed(fiveFour, five) == std::set<std::size_t>{0, 1});
 }
+
+TEST_CASE("the drummer plays only grooves with a drum under the cymbals in every bar, when the style has any") {
+    Library library;
+    addGroove(library, {}, {});
+    const std::size_t grounded = addGroove(library, {}, {1920});
+    CHECK(groovesPlayed(library, {}) == std::set<std::size_t>{grounded});
+    Library cymbalsOnly;
+    addGroove(cymbalsOnly, {}, {});
+    CHECK(groovesPlayed(cymbalsOnly, {}) == std::set<std::size_t>{0});
+}

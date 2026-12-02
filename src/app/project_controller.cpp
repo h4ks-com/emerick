@@ -18,6 +18,7 @@
 #include <utility>
 
 #include "emerick/app/event_wait.hpp"
+#include "emerick/app/plugin_catalog.hpp"
 #include "emerick/app/project_bundle.hpp"
 #include "emerick/app/project_files.hpp"
 #include "emerick/app/project_health.hpp"
@@ -288,7 +289,8 @@ void ProjectController::open(const std::filesystem::path& path) {
     }
     model::Document document;
     try {
-        document = withAbsolutePluginPaths(model::loadProject(bundle), bundle);
+        document = withShippedPlugins(withAbsolutePluginPaths(model::loadProject(bundle), bundle),
+                                      bundledClapFolder(QCoreApplication::applicationDirPath().toStdString()));
     } catch (const std::runtime_error& error) {
         throw AppError(error.what());
     } catch (const nlohmann::json::exception& error) {

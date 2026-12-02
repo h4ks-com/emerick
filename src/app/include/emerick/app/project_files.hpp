@@ -16,6 +16,10 @@ namespace emerick::app {
 model::Document withRelativePluginPaths(model::Document document, const std::filesystem::path& bundle);
 model::Document withAbsolutePluginPaths(model::Document document, const std::filesystem::path& bundle);
 
+// Points each plugin whose saved bundle is gone at the copy of that bundle shipped in the folder given, so a project
+// saved by another build of the app still finds the plugins we bundle.
+model::Document withShippedPlugins(model::Document document, const std::filesystem::path& shipped);
+
 struct CollectedFiles {
     std::vector<std::string> copied;
     std::vector<std::string> missing;

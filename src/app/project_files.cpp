@@ -135,6 +135,31 @@ model::Document withAbsolutePluginPaths(model::Document document, const std::fil
     });
 }
 
+model::Document withShippedPlugins(model::Document document, const std::filesystem::path& shipped) {
+    const auto relocate = [&](model::PluginSlot& slot) {
+        const std::filesystem::path saved{slot.bundle};
+        std::error_code error;
+        if (saved.empty() || std::filesystem::exists(saved, error)) {
+            return;
+        }
+        const std::filesystem::path copy = shipped / saved.filename();
+        if (std::filesystem::exists(copy, error)) {
+            slot.bundle = copy.string();
+        }
+    };
+    for (model::Track& track : document.tracks) {
+        if (track.instrument) {
+            relocate(*track.instrument);
+        }
+        for (model::Insert& insert : track.inserts) {
+            if (insert.plugin) {
+                relocate(*insert.plugin);
+            }
+        }
+    }
+    return document;
+}
+
 CollectedFiles collectFiles(Registry& registry, ProjectController& controller) {
     const std::filesystem::path bundle = controller.folder();
     const std::filesystem::path shipped = bundledClapFolder(QCoreApplication::applicationDirPath().toStdString());

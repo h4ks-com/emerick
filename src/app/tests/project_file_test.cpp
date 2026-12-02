@@ -110,6 +110,24 @@ TEST_CASE("save as moves an untitled bundle, copies a named one, and the bundle 
     CHECK(rig.controller->edited() == false);
 }
 
+TEST_CASE("a plugin whose saved bundle is gone opens from the copy the app ships, and other plugins stay as they are") {
+    ProjectRig rig;
+    const std::filesystem::path shipped = rig.path("App/PlugIns");
+    std::filesystem::create_directories(shipped / "Reverb.clap");
+    std::filesystem::create_directories(rig.path("Installed/Synth.clap"));
+    model::Document document;
+    document.tracks = {pluginTrack("com.example.reverb", {}), pluginTrack("com.example.synth", {}),
+                       pluginTrack("com.example.other", {})};
+    document.tracks[0].instrument->bundle = rig.path("OldBuild/PlugIns/Reverb.clap").string();
+    document.tracks[1].instrument->bundle = rig.path("Installed/Synth.clap").string();
+    document.tracks[2].instrument->bundle = rig.path("OldBuild/PlugIns/Other.clap").string();
+
+    const model::Document opened = withShippedPlugins(document, shipped);
+    CHECK(opened.tracks[0].instrument->bundle == (shipped / "Reverb.clap").string());
+    CHECK(opened.tracks[1].instrument->bundle == document.tracks[1].instrument->bundle);
+    CHECK(opened.tracks[2].instrument->bundle == document.tracks[2].instrument->bundle);
+}
+
 TEST_CASE("bundled plugins save paths beside their bundle relatively, and other paths and plugins stay as they are") {
     ProjectRig rig;
     const std::filesystem::path work = rig.path("Work");

@@ -200,7 +200,7 @@ TEST_CASE("the shipped library sits closer to the grid than the raw recordings, 
         for (const Hit& hit : bar.hits) {
             const auto straight = std::abs(hit.offset - (std::lround(static_cast<double>(hit.offset) / 240.0) * 240));
             const auto triplet = std::abs(hit.offset - (std::lround(static_cast<double>(hit.offset) / 320.0) * 320));
-            near += std::min(straight, triplet) <= 5 ? 1 : 0;
+            near += std::min(straight, triplet) <= 5 ? 1U : 0U;
             ++hits;
         }
     }

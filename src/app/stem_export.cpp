@@ -546,10 +546,11 @@ std::size_t readAvailableCores() {
     std::ifstream quota("/sys/fs/cgroup/cpu.max");
     std::string limit;
     double period = 0;
-    double allowed = 0;
+    long long allowed = 0;
     if (quota >> limit >> period && period > 0 &&
         std::from_chars(limit.data(), limit.data() + limit.size(), allowed).ec == std::errc{}) {
-        cores = std::min(cores, std::max<std::size_t>(1, static_cast<std::size_t>(std::ceil(allowed / period))));
+        cores = std::min(cores, std::max<std::size_t>(
+                                    1, static_cast<std::size_t>(std::ceil(static_cast<double>(allowed) / period))));
     }
     return cores;
 }

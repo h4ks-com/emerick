@@ -103,12 +103,12 @@ std::optional<double> paramFromText(std::size_t index, std::string_view text) {
             return static_cast<double>(step);
         }
     }
-    double value = 0.0;
+    long value = 0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
     if (error != std::errc{} || end != text.data() + text.size()) {
         return std::nullopt;
     }
-    return value;
+    return static_cast<double>(value);
 }
 
 }  // namespace emerick::drummer

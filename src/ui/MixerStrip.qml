@@ -51,7 +51,7 @@ Rectangle {
     readonly property real minimumHeight: implicitHeight - listsHeight
 
     objectName: "track.select:" + trackId + ":strip"
-    implicitWidth: Registry.settings["view.stripWidth"]
+    implicitWidth: Nav.stripWidths[trackId] ?? Registry.settings["view.stripWidth"]
     implicitHeight: column.implicitHeight + 2 * Theme.space1
     border.width: Theme.hairline
     border.color: selected ? Theme.inkDim : Theme.rule
@@ -66,8 +66,9 @@ Rectangle {
 
     PaneEdge {
         visible: !Registry.readOnly
-        settingId: "view.stripWidth"
-        objectName: settingId + ":" + strip.trackId
+        objectName: "track.setStripWidth:" + strip.trackId
+        currentWidth: strip.width
+        onDragged: width => Nav.setStripWidth(strip.trackId, width)
         anchors.right: parent.right
         height: parent.height
     }

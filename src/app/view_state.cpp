@@ -1,5 +1,7 @@
 #include "emerick/app/view_state.hpp"
 
+#include <algorithm>
+
 namespace emerick::app {
 
 namespace {
@@ -24,7 +26,8 @@ Json viewState(const Nav& nav) {
             {"scrollTicks", nav.scrollTicks()},
             {"trackHeight", nav.trackHeight()},
             {"automationOpen", nav.automationOpen()},
-            {"automationLanes", nav.automationLanesJson()}};
+            {"automationLanes", nav.automationLanesJson()},
+            {"stripWidths", nav.stripWidthsJson()}};
 }
 
 void applyViewState(Nav& nav, const Json& state) {
@@ -52,6 +55,16 @@ void applyViewState(Nav& nav, const Json& state) {
         }
         nav.setAutomationLanes(lanes);
     }
+    QVariantMap widths;
+    if (const auto found = state.find("stripWidths"); found != state.end() && found->is_object()) {
+        for (const auto& [track, width] : found->items()) {
+            if (width.is_number()) {
+                widths.insert(qs(track), static_cast<int>(std::clamp(width.get<double>(), double{kMinStripWidth},
+                                                                     double{kMaxStripWidth})));
+            }
+        }
+    }
+    nav.setStripWidths(widths);
 }
 
 }  // namespace emerick::app

@@ -460,6 +460,21 @@ Json editTrack(ProjectController& controller, const model::TrackId& id, std::str
     return trackResult(controller, id);
 }
 
+void registerStripWidth(Registry& registry, const ProjectController& controller, Nav& nav) {
+    registry.addAction({.id = "track.setStripWidth",
+                        .title = "Set mixer strip width",
+                        .description = "Sets the width of the track's mixer strip in pixels, from 72 to 240.",
+                        .aliases = {"channel strip width", "resize strip"},
+                        .category = "View",
+                        .schema = {{"required", {"width"}},
+                                   {"properties", {{"track", {{"type", "string"}}}, {"width", {{"type", "integer"}}}}}},
+                        .run = [&controller, &nav](const Json& params) {
+                            const model::TrackId track = targetTrack(controller, nav, params);
+                            const int width = nav.setStripWidth(qs(track.value), param<int>(params, "width"));
+                            return Json{{"track", track.value}, {"width", width}};
+                        }});
+}
+
 void registerTrackActions(Registry& registry, ProjectController& controller, Nav& nav) {
     registerAudioKind(registry, controller, nav);
     registerMidiKind(registry, controller, nav);
@@ -468,6 +483,7 @@ void registerTrackActions(Registry& registry, ProjectController& controller, Nav
     registerSendActions(registry, controller, nav);
     registerInsertActions(registry, controller, nav);
     registerRouteActions(registry, controller, nav);
+    registerStripWidth(registry, controller, nav);
 }
 
 }  // namespace emerick::app

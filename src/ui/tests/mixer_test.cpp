@@ -154,22 +154,25 @@ TEST_CASE("a mixer strip adds a send from its bus picker, and a send level drag 
     MainWindow::settle();
 }
 
-TEST_CASE("dragging a mixer strip's edge resizes every strip within its limits and keeps the width as a setting") {
+TEST_CASE("dragging a mixer strip's edge resizes only that strip, within its limits") {
     MainWindow& main = MainWindow::instance();
     const std::string vox = main.rig.run("track.addAudio").at("id");
+    const std::string keys = main.rig.run("track.addAudio").at("id");
     main.rig.nav.setMixerOpen(true);
     MainWindow::settle();
 
-    QQuickItem* edge = inMixer(main, "view.stripWidth:" + qid(vox));
+    QQuickItem* edge = inMixer(main, "track.setStripWidth:" + qid(vox));
     QQuickItem* strip = edge->parentItem();
+    QQuickItem* other = inMixer(main, "track.setStripWidth:" + qid(keys))->parentItem();
     const double width = strip->width();
     main.drag(edge, QPointF{30, 0});
-    CHECK(main.rig.registry.settingValue("view.stripWidth") == static_cast<int>(width) + 30);
     CHECK(strip->width() == width + 30);
-    main.drag(inMixer(main, "view.stripWidth:" + qid(vox)), QPointF{-500, 0});
-    CHECK(main.rig.registry.settingValue("view.stripWidth") == 72);
+    CHECK(other->width() == width);
+    CHECK(main.rig.registry.settingValue("view.stripWidth") == static_cast<int>(width));
+    main.drag(inMixer(main, "track.setStripWidth:" + qid(vox)), QPointF{-500, 0});
+    CHECK(strip->width() == 72);
 
-    main.rig.registry.setSetting("view.stripWidth", static_cast<int>(width));
+    main.rig.nav.setStripWidths({});
     main.rig.nav.setMixerOpen(false);
     MainWindow::settle();
 }

@@ -343,6 +343,7 @@ TEST_CASE("a project saves the timeline view and opens with it") {
     rig.nav.setScrollTicks(3840);
     rig.nav.setTrackHeight(120);
     rig.run("automation.showLane", {{"track", id}, {"param", "pan"}});
+    CHECK(rig.run("track.setStripWidth", {{"track", id}, {"width", 500}}).at("width") == 240);
     rig.run("project.save");
     CHECK(savedProject(rig.path("Songs/View.erk")).at("view").at("automationLanes").at(id) == Json::array({"pan"}));
 
@@ -352,12 +353,14 @@ TEST_CASE("a project saves the timeline view and opens with it") {
     rig.nav.setTrackHeight(60);
     rig.nav.setAutomationOpen(false);
     rig.nav.setAutomationLanes({});
+    rig.nav.setStripWidths({});
     rig.run("project.open", {{"path", rig.path("Songs/View.erk").string()}});
     CHECK(rig.nav.pixelsPerTick() == Approx(0.2));
     CHECK(rig.nav.scrollTicks() == Approx(3840));
     CHECK(rig.nav.trackHeight() == 120);
     CHECK(rig.nav.automationOpen());
     CHECK(rig.nav.automationLane(QString::fromStdString(id)) == "pan");
+    CHECK(rig.nav.stripWidths().value(QString::fromStdString(id)).toInt() == 240);
     CHECK(rig.controller->project().document().view.empty());
 }
 
@@ -374,4 +377,12 @@ TEST_CASE("a saved view keeps each track's lanes in order and skips lanes saved 
     applyViewState(opened, {{"automationLanes", {{"vox", "mute"}, {"keys", 3}}}});
     CHECK(opened.shownLanes("vox") == QStringList{"gain"});
     CHECK(opened.shownLanes("keys") == QStringList{"gain"});
+}
+
+TEST_CASE("a saved view keeps each strip's width within its limits, and a view without widths clears them") {
+    Nav opened;
+    applyViewState(opened, {{"stripWidths", {{"vox", 120}, {"keys", 1e12}, {"bass", "wide"}}}});
+    CHECK(opened.stripWidths() == QVariantMap{{"vox", 120}, {"keys", kMaxStripWidth}});
+    applyViewState(opened, Json::object());
+    CHECK(opened.stripWidths().isEmpty());
 }

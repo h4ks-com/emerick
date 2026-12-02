@@ -3,12 +3,15 @@ import QtQuick.Controls.Basic
 import Emerick.App
 
 // The right edge of a pane whose width is a registry setting. Dragging it sets the setting live, and the setting
-// keeps the width within its limits.
+// keeps the width within its limits. A pane that keeps its own width sets currentWidth and handles dragged instead.
 MouseArea {
     id: edge
-    required property string settingId
+    property string settingId
+    property int currentWidth: settingId === "" ? 0 : Registry.settings[settingId]
     property real pressX
     property int pressWidth
+
+    signal dragged(int width)
 
     objectName: settingId
     width: Theme.splitterGrip
@@ -18,11 +21,17 @@ MouseArea {
     preventStealing: true
     onPressed: mouse => {
         pressX = mapToItem(null, mouse.x, 0).x
-        pressWidth = Registry.settings[settingId]
+        pressWidth = currentWidth
     }
     onPositionChanged: mouse => {
-        if (pressed) {
-            Registry.setSettingValue(settingId, pressWidth + mapToItem(null, mouse.x, 0).x - pressX)
+        if (!pressed) {
+            return
+        }
+        const width = pressWidth + mapToItem(null, mouse.x, 0).x - pressX
+        if (settingId !== "") {
+            Registry.setSettingValue(settingId, width)
+        } else {
+            dragged(width)
         }
     }
 

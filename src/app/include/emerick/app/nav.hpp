@@ -20,6 +20,8 @@ inline constexpr int kDefaultTrackHeight = 60;
 inline constexpr int kMinKeyHeight = 6;
 inline constexpr int kMaxKeyHeight = 32;
 inline constexpr int kDefaultKeyHeight = 12;
+inline constexpr int kMinStripWidth = 72;
+inline constexpr int kMaxStripWidth = 240;
 
 // Zoom and selection change often, so each has its own signal and a zoom never re-evaluates selection bindings.
 class Nav : public QObject {
@@ -55,6 +57,7 @@ class Nav : public QObject {
     Q_PROPERTY(int keyHeight READ keyHeight WRITE setKeyHeight NOTIFY viewChanged)
     Q_PROPERTY(bool automationOpen READ automationOpen WRITE setAutomationOpen NOTIFY changed)
     Q_PROPERTY(QVariantMap automationLanes READ automationLanes WRITE setAutomationLanes NOTIFY changed)
+    Q_PROPERTY(QVariantMap stripWidths READ stripWidths WRITE setStripWidths NOTIFY changed)
     Q_PROPERTY(QStringList selectedPoints READ selectedPoints WRITE setSelectedPoints NOTIFY selectionChanged)
     Q_PROPERTY(QStringList selectedClips READ selectedClips WRITE setSelectedClips NOTIFY selectionChanged)
     Q_PROPERTY(QVariantMap selectedBlocks READ selectedBlocks WRITE setSelectedBlocks NOTIFY selectionChanged)
@@ -116,6 +119,8 @@ public:
         return shown.isEmpty() ? QStringList{QStringLiteral("gain")} : shown;
     }
     [[nodiscard]] QString automationLane(const QString& trackId) const { return shownLanes(trackId).front(); }
+    // Per track id the width of its mixer strip; a track missing here uses the view.stripWidth setting.
+    [[nodiscard]] QVariantMap stripWidths() const { return stripWidths_; }
     // Selected automation points, in any lane; selecting them deselects the clips and the marker.
     [[nodiscard]] QStringList selectedPoints() const { return selectedPoints_; }
     [[nodiscard]] QStringList selectedClips() const { return selectedClips_; }
@@ -191,6 +196,14 @@ public:
     }
     void setAutomationOpen(bool value) { assign(automationOpen_, value, &Nav::changed); }
     void setAutomationLanes(const QVariantMap& value) { assign(automationLanes_, value, &Nav::changed); }
+    void setStripWidths(const QVariantMap& value) { assign(stripWidths_, value, &Nav::changed); }
+    Q_INVOKABLE int setStripWidth(const QString& trackId, int width) {
+        const int clamped = std::clamp(width, kMinStripWidth, kMaxStripWidth);
+        QVariantMap widths = stripWidths_;
+        widths.insert(trackId, clamped);
+        setStripWidths(widths);
+        return clamped;
+    }
     // Puts param in place of the lane replaced, the first lane by default, or after the shown lanes with add.
     void showLane(const QString& trackId, const QString& param, bool add, const QString& replaced = {}) {
         QStringList shown = shownLanes(trackId);
@@ -253,6 +266,14 @@ public:
     }
     void setLaneWidth(double value) { assign(laneWidth_, value, &Nav::scrollChanged); }
 
+    [[nodiscard]] nlohmann::json stripWidthsJson() const {
+        nlohmann::json widths = nlohmann::json::object();
+        for (auto entry = stripWidths_.cbegin(); entry != stripWidths_.cend(); ++entry) {
+            widths[entry.key().toStdString()] = entry.value().toInt();
+        }
+        return widths;
+    }
+
     [[nodiscard]] nlohmann::json automationLanesJson() const {
         nlohmann::json lanes = nlohmann::json::object();
         for (auto entry = automationLanes_.cbegin(); entry != automationLanes_.cend(); ++entry) {
@@ -312,6 +333,7 @@ public:
             {"keyHeight", keyHeight_},
             {"automationOpen", automationOpen_},
             {"automationLanes", automationLanesJson()},
+            {"stripWidths", stripWidthsJson()},
             {"selectedPoints", strings(selectedPoints_)}};
     }
 
@@ -361,6 +383,7 @@ private:
     int keyHeight_ = kDefaultKeyHeight;
     bool automationOpen_ = false;
     QVariantMap automationLanes_;
+    QVariantMap stripWidths_;
     QStringList selectedPoints_;
     QStringList selectedClips_;
     QVariantMap selectedBlocks_;

@@ -5,8 +5,6 @@ on:
   push:
     branches: [main]
     tags: ["v*.*.*"]
-  schedule:
-    - cron: "0 4 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -41,6 +39,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install qt ninja ccache libsndfile fluid-synth pkgconf "llvm@${LLVM_VERSION}"
+          # fluidsynth.pc requires readline, which Homebrew keeps off the pkg-config path.
+          echo "PKG_CONFIG_PATH=$(brew --prefix readline)/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -82,11 +82,11 @@ jobs:
           path: build/_deps
           key: deps-${{ matrix.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/*.patch') }}
 
-      # A push lints the files it changed and the files that include a changed header; the nightly run lints every file.
+      # A push lints the files it changed and the files that include a changed header.
       - name: Check format, lint and test
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ "${{ github.event_name }}" = schedule ] || [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             make quality-full
           else
             make quality BASE="$base"

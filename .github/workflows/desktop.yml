@@ -46,6 +46,8 @@ jobs:
         # sfizz builds its own abseil, and the Intel runner's Homebrew abseil headers in /usr/local/include shadow it.
         run: |
           brew install qt ninja ccache libsndfile fluid-synth pkgconf
+          # fluidsynth.pc requires readline, which Homebrew keeps off the pkg-config path.
+          echo "PKG_CONFIG_PATH=$(brew --prefix readline)/lib/pkgconfig" >> "$GITHUB_ENV"
           brew unlink abseil || true
 
       - name: Restore the build caches

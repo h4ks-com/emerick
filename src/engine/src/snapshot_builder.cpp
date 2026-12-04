@@ -310,6 +310,7 @@ BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout&
     snapshot.tempo = session.tempo;
     snapshot.sampleRate = layout.sampleRate;
     snapshot.panLaw = session.panLaw;
+    snapshot.masterGain = session.masterGain;
     snapshot.sendStart = session.sendStart;
     for (const std::string& id : session.clockPorts) {
         if (auto port = outputPort(id)) {

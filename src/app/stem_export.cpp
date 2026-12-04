@@ -153,12 +153,18 @@ engine::Session stemSession(const engine::Session& session, const engine::Track&
                                                                        : trackStemTracks(session.tracks, track));
 }
 
+// Only a session that plays the mix on its first two outputs keeps the master gain, so stems stay before the master.
+engine::Session withMasterGain(engine::Session render, float masterGain) {
+    render.masterGain = masterGain;
+    return render;
+}
+
 engine::Session mixSession(const engine::Session& session, const model::Document& document) {
     std::vector<engine::Track> tracks = session.tracks;
     for (engine::Track& track : tracks) {
         track.audioOut = mixRoute(track, document);
     }
-    return renderSession(session, std::move(tracks));
+    return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain);
 }
 
 // Every track plays unmuted into its buses and sends as in a bus stem, so each listed track's own output sounds as its
@@ -176,7 +182,7 @@ engine::Session captureSession(const engine::Session& session, const std::vector
             track.captureOut = {kRenderDevice, {first, first + 1}};
         }
     }
-    return renderSession(session, std::move(tracks));
+    return withMasterGain(renderSession(session, std::move(tracks)), mixOf != nullptr ? session.masterGain : 1.0F);
 }
 
 // The buses a track feeds, in the order the engine feeds them: its sends, then its output bus.
@@ -1111,7 +1117,7 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
     };
     std::deque<Stage> stages;
     const auto addStage = [&](std::vector<engine::Track> members, std::vector<std::size_t> reads,
-                              std::vector<std::size_t> writes) -> Stage& {
+                              std::vector<std::size_t> writes, float masterGain = 1.0F) -> Stage& {
         const std::vector<std::string> frozenIds =
             reads | std::views::transform([&](std::size_t index) { return tracks[index].id; }) |
             std::ranges::to<std::vector>();
@@ -1119,7 +1125,7 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
             Stage{.render = nullptr, .reads = std::move(reads), .writes = std::move(writes), .shift = 0});
         const model::Document frozenDocumentOf = frozenDocument(document, frozenIds);
         stage.render = std::make_unique<OfflineRender>(
-            renderSession(capture, std::move(members)), registry,
+            withMasterGain(renderSession(capture, std::move(members)), masterGain), registry,
             PlaybackContext{.tempo = context.tempo, .folder = context.folder, .document = &frozenDocumentOf},
             sampleRate, false, static_cast<int>(2 * stage.reads.size()));
         return stage;
@@ -1253,7 +1259,7 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
         }
     }
     const std::size_t mixStage = stages.size();
-    addStage(std::move(mixTracks), mixed, {});
+    addStage(std::move(mixTracks), mixed, {}, capture.masterGain);
 
     std::vector<std::size_t> readers(count);
     for (const Stage& stage : stages) {

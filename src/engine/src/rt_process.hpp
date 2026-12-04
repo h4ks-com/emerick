@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -97,6 +98,8 @@ struct RealtimeState {
     PreviewSound* preview = nullptr;
     // Set only for an offline render, which mixes each block's buses on a thread of their own.
     RenderPipeline* pipeline = nullptr;
+    // The master gain the last block ended on, so a master fader move ramps; empty until the first block.
+    std::optional<float> masterGain;
 };
 
 void processBlock(RealtimeState& state, const AudioBlock& block);

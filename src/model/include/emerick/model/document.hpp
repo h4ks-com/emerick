@@ -244,6 +244,7 @@ struct Document {
     // The timeline view a saved project holds. The app moves it into its view state when it opens the project, so an
     // open project keeps it empty.
     nlohmann::json view = nlohmann::json::object();
+    double masterGainDb = 0.0;
 
     bool operator==(const Document&) const = default;
 };

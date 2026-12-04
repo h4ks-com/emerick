@@ -67,6 +67,7 @@ Document sampleDocument() {
     document.clockPorts = {"Digital Keyboard Port 1"};
     document.pluginData = {{"yamaha", {{"voices", {{{"channel", 9}}}}}}};
     document.view = {{"trackHeight", 96}};
+    document.masterGainDb = -4.5;
     return document;
 }
 
@@ -85,6 +86,7 @@ TEST_CASE("document round trips through json") {
     CHECK(toJson(document)["format"] == kFormatVersion);
     CHECK(loaded.markers == document.markers);
     CHECK(loaded.view == document.view);
+    CHECK(loaded.masterGainDb == -4.5);
 }
 
 TEST_CASE("sends and output buses round trip, and a format 3 project loads with none") {
@@ -426,6 +428,17 @@ TEST_CASE("set clock ports undo and redo") {
     CHECK(project.document().clockPorts.empty());
     project.redo();
     CHECK(project.document().clockPorts.size() == 1);
+}
+
+TEST_CASE("set master gain undoes and redoes") {
+    Project project;
+    project.setMasterGain(-6.0);
+    CHECK(project.document().masterGainDb == -6.0);
+    CHECK(project.undoName() == "set master gain");
+    project.undo();
+    CHECK(project.document().masterGainDb == 0.0);
+    project.redo();
+    CHECK(project.document().masterGainDb == -6.0);
 }
 
 TEST_CASE("plugin data sets, clears, undoes and redoes") {

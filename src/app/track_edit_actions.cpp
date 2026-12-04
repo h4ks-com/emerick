@@ -10,6 +10,7 @@
 
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/automation_params.hpp"
+#include "emerick/app/monitor_source.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/read_only_titles.hpp"
@@ -418,19 +419,24 @@ void registerTrackEditActions(Registry& registry, ProjectController& controller,
     registry.addAction(
         {.id = kTrackGainKeys.id,
          .title = kTrackGainKeys.title,
-         .description = "With selection every selected track moves by the same number of dB.",
-         .aliases = {"track volume", "fader"},
+         .description = "With selection every selected track moves by the same number of dB. Track master sets the "
+                        "master fader.",
+         .aliases = {"track volume", "fader", "master volume"},
          .category = "Tracks",
          .schema =
              {{"required", {"track", "db"}},
               {"properties",
                {{"track", {{"type", "string"}}}, {"db", {{"type", "number"}}}, {"selection", {{"type", "boolean"}}}}}},
          .run = [&controller, &nav](const Json& params) {
-             const auto target = trackParam(controller.project(), params);
              const auto wanted = param<double>(params, "db");
              if (wanted < kAutomationGainMinDb || wanted > kAutomationGainMaxDb) {
                  throw AppError(std::format("db must be from {} to {}", kAutomationGainMinDb, kAutomationGainMaxDb));
              }
+             if (params.value("track", "") == kMasterSource) {
+                 controller.project().setMasterGain(wanted);
+                 return Json{{"track", kMasterSource}, {"db", wanted}};
+             }
+             const auto target = trackParam(controller.project(), params);
              const double change = wanted - controller.project().track(target)->gainDb;
              return editTargets(controller, nav, params, "set track gain", [&](const model::TrackId& id) {
                  const double db = id == target ? wanted

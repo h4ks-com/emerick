@@ -54,6 +54,13 @@ TEST_CASE("X opens the mixer, whose strips mute, solo, arm and set gain through 
     CHECK(trackOf(main, vox).gainDb > gain);
     CHECK(main.rig.controller->project().undoName() == "set track gain");
 
+    QQuickItem* master = inMixer(main, "track.setGain:master");
+    main.drag(master->property("handle").value<QQuickItem*>(), {0, master->height() / 4});
+    CHECK(main.rig.controller->project().document().masterGainDb < 0);
+    CHECK(main.rig.controller->project().undoName() == "set master gain");
+    main.rig.controller->project().undo();
+    CHECK(main.rig.controller->project().document().masterGainDb == 0);
+
     CHECK(inMixer(main, "mixer.output:" + qid(vox))->property("text").toString().startsWith("Interface"));
 
     QQuickItem* knob = inMixer(main, "track.setPan:" + qid(vox) + ":knob");

@@ -195,6 +195,8 @@ struct Session {
     std::filesystem::path takeFolder;     // recorded audio takes are written here
     Metronome metronome;
     PanLaw panLaw = PanLaw::compensated;
+    // The master fader's linear gain on the first two outputs, the master, after every track has played into them.
+    float masterGain = 1.0F;
     // Play and a locate while playing send each audible MIDI track's last bank, program, controllers and pitch bend
     // before the playhead, so its device starts in the state the song left it in there.
     bool chaseMidi = true;

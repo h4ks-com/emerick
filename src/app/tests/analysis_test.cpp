@@ -559,6 +559,20 @@ TEST_CASE("the shared render measures and exports exactly what a render of its o
     }
 }
 
+TEST_CASE("the master fader sets the level of the exported mix and the project state reports it") {
+    ProjectRig rig;
+    addTrack(rig, "Tone", sine(440, 0.5, 2));
+    CHECK(rig.run("track.setGain", {{"track", "master"}, {"db", -6.0}, {"selection", true}}).at("db") == -6.0);
+    CHECK(rig.registry.state("project").at("masterGainDb") == -6.0);
+    CHECK_THROWS_AS(rig.run("track.setGain", {{"track", "master"}, {"db", 30.0}}), AppError);
+    rig.run("export.mix", {{"path", rig.path("mix.wav").string()}});
+    const emerick::engine::TrackLevels levels =
+        emerick::engine::analyzeAudio(readAudio(rig.path("mix.wav")).channels, {.sampleRate = kRate}).levels;
+    CHECK(levels.truePeakDbtp == Approx((20 * std::log10(0.5)) - 6).margin(0.2));
+    CHECK(rig.run("tracks.analyze").at("tracks")[0].at("truePeakDbtp").get<double>() ==
+          Approx(20 * std::log10(0.5)).margin(0.2));
+}
+
 TEST_CASE("export mix leaves out a muted track the shared render hears") {
     ProjectRig rig;
     addTrack(rig, "Tone", sine(440, 0.5, 2));

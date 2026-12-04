@@ -715,8 +715,21 @@ std::optional<std::pair<BlockTime, InstrumentTransport>> playBlock(RealtimeState
     return std::pair{time, transport};
 }
 
+void applyMasterGain(RealtimeState& state, const AudioBlock& block) {
+    const float target = state.current->masterGain;
+    const float from = state.masterGain.value_or(target);
+    if (from != 1.0F || target != 1.0F) {
+        for (float* output : block.outputs.first(std::min<std::size_t>(block.outputs.size(), 2))) {
+            float channelFrom = from;
+            rampGain(output, block.frames, channelFrom, target);
+        }
+    }
+    state.masterGain = target;
+}
+
 void publish(RealtimeState& state, const AudioBlock& block) {
     if (state.current != nullptr) {
+        applyMasterGain(state, block);
         for (const std::shared_ptr<SignalTap>& tap : state.current->masterTaps) {
             const auto frames = static_cast<std::size_t>(block.frames);
             if (tap->stereo && !block.outputs.empty()) {

@@ -241,6 +241,7 @@ Json projectState(ProjectController& controller) {
                 {"selfContained", document.selfContained},
                 {"tempo", tempoState(document.tempo)},
                 {"clockOut", document.clockPorts},
+                {"masterGainDb", document.masterGainDb},
                 {"markers", markersState(document)},
                 {"undo", project.undoName() ? Json(*project.undoName()) : Json(nullptr)},
                 {"redo", project.redoName() ? Json(*project.redoName()) : Json(nullptr)},

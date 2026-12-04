@@ -587,8 +587,10 @@ Json pluginStates(const model::Document& document) {
     return states;
 }
 
-// The document with no fader, pan, mute, solo, sends or output bus on its tracks and no lane that moves them.
+// The document with no master fader, no fader, pan, mute, solo, sends or output bus on its tracks and no lane that
+// moves them.
 Json withoutMixer(Json document) {
+    document.erase("masterGainDb");
     for (Json& track : document.at("tracks")) {
         for (const char* field : {"gainDb", "pan", "mute", "solo", "sends", "outputBus"}) {
             track.erase(field);

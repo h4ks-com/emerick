@@ -369,7 +369,8 @@ nlohmann::json toJson(const Document& document) {
         {"pluginData", document.pluginData},
         {"cycle", {{"enabled", document.cycle.enabled}, {"start", document.cycle.start}, {"end", document.cycle.end}}},
         {"selfContained", document.selfContained},
-        {"view", document.view}};
+        {"view", document.view},
+        {"masterGainDb", document.masterGainDb}};
 }
 
 Document documentFromJson(const nlohmann::json& json) {
@@ -387,6 +388,7 @@ Document documentFromJson(const nlohmann::json& json) {
                       cycleFromJson(json.value("cycle", nlohmann::json::object())),
                       json.value("selfContained", false),
                       json.value("view", nlohmann::json::object())};
+    document.masterGainDb = json.value("masterGainDb", 0.0);
     for (const auto& track : json.at("tracks")) {
         document.tracks.push_back(trackFromJson(track));
     }

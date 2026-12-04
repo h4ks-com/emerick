@@ -160,6 +160,7 @@ engine::Session toSession(const model::Document& document, const Registry& regis
                             .takeFolder = folder / "audio",
                             .metronome = {},
                             .panLaw = panLawFromSettings(registry),
+                            .masterGain = gainFromDb(document.masterGainDb),
                             .taps = {}};
     if (cache.tempo != document.tempo || cache.folder != folder) {
         cache = {.tempo = document.tempo, .folder = folder, .tracks = {}};

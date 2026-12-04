@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Emerick.App
 
-// A channel strip per track, left to right in track order, then a strip per bus, then the master's output meter.
+// A channel strip per track, left to right in track order, then a strip per bus, then the master's fader and meter.
 DockPanel {
     id: panel
     objectName: "mixer"
@@ -58,11 +58,31 @@ DockPanel {
                     anchors.margins: Theme.space1
                     spacing: Theme.space1
 
-                    LevelMeter {
-                        trackId: "master"
+                    RowLayout {
+                        spacing: Theme.space1
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: Theme.faderCapHeight / 2
+                        GainSlider {
+                            enabled: !Registry.readOnly
+                            orientation: Qt.Vertical
+                            trackId: "master"
+                            gainDb: Project.masterGainDb
+                            ToolTip.text: "Set master gain   " + value.toFixed(1) + " dB"
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: Theme.faderCapWidth
+                        }
+                        LevelMeter {
+                            trackId: "master"
+                            Layout.fillHeight: true
+                            Layout.topMargin: Theme.faderCapHeight / 2
+                            Layout.bottomMargin: Theme.faderCapHeight / 2
+                        }
+                    }
+                    GainReadout {
+                        enabled: !Registry.readOnly
+                        trackId: "master"
+                        gainDb: Project.masterGainDb
+                        Layout.fillWidth: true
                     }
                     Label {
                         text: "Master"

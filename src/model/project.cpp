@@ -109,6 +109,12 @@ void Project::setSelfContained(bool selfContained, std::string name) {
     }
 }
 
+void Project::setMasterGain(double db) {
+    if (db != document_.masterGainDb) {
+        execute({"set master gain", SetMasterGain{document_.masterGainDb, db}});
+    }
+}
+
 void Project::group(std::string name, const std::function<void()>& edits) {
     leaveGesture();
     const std::size_t first = next_;

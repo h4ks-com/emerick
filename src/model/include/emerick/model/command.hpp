@@ -67,6 +67,11 @@ struct SetSelfContained {
     bool after = false;
 };
 
+struct SetMasterGain {
+    double before = 0.0;
+    double after = 0.0;
+};
+
 struct Command;
 
 // Several commands that undo and redo as one step.
@@ -77,7 +82,7 @@ struct Group {
 struct Command {
     std::string name;
     std::variant<AddTrack, RemoveTrack, ReplaceTrack, MoveTrack, SetTempo, SetClockPorts, SetPluginData, SetMarkers,
-                 SetCycle, SetSelfContained, Group>
+                 SetCycle, SetSelfContained, SetMasterGain, Group>
         operation;
 };
 

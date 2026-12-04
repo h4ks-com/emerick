@@ -62,6 +62,7 @@ void apply(Document& document, const Command& command) {
                           [&](const SetMarkers& op) { document.markers = op.after; },
                           [&](const SetCycle& op) { document.cycle = op.after; },
                           [&](const SetSelfContained& op) { document.selfContained = op.after; },
+                          [&](const SetMasterGain& op) { document.masterGainDb = op.after; },
                           [&](const Group& op) {
                               for (const Command& step : op.commands) {
                                   apply(document, step);
@@ -81,6 +82,7 @@ void revert(Document& document, const Command& command) {
                           [&](const SetMarkers& op) { document.markers = op.before; },
                           [&](const SetCycle& op) { document.cycle = op.before; },
                           [&](const SetSelfContained& op) { document.selfContained = op.before; },
+                          [&](const SetMasterGain& op) { document.masterGainDb = op.before; },
                           [&](const Group& op) {
                               for (const Command& step : op.commands | std::views::reverse) {
                                   revert(document, step);
@@ -96,6 +98,7 @@ Change changeOf(const Command& command) {
                    [](const SetTempo&) { return Change{}; }, [](const SetClockPorts&) { return Change{}; },
                    [](const SetPluginData&) { return Change{}; }, [](const SetMarkers&) { return Change{}; },
                    [](const SetCycle&) { return Change{}; }, [](const SetSelfContained&) { return Change{}; },
+                   [](const SetMasterGain&) { return Change{}; },
                    [](const Group& op) {
                        const auto changes = op.commands | std::views::transform(changeOf);
                        return changes.empty() ? Change{} : std::ranges::fold_left(changes, changes.front(), merged);

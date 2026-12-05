@@ -37,8 +37,7 @@ using Sentence = std::vector<PhonemeGroup>;
 // Seconds of SP before the first note of a sentence, where its leading consonants go.
 inline constexpr double kSentencePadding = 0.5;
 
-// A lyric that continues the word of the note before: "+" for its next syllable, "+~", "+*" or "-" holding its vowel.
-[[nodiscard]] bool continuesWord(const std::string& lyric);
+// A lyric that holds the vowel of the note before: "+~", "+*" or "-".
 [[nodiscard]] bool holdsVowel(const std::string& lyric);
 
 // The phonemes of the word that starts at note: its spelled phonemes, else the dictionary entry of its lyric or of

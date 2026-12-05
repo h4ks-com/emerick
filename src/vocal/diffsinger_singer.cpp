@@ -11,6 +11,7 @@
 
 #include "diffsinger_models.hpp"
 #include "emerick/core/join.hpp"
+#include "emerick/vocal/diffsinger_timing.hpp"
 #include "emerick/vocal/pitch_line.hpp"
 #include "emerick/vocal/resample.hpp"
 
@@ -26,10 +27,6 @@ bool isFile(const std::filesystem::path& path) {
 std::optional<ModelConfig> optionalConfig(const std::filesystem::path& folder) {
     return isFile(folder / "dsconfig.yaml") ? std::optional{readModelConfig(folder)} : std::nullopt;
 }
-
-double hertzOf(double note) { return 440.0 * std::pow(2.0, (note - 69.0) / 12.0); }
-
-bool isSilence(const std::string& phoneme) { return phoneme == "SP" || phoneme == "AP"; }
 
 void checkFrames(const ModelConfig& config, const MelFormat& acoustic) {
     if (config.mel.sampleRate != acoustic.sampleRate || config.mel.hopSize != acoustic.hopSize) {
@@ -69,6 +66,11 @@ public:
 
     [[nodiscard]] std::optional<SungPhrase> sing(const Phrase& phrase, const std::atomic<bool>& stop) override;
     [[nodiscard]] std::string version() const override { return "diffsinger-1"; }
+    [[nodiscard]] std::vector<std::string> languages() const override {
+        std::vector<std::string> codes = readLanguageIds(duration_) | std::views::keys | std::ranges::to<std::vector>();
+        std::ranges::sort(codes);
+        return codes;
+    }
 
 private:
     struct Models {

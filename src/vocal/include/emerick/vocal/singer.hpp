@@ -5,6 +5,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace emerick::vocal {
@@ -25,6 +26,9 @@ struct SungNote {
 
     bool operator==(const SungNote&) const = default;
 };
+
+// A lyric that continues the word of the note before: "+" and its variants, or "-".
+[[nodiscard]] inline bool continuesWord(std::string_view lyric) { return lyric.starts_with('+') || lyric == "-"; }
 
 struct Phrase {
     // Sorted by start, and no two overlap.
@@ -77,6 +81,8 @@ public:
     [[nodiscard]] virtual std::optional<SungPhrase> sing(const Phrase& phrase, const std::atomic<bool>& stop) = 0;
     // Bumps whenever the same phrase would sound different, so cached renders of an older version render again.
     [[nodiscard]] virtual std::string version() const = 0;
+    // The language codes a phrase may ask for, sorted; empty when the voice sings whatever its lyrics spell.
+    [[nodiscard]] virtual std::vector<std::string> languages() const { return {}; }
 };
 
 }  // namespace emerick::vocal

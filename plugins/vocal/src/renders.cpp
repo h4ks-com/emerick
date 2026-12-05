@@ -9,19 +9,14 @@
 #include <ranges>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "emerick/app/session_mapping.hpp"
+#include "emerick/app/voicebank.hpp"
 #include "emerick/vocal/guide_singer.hpp"
-#include "emerick/vocal/plugin.hpp"
 #include "render_cache.hpp"
 
 namespace emerick::vocal {
-
-namespace {
-
-bool isVocal(const model::Track& track) { return track.kind == kVocalKind; }
-
-}  // namespace
 
 Renders::Renders(app::ProjectController& controller, const app::Voices& voices, SingerFactory factory,
                  std::filesystem::path folder)
@@ -35,7 +30,10 @@ Renders::Renders(app::ProjectController& controller, const app::Voices& voices, 
     QObject::connect(&controller_, &app::ProjectController::transportChanged, &context_, [this] {
         playhead_ = controller_.project().document().tempo.ticksToSeconds(controller_.positionTicks());
     });
-    QObject::connect(&voices_, &app::Voices::changed, &context_, [this] { sync(); });
+    QObject::connect(&voices_, &app::Voices::installedChanged, &context_, [this] {
+        singers_.clear();
+        sync();
+    });
 }
 
 Renders::~Renders() {
@@ -59,7 +57,12 @@ const Renders::VoiceSinger* Renders::singerOf(const model::Track& track, std::st
         VoiceSinger made;
         try {
             made.singer = factory_(*voice);
-            made.version = made.singer->version();
+            std::vector<std::filesystem::path> folders{voice->folder};
+            if (!voice->vocoder.empty()) {
+                folders.push_back(app::vocoderFolder(voices_.folder()) / voice->vocoder);
+            }
+            made.version = made.singer->version() + "\n" + folderStamp(folders);
+            made.languages = made.singer->languages();
         } catch (const SingError& failed) {
             made.error = failed.what();
         }
@@ -100,7 +103,7 @@ void Renders::sync() {
         for (TrackPhrase& phrase : trackPhrases(track, document.tempo, rate)) {
             const std::string key = renderKey(voice, singer->version, phrase.phrase);
             wanted.try_emplace(
-                key, Job{.phrase = std::move(phrase.phrase), .start = phrase.start, .singer = singer->singer.get()});
+                key, Job{.phrase = std::move(phrase.phrase), .start = phrase.start, .singer = singer->singer});
         }
     }
     {
@@ -131,6 +134,9 @@ TrackStatus Renders::status(const model::Track& track) {
 TrackStatus Renders::statusAt(const model::Track& track, const core::TempoMap& tempo) {
     TrackStatus result;
     const VoiceSinger* singer = singerOf(track, result.voiceError);
+    if (singer != nullptr) {
+        result.languages = singer->languages;
+    }
     const std::string voice = settingsOf(track).voice;
     for (TrackPhrase& phrase : trackPhrases(track, tempo, static_cast<int>(controller_.sampleRate()))) {
         PhraseStatus status{.phrase = std::move(phrase), .key = {}, .state = PhraseState::guide, .error = {}};
@@ -147,15 +153,15 @@ TrackStatus Renders::statusAt(const model::Track& track, const core::TempoMap& t
     return result;
 }
 
-bool Renders::rendering(const model::Track& track) {
-    const TrackStatus current = status(track);
-    return current.voiceError.empty() && std::ranges::any_of(current.phrases, [](const PhraseStatus& phrase) {
-               return phrase.state == PhraseState::guide || phrase.state == PhraseState::rendering;
-           });
-}
+bool Renders::rendering(const model::Track& track) { return status(track).rendering(); }
 
 std::optional<std::filesystem::path> Renders::guideFile(const Phrase& phrase) {
-    const std::string key = renderKey("guide", guide_->version(), phrase);
+    Phrase sounds = phrase;
+    for (SungNote& note : sounds.notes) {
+        note.lyric.clear();
+        note.phonemes.clear();
+    }
+    const std::string key = renderKey("guide", guide_->version(), sounds);
     std::filesystem::path file = renderFile(folder_, key);
     if (std::filesystem::exists(file)) {
         return file;

@@ -35,8 +35,6 @@ constexpr std::chrono::seconds kRenderWait{600};
 // The editor draws the sung pitch line from a point every 20 ms.
 constexpr std::size_t kPitchStride = 4;
 
-bool isVocal(const model::Track& track) { return track.kind == kVocalKind; }
-
 std::vector<model::TrackId> vocalTracks(const model::Document& document) {
     return document.tracks | std::views::filter(isVocal) | std::views::transform(&model::Track::id) |
            std::ranges::to<std::vector>();
@@ -95,11 +93,11 @@ Json trackStatusJson(Renders& renders, const model::Track& track) {
                 {"name", track.name},
                 {"voice", settings.voice},
                 {"language", settings.language},
+                {"languages", status.languages},
                 {"ready", count(PhraseState::ready)},
                 {"failed", count(PhraseState::failed)},
                 {"total", status.phrases.size()},
-                {"rendering", status.voiceError.empty() &&
-                                  count(PhraseState::ready) + count(PhraseState::failed) < std::ssize(status.phrases)},
+                {"rendering", status.rendering()},
                 {"phrases", phrases}};
     if (!status.voiceError.empty()) {
         result["voiceError"] = status.voiceError;
@@ -172,11 +170,7 @@ Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoM
         }
         phrases.push_back(std::move(entry));
     }
-    const bool rendering =
-        statuses.voiceError.empty() && std::ranges::any_of(statuses.phrases, [](const PhraseStatus& status) {
-            return status.state == PhraseState::guide || status.state == PhraseState::rendering;
-        });
-    return {{"track", track.id.value}, {"rendering", rendering}, {"phrases", phrases}};
+    return {{"track", track.id.value}, {"rendering", statuses.rendering()}, {"phrases", phrases}};
 }
 
 core::Ticks barAtOrBefore(core::Ticks at, const core::TempoMap& tempo) {
@@ -334,18 +328,19 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
          .run = [&controller, &nav, &voices, &owned](const Json& params) {
              return setVoice(controller, nav, voices, owned, params);
          }});
-    registry.addAction(
-        {.id = "vocal.status",
-         .title = "Show vocal renders",
-         .description = "Lists the voice of the vocal track, or of every vocal track, and each phrase's start and end "
-                        "in ticks with its state: guide while it waits, rendering, ready or failed with the error.",
-         .category = "Vocal",
-         .schema = {{"properties", {{"track", trackSchema}}}},
-         .run =
-             [&controller, &nav, &owned](const Json& params) {
-                 return statusResult(owned, controller, chosenTracks(controller, nav, params));
-             },
-         .quiet = true});
+    registry.addAction({.id = "vocal.status",
+                        .title = "Show vocal renders",
+                        .description =
+                            "Lists the voice of the vocal track, or of every vocal track, the language codes the voice "
+                            "sings, and each phrase's start and end in ticks with its state: guide while it waits, "
+                            "rendering, ready or failed with the error.",
+                        .category = "Vocal",
+                        .schema = {{"properties", {{"track", trackSchema}}}},
+                        .run =
+                            [&controller, &nav, &owned](const Json& params) {
+                                return statusResult(owned, controller, chosenTracks(controller, nav, params));
+                            },
+                        .quiet = true});
     registry.addAction(
         {.id = "vocal.phrases",
          .title = "List vocal phrases",

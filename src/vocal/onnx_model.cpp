@@ -98,8 +98,6 @@ std::vector<float> floatsOf(const Ort::Value& tensor) {
     return {data, data + count};
 }
 
-std::vector<std::int64_t> shapeOf(const Ort::Value& tensor) { return tensor.GetTensorTypeAndShapeInfo().GetShape(); }
-
 Ort::Value takeOutput(Tensors& outputs, const std::string& name, const std::string& model) {
     auto found = outputs.extract(name);
     if (!found) {

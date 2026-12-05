@@ -10,6 +10,10 @@
 
 namespace emerick::vocal {
 
+// The sha256 of the name and size of every file in the folders and the text of their settings files, which changes
+// when a voicebank or its vocoder changes on disk.
+[[nodiscard]] std::string folderStamp(const std::vector<std::filesystem::path>& folders);
+
 // The sha256 of the voice, the singer version and every field of the phrase, which names its render in the cache.
 [[nodiscard]] std::string renderKey(std::string_view voice, std::string_view version, const Phrase& phrase);
 

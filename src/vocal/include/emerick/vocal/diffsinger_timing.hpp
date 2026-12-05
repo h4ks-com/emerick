@@ -26,6 +26,8 @@ struct Phone {
 
 // The frames of each duration, rounded on their running sum as DiffSinger's training data is. Throws SingError on a
 // negative duration.
+[[nodiscard]] bool isSilence(const std::string& phoneme);
+
 [[nodiscard]] std::vector<std::int64_t> framesOf(std::span<const double> seconds, double frame);
 
 // The phones of a sentence from the frames the duration model predicts for each of its phonemes, SP first: the

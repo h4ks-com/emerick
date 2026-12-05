@@ -27,8 +27,6 @@ std::vector<double> stretched(std::span<const double> frames, double secondsPerF
     return starts;
 }
 
-bool isSilence(const std::string& phoneme) { return phoneme == "SP" || phoneme == "AP"; }
-
 // Rests take the pitch of the nearest sung note, split halfway between two.
 void pitchRests(NoteTimeline& timeline) {
     const std::size_t count = timeline.rest.size();
@@ -62,6 +60,8 @@ void pitchRests(NoteTimeline& timeline) {
 }
 
 }  // namespace
+
+bool isSilence(const std::string& phoneme) { return phoneme == "SP" || phoneme == "AP"; }
 
 std::vector<std::int64_t> framesOf(std::span<const double> seconds, double frame) {
     std::vector<std::int64_t> frames;

@@ -19,11 +19,11 @@ double blackman(double t) {
 
 }  // namespace
 
-std::vector<float> resampled(std::span<const float> samples, int sampleRate, int targetRate) {
-    if (sampleRate == targetRate || samples.empty()) {
+std::vector<float> resampled(std::span<const float> samples, int fromRate, int toRate) {
+    if (fromRate == toRate || samples.empty()) {
         return {samples.begin(), samples.end()};
     }
-    const double ratio = static_cast<double>(targetRate) / sampleRate;
+    const double ratio = static_cast<double>(toRate) / fromRate;
     const double cutoff = std::min(1.0, ratio);
     const double halfWidth = kZeroCrossings / cutoff;
     const auto count = static_cast<std::size_t>(std::llround(static_cast<double>(samples.size()) * ratio));

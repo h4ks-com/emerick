@@ -40,6 +40,7 @@ struct SingerLog {
     std::vector<vocal::Phrase> stopped;
     bool hold = false;
     std::string failure;
+    std::string voiceFailure;
 
     void release() {
         {
@@ -81,6 +82,7 @@ public:
     }
 
     [[nodiscard]] std::string version() const override { return "fake-1"; }
+    [[nodiscard]] std::vector<std::string> languages() const override { return {"en", "ja"}; }
 
 private:
     std::shared_ptr<SingerLog> log_;
@@ -97,7 +99,12 @@ struct VocalRig : app::test::ProjectRig {
         voices = app::registerVoices(registry, nav, path("voices"));
         renders = vocal::registerWith(
             registry, *controller, nav, *voices,
-            [log = log](const app::Voice&) { return std::make_unique<FakeSinger>(log); },
+            [log = log](const app::Voice&) {
+                if (!log->voiceFailure.empty()) {
+                    throw vocal::SingError(log->voiceFailure);
+                }
+                return std::make_unique<FakeSinger>(log);
+            },
             cache.value_or(path("vocal")));
     }
 
@@ -158,6 +165,7 @@ TEST_CASE("add vocal track adds a Vocal track with the first voice and an empty 
     CHECK(clip.notes.empty());
     CHECK_THAT(added.at("message").get<std::string>(), ContainsSubstring("lyrics"));
     CHECK(rig.status(added.at("track")).at("total") == 0);
+    CHECK(rig.status(added.at("track")).at("languages") == Json::array({"en", "ja"}));
 
     rig.run("project.undo");
     CHECK(rig.controller->project().document().tracks.empty());
@@ -244,12 +252,41 @@ TEST_CASE("a phrase rendered before plays from the cache without singing it agai
     CHECK(first.log->callCount() == 1);
 
     VocalRig second(first.path("vocal"));
+    std::ofstream(second.path("voices") / "teto" / ".DS_Store") << "folder view";
     const Json again = second.run("vocal.add");
     second.addNotes(again.at("clip"), {{0, 60, "la"}});
     CHECK(second.status(again.at("track")).at("phrases")[0].at("state") == "ready");
     CHECK(firstSample(second.engineTrack(again.at("track")).audioClips.at(0).path) == kSung);
     second.run("project.waitReady");
     CHECK(second.log->callCount() == 0);
+}
+
+TEST_CASE("a render of a voice whose files changed on disk renders again") {
+    VocalRig first;
+    const Json added = first.run("vocal.add");
+    first.addNotes(added.at("clip"), {{0, 60, "la"}});
+    REQUIRE(first.waitUntilReady(added.at("track")));
+
+    VocalRig second(first.path("vocal"));
+    std::ofstream(second.path("voices") / "teto" / "oto.ini") << "a.wav=a,10,0,0,0,0\n";
+    const Json again = second.run("vocal.add");
+    second.addNotes(again.at("clip"), {{0, 60, "la"}});
+    REQUIRE(second.waitUntilReady(again.at("track")));
+    CHECK(second.log->callCount() == 1);
+}
+
+TEST_CASE("a voice that could not sing sings once the installed voices change") {
+    VocalRig rig;
+    rig.log->voiceFailure = "its vocoder is not installed";
+    const Json added = rig.run("vocal.add");
+    rig.addNotes(added.at("clip"), {{0, 60, "la"}});
+    CHECK_THAT(rig.status(added.at("track")).at("voiceError").get<std::string>(),
+               ContainsSubstring("its vocoder is not installed"));
+
+    rig.log->voiceFailure.clear();
+    rig.voices->rescan();
+    CHECK_FALSE(rig.status(added.at("track")).contains("voiceError"));
+    CHECK(rig.waitUntilReady(added.at("track")));
 }
 
 TEST_CASE("a clip's pitch offset points reach the singer between them, and clearing them sings without") {

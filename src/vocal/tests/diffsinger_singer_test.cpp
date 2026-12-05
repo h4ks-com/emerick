@@ -6,6 +6,7 @@
 #include <fstream>
 #include <random>
 #include <string>
+#include <vector>
 
 using namespace emerick::vocal;
 using Catch::Matchers::ContainsSubstring;
@@ -48,4 +49,14 @@ TEST_CASE("a folder without dsconfig.yaml or without a duration model is no Diff
     CHECK_THROWS_WITH(openDiffSinger(folder.path / "utau", folder.path), ContainsSubstring("no DiffSinger voicebank"));
     folder.write("voice/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: v\n");
     CHECK_THROWS_WITH(openDiffSinger(folder.path / "voice", folder.path), ContainsSubstring("no dsdur"));
+}
+
+TEST_CASE("a DiffSinger singer lists the languages of its duration model") {
+    const TemporaryFolder folder;
+    folder.write("voice/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: v\n");
+    folder.write("voice/dsdur/dsconfig.yaml",
+                 "linguistic: linguistic.onnx\ndur: dur.onnx\nlanguages: languages.json\n");
+    folder.write("voice/dsdur/languages.json", R"({"ja": 2, "en": 1})");
+    folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    CHECK(openDiffSinger(folder.path / "voice", folder.path)->languages() == std::vector<std::string>{"en", "ja"});
 }

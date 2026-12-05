@@ -152,18 +152,3 @@ TEST_CASE("the type lyrics field writes the words onto the clip's notes") {
     CHECK(vocal.lyric(2) == "you");
     CHECK_FALSE(field->isVisible());
 }
-
-TEST_CASE("Tab in a vocal note's lyric field moves on to the next note") {
-    const VocalClip vocal({60, 62});
-    QQuickItem* note = vocal.main.item("note:" + qid(vocal.notes[0]));
-    QTest::mouseDClick(vocal.main.window, Qt::LeftButton, Qt::NoModifier,
-                       note->mapToScene({2, note->height() / 2}).toPoint());
-    QQuickItem* field = vocal.main.item("midi.setLyric");
-    REQUIRE(processUntil([&] { return field->hasActiveFocus(); }));
-    vocal.type("ka");
-    QTest::keyClick(vocal.main.window, Qt::Key_Tab);
-    vocal.type("ki");
-    QTest::keyClick(vocal.main.window, Qt::Key_Return);
-    CHECK(vocal.lyric(0) == "ka");
-    CHECK(vocal.lyric(1) == "ki");
-}

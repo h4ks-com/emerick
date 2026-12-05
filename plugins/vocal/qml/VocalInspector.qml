@@ -15,11 +15,10 @@ ColumnLayout {
                                   ? Registry.runAction("vocal.status", {track: trackId}) : ({})
     readonly property var track: status.tracks?.[0] ?? ({})
     readonly property var failures: (track.phrases ?? []).filter(phrase => phrase.state === "failed")
-    readonly property var languages: [{id: "", name: "Default language"}, {id: "en", name: "English"},
-                                      {id: "ja", name: "Japanese"}, {id: "zh", name: "Chinese"},
-                                      {id: "ko", name: "Korean"}, {id: "es", name: "Spanish"},
-                                      {id: "fr", name: "French"}, {id: "de", name: "German"},
-                                      {id: "it", name: "Italian"}, {id: "pt", name: "Portuguese"}]
+    readonly property var languageNames: ({en: "English", ja: "Japanese", zh: "Chinese", ko: "Korean", es: "Spanish",
+                                           fr: "French", de: "German", it: "Italian", pt: "Portuguese"})
+    readonly property var languages: [{id: "", name: "Default language"}].concat(
+        (track.languages ?? []).map(code => ({id: code, name: languageNames[code] ?? code})))
     spacing: Theme.space1
 
     function setVoice(params) {
@@ -60,10 +59,10 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    FieldLabel { text: "Language"; visible: vocalInspector.voices.length > 0 }
+    FieldLabel { text: "Language"; visible: vocalInspector.languages.length > 1 }
     SearchCombo {
         objectName: "vocal.setVoice:" + vocalInspector.trackId + ":language"
-        visible: vocalInspector.voices.length > 0
+        visible: vocalInspector.languages.length > 1
         model: vocalInspector.languages
         currentId: vocalInspector.track.language ?? ""
         acceptsText: true

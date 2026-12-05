@@ -12,8 +12,6 @@
 
 namespace emerick::vocal {
 
-inline constexpr const char* kVocalKind = "vocal";
-
 // vocal in the --profile folder, else in the app's cache folder.
 [[nodiscard]] std::filesystem::path cacheFolder(const QString& profileFolder);
 

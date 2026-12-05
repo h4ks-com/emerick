@@ -54,8 +54,6 @@ std::vector<std::vector<std::size_t>> wordsOf(const std::vector<SungNote>& notes
 
 }  // namespace
 
-bool continuesWord(const std::string& lyric) { return lyric.starts_with('+') || lyric == "-"; }
-
 bool holdsVowel(const std::string& lyric) { return lyric.starts_with("+~") || lyric.starts_with("+*") || lyric == "-"; }
 
 std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexicon) {

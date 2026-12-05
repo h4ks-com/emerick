@@ -24,9 +24,6 @@ namespace {
 constexpr std::array<std::string_view, 3> kHeldVowelLyrics{"+", "+~", "-"};
 constexpr double kShortestFade = 0.005;
 constexpr double kReleaseFade = 0.02;
-constexpr double kConcertA = 440.0;
-constexpr double kConcertANote = 69.0;
-constexpr double kSemitonesPerOctave = 12.0;
 
 struct SungUnit {
     double start = 0.0;
@@ -109,8 +106,6 @@ std::vector<SungUnit> sungUnits(const UtauBank& bank, const Phrase& phrase) {
     }
     return units;
 }
-
-double hertz(double midiNote) { return kConcertA * std::exp2((midiNote - kConcertANote) / kSemitonesPerOctave); }
 
 std::ptrdiff_t stepAt(double seconds) { return std::lround(seconds / kCurveStep); }
 
@@ -209,7 +204,7 @@ private:
             const double pitch = inLine && !std::isnan(line[static_cast<std::size_t>(step)])
                                      ? line[static_cast<std::size_t>(step)]
                                      : static_cast<double>(unit.pitch);
-            frames.f0[frame] = hertz(pitch);
+            frames.f0[frame] = hertzOf(pitch);
             if (inLine) {
                 sung.pitch[static_cast<std::size_t>(step)] = pitch;
             }

@@ -16,6 +16,8 @@ std::size_t stepAt(double seconds) { return static_cast<std::size_t>(std::max(0.
 
 }  // namespace
 
+double hertzOf(double midiNote) { return 440.0 * std::exp2((midiNote - 69.0) / 12.0); }
+
 std::vector<double> notePitchLine(const Phrase& phrase) {
     std::vector<double> line(stepAt(phrase.length), std::numeric_limits<double>::quiet_NaN());
     for (std::size_t index = 0; index < phrase.notes.size(); ++index) {

@@ -64,6 +64,8 @@ public:
 
 signals:
     void changed();
+    // The voices or vocoders on disk changed, so a singer opened before may sing differently now.
+    void installedChanged();
 
 private:
     struct FailedDownload {

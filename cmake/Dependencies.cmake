@@ -181,7 +181,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/rapidyaml/rapidyaml.cpp
     "#define RYML_SINGLE_HDR_DEFINE_NOW\n#include <${rapidyaml_header}>\n")
 add_library(rapidyaml STATIC ${CMAKE_BINARY_DIR}/rapidyaml/rapidyaml.cpp)
 target_include_directories(rapidyaml SYSTEM PUBLIC ${rapidyaml_SOURCE_DIR})
-# A file that does not parse throws, where rapidyaml's default ends the process.
+# We make a file that does not parse throw, so a broken voice config reports an error to the user.
 target_compile_definitions(rapidyaml PUBLIC RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS)
 target_compile_options(rapidyaml PRIVATE -w)
 
@@ -224,7 +224,7 @@ add_library(onnxruntime SHARED IMPORTED)
 set_target_properties(onnxruntime PROPERTIES IMPORTED_LOCATION ${onnxruntime_library})
 target_include_directories(onnxruntime SYSTEM INTERFACE ${onnxruntime_SOURCE_DIR}/build/native/include)
 if(WIN32)
-    # MinGW links straight against the DLL, since the package's import library is built for MSVC.
+    # MinGW links straight against the DLL, since the package's import library is an MSVC one.
     set_target_properties(onnxruntime PROPERTIES IMPORTED_IMPLIB ${onnxruntime_library})
 endif()
 

@@ -20,7 +20,7 @@ Each layer is one CMake target. A layer only depends on the layers above it in t
 | `emerick_sampler` | no | the Emerick Sampler CLAP instrument the app ships, which plays SFZ instruments through sfizz |
 | `emerick_arranger` | no | the Yamaha style arranger engine, and the Arranger CLAP device the app ships on it |
 | `emerick_drummer` | no | the drummer engine: a library of real drummers' patterns, chained into a performance and mapped to a kit, and the Drummer CLAP device the app ships on it |
-| `emerick_vocal` | no | the singer interface, the guide singer, the pitch line notes ask for, and the split of notes into phrases |
+| `emerick_vocal` | QtCore in the singers | the singer interface, the guide singer, the pitch line notes ask for, and the split of notes into phrases |
 | `plugins/*` | both | one folder per plugin; pure C++ parts in their own target with tests |
 | `emerick` | yes | the executable: parses flags, wires backends, loads plugins |
 

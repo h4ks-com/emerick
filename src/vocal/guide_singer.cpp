@@ -26,9 +26,6 @@ constexpr double kLevel = 0.2;
 constexpr double kSilentLevel = 1e-4;
 constexpr double kGainFloor = 0.15;
 constexpr std::size_t kStopCheckFrames = 4096;
-constexpr double kA4 = 440.0;
-constexpr double kA4Note = 69.0;
-constexpr double kSemitones = 12.0;
 
 struct Formant {
     double center;
@@ -40,8 +37,6 @@ struct Formant {
 constexpr std::array kFormants{Formant{.center = 700.0, .width = 130.0, .gain = 1.0},
                                Formant{.center = 1220.0, .width = 170.0, .gain = 0.5},
                                Formant{.center = 2600.0, .width = 250.0, .gain = 0.25}};
-
-double frequencyOf(double note) { return kA4 * std::pow(2.0, (note - kA4Note) / kSemitones); }
 
 double formantGain(double frequency) {
     double gain = kGainFloor;
@@ -85,14 +80,14 @@ public:
             const bool voiced = std::isfinite(wanted);
             if (voiced && step != lastStep) {
                 note = wanted;
-                gains = harmonicGains(frequencyOf(note), rate);
+                gains = harmonicGains(hertzOf(note), rate);
                 lastStep = step;
             }
             level += ((voiced ? 1.0 : 0.0) - level) * (voiced ? attack : release);
             if (!std::isfinite(note)) {
                 continue;
             }
-            phase = std::fmod(phase + frequencyOf(note) / rate, 1.0);
+            phase = std::fmod(phase + hertzOf(note) / rate, 1.0);
             if (level < kSilentLevel) {
                 continue;
             }

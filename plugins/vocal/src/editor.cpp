@@ -78,7 +78,7 @@ std::vector<std::string> lyricsOf(std::string_view text) {
     std::vector<std::string> lyrics;
     std::istringstream words{std::string{text}};
     for (std::string word; words >> word;) {
-        if (word.starts_with('+') || word == "-") {
+        if (continuesWord(word)) {
             lyrics.push_back(word);
             continue;
         }

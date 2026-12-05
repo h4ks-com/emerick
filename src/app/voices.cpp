@@ -197,6 +197,7 @@ void Voices::rescan() {
         }
     }
     std::ranges::sort(voices_, {}, &Voice::id);
+    emit installedChanged();
     emit changed();
 }
 
@@ -353,6 +354,7 @@ void Voices::placeVocoder(const std::filesystem::path& staged, const std::string
     if (failed) {
         throw AppError("cannot move the vocoder " + name + " into place: " + failed.message());
     }
+    emit installedChanged();
     emit changed();
 }
 

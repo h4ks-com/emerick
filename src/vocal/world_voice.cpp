@@ -50,13 +50,13 @@ std::vector<double> readMono(const std::filesystem::path& file, int& sampleRate)
 }  // namespace
 
 WorldFrames analyzeRecording(const std::filesystem::path& file, int sampleRate) {
-    int fileRate = sampleRate;
-    const std::vector<double> recorded = readMono(file, fileRate);
+    int recordedRate = sampleRate;
+    const std::vector<double> recorded = readMono(file, recordedRate);
     const std::vector<float> narrowed =
         recorded | std::views::transform([](double sample) { return static_cast<float>(sample); }) |
         std::ranges::to<std::vector>();
     const std::vector<double> samples =
-        resampled(narrowed, fileRate, sampleRate) | std::ranges::to<std::vector<double>>();
+        resampled(narrowed, recordedRate, sampleRate) | std::ranges::to<std::vector<double>>();
     const int length = static_cast<int>(samples.size());
 
     DioOption dio{};

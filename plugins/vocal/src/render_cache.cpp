@@ -3,21 +3,30 @@
 #include <QByteArray>
 #include <QCryptographicHash>
 #include <algorithm>
-#include <cmath>
-#include <cstddef>
+#include <array>
+#include <cctype>
 #include <fstream>
+#include <iterator>
 #include <limits>
-#include <ranges>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <system_error>
+#include <utility>
 
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/registry.hpp"
+#include "emerick/model/json.hpp"
+#include "emerick/vocal/resample.hpp"
 
 namespace emerick::vocal {
 
 namespace {
 
 using app::Json;
+
+// Files a voicebank keeps its settings in, which we read whole since an edit can keep their size.
+constexpr std::array<std::string_view, 6> kSettingsExtensions{".ini", ".txt", ".map", ".yaml", ".yml", ".json"};
 
 Json phraseJson(const Phrase& phrase) {
     Json notes = Json::array();
@@ -35,20 +44,10 @@ Json phraseJson(const Phrase& phrase) {
             {"sampleRate", phrase.sampleRate}};
 }
 
-std::vector<float> resampled(const std::vector<float>& samples, int from, int to) {
-    if (from == to || samples.empty()) {
-        return samples;
-    }
-    const double ratio = static_cast<double>(from) / static_cast<double>(to);
-    const auto frames = static_cast<std::size_t>(std::round(static_cast<double>(samples.size()) / ratio));
-    return std::views::iota(std::size_t{0}, frames) | std::views::transform([&](std::size_t frame) {
-               const double at = static_cast<double>(frame) * ratio;
-               const auto index = std::min(static_cast<std::size_t>(at), samples.size() - 1);
-               const std::size_t next = std::min(index + 1, samples.size() - 1);
-               const auto progress = static_cast<float>(at - static_cast<double>(index));
-               return samples[index] + (samples[next] - samples[index]) * progress;
-           }) |
-           std::ranges::to<std::vector>();
+std::string lowerCase(std::string text) {
+    std::ranges::transform(text, text.begin(),
+                           [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+    return text;
 }
 
 std::filesystem::path sidecarFile(const std::filesystem::path& folder, const std::string& key) {
@@ -64,6 +63,34 @@ void replace(const std::filesystem::path& from, const std::filesystem::path& to)
 }
 
 }  // namespace
+
+std::string folderStamp(const std::vector<std::filesystem::path>& folders) {
+    std::vector<std::pair<std::string, std::filesystem::path>> files;
+    for (const std::filesystem::path& folder : folders) {
+        std::error_code failed;
+        for (auto file = std::filesystem::recursive_directory_iterator(folder, failed);
+             !failed && file != std::filesystem::recursive_directory_iterator(); file.increment(failed)) {
+            std::error_code unreadable;
+            if (file->path().filename().string().starts_with('.')) {
+                file.disable_recursion_pending();
+            } else if (file->is_regular_file(unreadable)) {
+                files.emplace_back(file->path().lexically_relative(folder).generic_string(), file->path());
+            }
+        }
+    }
+    std::ranges::sort(files);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    for (const auto& [name, file] : files) {
+        std::error_code unreadable;
+        hash.addData(QByteArray::fromStdString(name + "\n" +
+                                               std::to_string(std::filesystem::file_size(file, unreadable)) + "\n"));
+        if (std::ranges::contains(kSettingsExtensions, lowerCase(file.extension().string()))) {
+            std::ifstream text(file, std::ios::binary);
+            hash.addData(QByteArray::fromStdString(std::string(std::istreambuf_iterator<char>(text), {})));
+        }
+    }
+    return hash.result().toHex().toStdString();
+}
 
 std::string renderKey(std::string_view voice, std::string_view version, const Phrase& phrase) {
     QCryptographicHash hash(QCryptographicHash::Sha256);
@@ -89,16 +116,11 @@ void storeRender(const std::filesystem::path& folder, const std::string& key, co
     for (const PhonemeTiming& timing : sung.phonemes) {
         phonemes.push_back({{"phoneme", timing.phoneme}, {"start", timing.start}, {"length", timing.length}});
     }
-    const std::filesystem::path sidecar = sidecarFile(folder, key);
-    const std::filesystem::path partialSidecar = folder / (key + ".part.json");
-    {
-        std::ofstream file(partialSidecar);
-        file << Json{{"pitch", sung.pitch}, {"phonemes", phonemes}}.dump();
-        if (!file) {
-            throw app::AppError("cannot write the vocal render sidecar " + partialSidecar.string());
-        }
+    try {
+        model::writeJsonFile(Json{{"pitch", sung.pitch}, {"phonemes", phonemes}}, sidecarFile(folder, key));
+    } catch (const std::runtime_error& failed) {
+        throw app::AppError(failed.what());
     }
-    replace(partialSidecar, sidecar);
     const std::filesystem::path partialAudio = folder / (key + ".part.wav");
     app::writeWav(partialAudio, {resampled(sung.samples, sung.sampleRate, sampleRate)}, sampleRate);
     replace(partialAudio, renderFile(folder, key));

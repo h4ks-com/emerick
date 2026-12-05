@@ -39,7 +39,6 @@ private:
 [[nodiscard]] Ort::Value boolRowOf(std::span<const std::uint8_t> values);
 
 [[nodiscard]] std::vector<float> floatsOf(const Ort::Value& tensor);
-[[nodiscard]] std::vector<std::int64_t> shapeOf(const Ort::Value& tensor);
 
 // The output named name, or SingError naming the model that left it out.
 [[nodiscard]] Ort::Value takeOutput(Tensors& outputs, const std::string& name, const std::string& model);

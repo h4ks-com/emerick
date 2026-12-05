@@ -38,9 +38,5 @@ if(EMERICK_BUILD_TESTS)
     emerick_target(emerick_vocal_render)
     target_link_libraries(emerick_vocal_render PRIVATE emerick_vocal emerick_engine nlohmann_json::nlohmann_json
         PkgConfig::SNDFILE)
-
-    add_executable(emerick_vocal_render_ds tools/render_ds.cpp)
-    emerick_target(emerick_vocal_render_ds)
-    target_link_libraries(emerick_vocal_render_ds PRIVATE emerick_vocal nlohmann_json::nlohmann_json PkgConfig::SNDFILE)
-    emerick_ship_onnxruntime(emerick_vocal_render_ds)
+    emerick_ship_onnxruntime(emerick_vocal_render)
 endif()

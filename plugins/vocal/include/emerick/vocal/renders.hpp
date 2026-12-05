@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -22,6 +23,7 @@
 #include "emerick/app/voicebank.hpp"
 #include "emerick/app/voices.hpp"
 #include "emerick/engine/session.hpp"
+#include "emerick/model/document.hpp"
 #include "emerick/vocal/singer.hpp"
 #include "emerick/vocal/track_phrases.hpp"
 
@@ -44,12 +46,25 @@ struct PhraseStatus {
 struct TrackStatus {
     // Why the track has no voice that sings, naming the fix; empty when it has one.
     std::string voiceError;
+    // The language codes the voice sings, empty when it takes none.
+    std::vector<std::string> languages;
     std::vector<PhraseStatus> phrases;
+
+    // Whether a phrase still waits for its render.
+    [[nodiscard]] bool rendering() const {
+        return voiceError.empty() && std::ranges::any_of(phrases, [](const PhraseStatus& phrase) {
+                   return phrase.state == PhraseState::guide || phrase.state == PhraseState::rendering;
+               });
+    }
 };
 
 // Renders the phrases of every vocal track on one worker thread, closest to the playhead first, and keeps each render
 // in the cache folder. UI thread, apart from the worker, which renders one phrase at a time with the singer of its
 // voice, which we create on the UI thread when a track first asks for its voice.
+inline constexpr const char* kVocalKind = "vocal";
+
+[[nodiscard]] inline bool isVocal(const model::Track& track) { return track.kind == kVocalKind; }
+
 class Renders {
 public:
     Renders(app::ProjectController& controller, const app::Voices& voices, SingerFactory factory,
@@ -74,20 +89,21 @@ public:
 
 private:
     struct VoiceSinger {
-        std::unique_ptr<Singer> singer;
+        std::shared_ptr<Singer> singer;
         std::string version;
+        std::vector<std::string> languages;
         std::string error;
     };
     struct Job {
         Phrase phrase;
         double start = 0.0;
-        Singer* singer = nullptr;
+        std::shared_ptr<Singer> singer;
     };
 
     // The singer of the track's voice, or null with the reason it has none in error.
     const VoiceSinger* singerOf(const model::Track& track, std::string& error);
     [[nodiscard]] TrackStatus statusAt(const model::Track& track, const core::TempoMap& tempo);
-    // The caller holds mutex_.
+    // We call it with mutex_ held.
     [[nodiscard]] PhraseState stateOf(const std::string& key);
     // The cached guide render of the phrase, or nothing when the cache folder takes no files.
     [[nodiscard]] std::optional<std::filesystem::path> guideFile(const Phrase& phrase);

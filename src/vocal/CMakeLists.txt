@@ -3,7 +3,9 @@ target_include_directories(emerick_vocal PUBLIC include)
 target_link_libraries(emerick_vocal PUBLIC emerick_core PRIVATE emerick_engine world Qt6::Core PkgConfig::SNDFILE)
 emerick_target(emerick_vocal)
 
-if(EMERICK_BUILD_TESTS)emerick_test(emerick_vocal_tests tests/guide_singer_test.cpp tests/phrases_test.cpp tests/pitch_line_test.cpp tests/utau_singer_test.cpp)
+if(EMERICK_BUILD_TESTS)
+    emerick_test(emerick_vocal_tests tests/guide_singer_test.cpp tests/phrases_test.cpp tests/pitch_line_test.cpp
+        tests/utau_singer_test.cpp)
     target_link_libraries(emerick_vocal_tests PRIVATE emerick_vocal Qt6::Core PkgConfig::SNDFILE)
 
     add_executable(emerick_vocal_render tools/render_phrase.cpp)

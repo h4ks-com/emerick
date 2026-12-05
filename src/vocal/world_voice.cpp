@@ -12,12 +12,11 @@
 #include <ranges>
 
 #include "emerick/engine/sound_file.hpp"
+#include "emerick/vocal/resample.hpp"
 
 namespace emerick::vocal {
 
 namespace {
-
-constexpr int kSincHalfWidth = 16;
 
 // WORLD reads a spectrogram as one pointer per frame.
 template <typename Value>
@@ -48,37 +47,16 @@ std::vector<double> readMono(const std::filesystem::path& file, int& sampleRate)
            std::ranges::to<std::vector>();
 }
 
-double sinc(double x) { return x == 0.0 ? 1.0 : std::sin(std::numbers::pi * x) / (std::numbers::pi * x); }
-
 }  // namespace
-
-std::vector<double> resample(std::span<const double> samples, int from, int to) {
-    if (from == to) {
-        return {samples.begin(), samples.end()};
-    }
-    const double ratio = static_cast<double>(to) / from;
-    const double cutoff = std::min(1.0, ratio);
-    const auto count = static_cast<std::size_t>(std::floor(static_cast<double>(samples.size()) * ratio));
-    const auto last = static_cast<std::ptrdiff_t>(samples.size()) - 1;
-    return std::views::iota(std::size_t{0}, count) | std::views::transform([&](std::size_t index) {
-               const double position = static_cast<double>(index) / ratio;
-               const auto center = static_cast<std::ptrdiff_t>(std::floor(position));
-               double sum = 0.0;
-               for (std::ptrdiff_t tap = std::max<std::ptrdiff_t>(0, center - kSincHalfWidth + 1);
-                    tap <= std::min(last, center + kSincHalfWidth); ++tap) {
-                   const double distance = position - static_cast<double>(tap);
-                   const double window = 0.5 * (1.0 + std::cos(std::numbers::pi * distance / kSincHalfWidth));
-                   sum += samples[static_cast<std::size_t>(tap)] * window * cutoff * sinc(cutoff * distance);
-               }
-               return sum;
-           }) |
-           std::ranges::to<std::vector>();
-}
 
 WorldFrames analyzeRecording(const std::filesystem::path& file, int sampleRate) {
     int fileRate = sampleRate;
     const std::vector<double> recorded = readMono(file, fileRate);
-    const std::vector<double> samples = resample(recorded, fileRate, sampleRate);
+    const std::vector<float> narrowed =
+        recorded | std::views::transform([](double sample) { return static_cast<float>(sample); }) |
+        std::ranges::to<std::vector>();
+    const std::vector<double> samples =
+        resampled(narrowed, fileRate, sampleRate) | std::ranges::to<std::vector<double>>();
     const int length = static_cast<int>(samples.size());
 
     DioOption dio{};

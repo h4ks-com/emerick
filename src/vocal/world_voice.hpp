@@ -32,7 +32,4 @@ struct WorldFrames {
 // sampleCount samples synthesized from frames, which are all at one sample rate and FFT size.
 [[nodiscard]] std::vector<double> synthesize(const WorldFrames& frames, std::size_t sampleCount);
 
-// samples at from Hz resampled to to Hz with a windowed sinc.
-[[nodiscard]] std::vector<double> resample(std::span<const double> samples, int from, int to);
-
 }  // namespace emerick::vocal

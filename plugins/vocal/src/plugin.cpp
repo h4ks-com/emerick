@@ -120,15 +120,22 @@ Json statusResult(Renders& renders, const app::ProjectController& controller, co
     return {{"tracks", tracks}, {"message", std::format("{} of {} phrases ready", ready, total)}};
 }
 
+// Each stretch where the voice sounds, as points of tick and note.
 Json pitchLineJson(const std::vector<double>& line, const TrackPhrase& phrase, const core::TempoMap& tempo) {
-    Json points = Json::array();
+    Json segments = Json::array();
+    Json segment = Json::array();
     for (std::size_t step = 0; step < line.size(); step += kPitchStride) {
         if (std::isfinite(line[step])) {
-            points.push_back({{"tick", tempo.secondsToTicks(phrase.start + static_cast<double>(step) * kCurveStep)},
-                              {"note", line[step]}});
+            segment.push_back({{"tick", tempo.secondsToTicks(phrase.start + static_cast<double>(step) * kCurveStep)},
+                               {"note", line[step]}});
+        } else if (!segment.empty()) {
+            segments.push_back(std::exchange(segment, Json::array()));
         }
     }
-    return points;
+    if (!segment.empty()) {
+        segments.push_back(std::move(segment));
+    }
+    return segments;
 }
 
 Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoMap& tempo) {
@@ -343,7 +350,8 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
         {.id = "vocal.phrases",
          .title = "List vocal phrases",
          .description = "Lists each phrase of the vocal track with its state, its notes, the pitch line it sings as "
-                        "points of tick and note, and its phonemes once it has rendered, and whether a phrase still "
+                        "one list of tick and note points per stretch where it sounds, and its phonemes once it has "
+                        "rendered, and whether a phrase still "
                         "renders.",
          .category = "Vocal",
          .schema = {{"properties", {{"track", trackSchema}}}},

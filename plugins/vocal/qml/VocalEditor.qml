@@ -80,8 +80,8 @@ Row {
                     strokeStyle: line.ready ? ShapePath.SolidLine : ShapePath.DashLine
                     dashPattern: Theme.pitchGuideDash
                     fillColor: Theme.clear
-                    PathPolyline {
-                        path: line.modelData.pitch.map(point => Qt.point(editor.xAt(point.tick), editor.noteY(point.note)))
+                    PathMultiline {
+                        paths: line.modelData.pitch.map(segment => segment.map(point => Qt.point(editor.xAt(point.tick), editor.noteY(point.note))))
                     }
                 }
             }

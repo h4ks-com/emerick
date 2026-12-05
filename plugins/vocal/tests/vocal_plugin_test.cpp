@@ -180,7 +180,7 @@ TEST_CASE("notes with lyrics sing as phrases split at rests") {
     REQUIRE(phrases[0].at("notes").size() == 2);
     CHECK(phrases[0].at("notes")[1].at("lyric") == "lo");
     CHECK(phrases[0].at("notes")[1].at("tick") == kBeat);
-    CHECK(phrases[0].at("pitch")[0].at("note") == Catch::Approx(60.0));
+    CHECK(phrases[0].at("pitch")[0][0].at("note") == Catch::Approx(60.0));
     CHECK(phrases[1].at("notes")[0].at("lyric") == "li");
 }
 

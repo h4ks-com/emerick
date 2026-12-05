@@ -28,6 +28,8 @@ struct PitchPoint {
 // Sorted by tick.
 [[nodiscard]] std::vector<PitchPoint> pitchPointsOf(const model::MidiClip& clip);
 [[nodiscard]] app::Json pitchPointsJson(const std::vector<PitchPoint>& points);
+// The cents of a curve at tick, linear between its points and flat past its first and last; 0 for no points.
+[[nodiscard]] double centsAt(const std::vector<PitchPoint>& points, core::Ticks tick);
 
 // One phrase of a vocal track, ready to sing.
 struct TrackPhrase {

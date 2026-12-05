@@ -194,6 +194,16 @@ QtObject {
     readonly property color blackKeyRow: Qt.rgba(0, 0, 0, 0.22)
     readonly property color outsideClip: Qt.rgba(0, 0, 0, 0.35)
     readonly property color bandFill: Qt.rgba(1, 1, 1, 0.08)
+    readonly property real pitchLineWidth: 1.5
+    readonly property color pitchLine: ink
+    readonly property color pitchGuide: Qt.rgba(ink.r, ink.g, ink.b, 0.45)
+    readonly property var pitchGuideDash: [3, 3]
+    readonly property int phraseBand: 4
+    readonly property color phraseGuide: rule
+    readonly property color phraseRendering: inkDim
+    readonly property color phraseReady: meterSafe
+    readonly property int phraseRenderingPulse: 600
+    readonly property int lyricsFieldWidth: 320
 
     readonly property int tunerWidth: 420
     readonly property int tunerHeight: 440
@@ -234,7 +244,7 @@ QtObject {
     }
 
     // Track icons are Phosphor names and fade icons are our own; an icon we do not bundle shows as a note.
-    readonly property var icons: ["arrows-merge", "automation", "books", "broom", "caret-left", "caret-right", "chart-bar", "circle", "copy", "dots-three", "equalizer", "fade-equalPower", "fade-exponential", "fade-linear", "fade-logarithmic", "fade-sCurve", "file", "gauge", "gear-six", "guitar", "list", "magnet", "magnifying-glass", "metronome", "music-note", "music-notes", "pause", "pencil-simple", "piano-keys", "play", "plus", "power", "repeat", "sidebar-simple", "skip-back", "sliders", "speaker-slash", "squares-four", "stop", "warning-octagon", "waveform", "x"]
+    readonly property var icons: ["arrows-merge", "automation", "books", "broom", "caret-left", "caret-right", "chart-bar", "circle", "copy", "dots-three", "equalizer", "fade-equalPower", "fade-exponential", "fade-linear", "fade-logarithmic", "fade-sCurve", "file", "gauge", "gear-six", "guitar", "list", "magnet", "magnifying-glass", "metronome", "music-note", "music-notes", "pause", "pencil-simple", "piano-keys", "play", "plus", "power", "repeat", "sidebar-simple", "skip-back", "sliders", "speaker-slash", "squares-four", "stop", "text-aa", "warning-octagon", "wave-sine", "waveform", "x"]
     function iconSource(name) {
         return "icons/" + (icons.indexOf(name) >= 0 ? name : "music-note") + ".svg"
     }

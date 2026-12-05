@@ -10,16 +10,15 @@
 #include <ranges>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
+#include "editor_actions.hpp"
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/event_wait.hpp"
 #include "emerick/app/libraries.hpp"
 #include "emerick/app/params.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/variant.hpp"
-#include "emerick/core/overloaded.hpp"
 #include "emerick/vocal/pitch_line.hpp"
 #include "render_cache.hpp"
 
@@ -33,7 +32,6 @@ using app::Json;
 constexpr const char* kVocalIcon = "music-note";
 constexpr int kNewClipBars = 4;
 constexpr std::chrono::seconds kRenderWait{600};
-constexpr double kMaxCents = 2400.0;
 // The editor draws the sung pitch line from a point every 20 ms.
 constexpr std::size_t kPitchStride = 4;
 
@@ -44,7 +42,8 @@ std::vector<model::TrackId> vocalTracks(const model::Document& document) {
            std::ranges::to<std::vector>();
 }
 
-// The track param's vocal track, else the selected track when it is one, else the project's only vocal track.
+}  // namespace
+
 model::TrackId vocalTrack(const app::ProjectController& controller, const app::Nav& nav, const Json& params) {
     const model::Project& project = controller.project();
     if (params.contains("track")) {
@@ -67,6 +66,8 @@ model::TrackId vocalTrack(const app::ProjectController& controller, const app::N
     }
     return vocals.front();
 }
+
+namespace {
 
 std::vector<model::TrackId> chosenTracks(const app::ProjectController& controller, const app::Nav& nav,
                                          const Json& params) {
@@ -132,7 +133,8 @@ Json pitchLineJson(const std::vector<double>& line, const TrackPhrase& phrase, c
 
 Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoMap& tempo) {
     Json phrases = Json::array();
-    for (const PhraseStatus& status : renders.status(track).phrases) {
+    const TrackStatus statuses = renders.status(track);
+    for (const PhraseStatus& status : statuses.phrases) {
         const TrackPhrase& phrase = status.phrase;
         const auto tickAt = [&](double seconds) { return tempo.secondsToTicks(phrase.start + seconds); };
         Json notes = Json::array();
@@ -150,17 +152,24 @@ Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoM
                                 {"tick", tickAt(timing.start)},
                                 {"length", tickAt(timing.start + timing.length) - tickAt(timing.start)}});
         }
-        phrases.push_back(
-            {{"start", phrase.startTick},
-             {"end", phrase.endTick},
-             {"state", kPhraseStateNames.at(static_cast<std::size_t>(status.state))},
-             {"notes", notes},
-             {"pitch",
-              pitchLineJson(details ? details->pitch : withPitchOffset(notePitchLine(phrase.phrase), phrase.phrase),
-                            phrase, tempo)},
-             {"phonemes", phonemes}});
+        Json entry{{"start", phrase.startTick},
+                   {"end", phrase.endTick},
+                   {"state", kPhraseStateNames.at(static_cast<std::size_t>(status.state))},
+                   {"notes", notes},
+                   {"pitch", pitchLineJson(details ? details->pitch
+                                                   : withPitchOffset(notePitchLine(phrase.phrase), phrase.phrase),
+                                           phrase, tempo)},
+                   {"phonemes", phonemes}};
+        if (!status.error.empty()) {
+            entry["error"] = status.error;
+        }
+        phrases.push_back(std::move(entry));
     }
-    return {{"track", track.id.value}, {"phrases", phrases}};
+    const bool rendering =
+        statuses.voiceError.empty() && std::ranges::any_of(statuses.phrases, [](const PhraseStatus& status) {
+            return status.state == PhraseState::guide || status.state == PhraseState::rendering;
+        });
+    return {{"track", track.id.value}, {"rendering", rendering}, {"phrases", phrases}};
 }
 
 core::Ticks barAtOrBefore(core::Ticks at, const core::TempoMap& tempo) {
@@ -207,58 +216,6 @@ Json setVoice(app::ProjectController& controller, const app::Nav& nav, const app
     app::editTrack(controller, id, "set vocal voice",
                    [&](model::Track& track) { track.data = settingsJson(settings); });
     return statusResult(renders, controller, {id});
-}
-
-std::vector<PitchPoint> pointsParam(const Json& params) {
-    if (!params.contains("points") || !params.at("points").is_array()) {
-        throw AppError("pass points as a list of {tick, cents}");
-    }
-    std::vector<PitchPoint> points;
-    for (const Json& point : params.at("points")) {
-        if (!point.is_object() || !point.value("tick", Json{}).is_number_integer() ||
-            !point.value("cents", Json{}).is_number()) {
-            throw AppError("give each point a whole tick from the clip start and cents");
-        }
-        const PitchPoint read{.tick = point.at("tick").get<core::Ticks>(), .cents = point.at("cents").get<double>()};
-        if (read.tick < 0 || !std::isfinite(read.cents) || std::abs(read.cents) > kMaxCents) {
-            throw AppError(std::format("give each point a tick from 0 and cents from -{0} to {0}", kMaxCents));
-        }
-        points.push_back(read);
-    }
-    std::ranges::stable_sort(points, {}, &PitchPoint::tick);
-    return points;
-}
-
-// Replaces the clip's pitch offset curve with points, and removes it when there are none.
-Json setPitchOffset(app::ProjectController& controller, const Json& params, const std::vector<PitchPoint>& points) {
-    const model::ClipId clipId = app::clipParam(controller.project(), params);
-    const std::optional<model::ClipRef> found = controller.project().findClip(clipId);
-    if (!found || !isVocal(*found->track) || app::clipTypeOf(*found->clip) != app::ClipType::midi) {
-        throw AppError("pass a clip of a vocal track");
-    }
-    controller.project().editTrack(
-        found->track->id, points.empty() ? "clear pitch offset" : "set pitch offset", [&](model::Track& track) {
-            for (model::Clip& clip : track.clips) {
-                std::visit(core::Overloaded{[](model::AudioClip&) {},
-                                            [&](model::MidiClip& midi) {
-                                                if (midi.id != clipId) {
-                                                    return;
-                                                }
-                                                if (!midi.data.is_object()) {
-                                                    midi.data = Json::object();
-                                                }
-                                                midi.data["pitchOffset"] = pitchPointsJson(points);
-                                                if (points.empty()) {
-                                                    midi.data.erase("pitchOffset");
-                                                }
-                                                if (midi.data.empty()) {
-                                                    midi.data = nullptr;
-                                                }
-                                            }},
-                           clip);
-            }
-        });
-    return {{"clip", clipId.value}, {"points", pitchPointsJson(points)}};
 }
 
 // Waits while a phrase of an audible vocal track renders, so a render never plays the guide, and refuses a vocal track
@@ -319,33 +276,6 @@ std::vector<engine::SessionError> vocalWarnings(Renders& renders, const model::D
     return warnings;
 }
 
-void registerPitchActions(app::Registry& registry, app::ProjectController& controller) {
-    const Json clipSchema{{"type", "string"}};
-    registry.addAction(
-        {.id = "vocal.setPitchOffset",
-         .title = "Set vocal pitch offset",
-         .description = "Replaces the pitch offset curve of a vocal clip with points, each a tick from the clip start "
-                        "and cents, which the singer adds to the pitch it sings, linearly between points and flat past "
-                        "the first and last, as one undo step.",
-         .category = "Vocal",
-         .schema = {{"required", {"clip", "points"}},
-                    {"properties",
-                     {{"clip", clipSchema},
-                      {"points",
-                       {{"type", "array"},
-                        {"items",
-                         {{"type", "object"},
-                          {"properties", {{"tick", {{"type", "integer"}}}, {"cents", {{"type", "number"}}}}}}}}}}}},
-         .run = [&controller](const Json& params) { return setPitchOffset(controller, params, pointsParam(params)); }});
-    registry.addAction({.id = "vocal.clearPitchOffset",
-                        .title = "Clear vocal pitch offset",
-                        .description = "Removes the pitch offset curve of a vocal clip, as one undo step.",
-                        .category = "Vocal",
-                        .schema = {{"required", {"clip"}}, {"properties", {{"clip", clipSchema}}}},
-                        .run = [&controller](const Json& params) { return setPitchOffset(controller, params, {}); },
-                        .menus = {app::kClipContextMenu}});
-}
-
 }  // namespace
 
 std::filesystem::path cacheFolder(const QString& profileFolder) {
@@ -361,6 +291,7 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
                            .title = "Vocal",
                            .icon = kVocalIcon,
                            .inspectorComponent = "qrc:/qt/qml/Emerick/Vocal/VocalInspector.qml",
+                           .pianoRollComponent = "qrc:/qt/qml/Emerick/Vocal/VocalEditor.qml",
                            .routes = app::kNotesToAudioRoutes,
                            .toEngine = [&owned](const model::Track& track, const app::PlaybackContext& context) {
                                return owned.engineTrack(track, context);
@@ -411,8 +342,9 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
     registry.addAction(
         {.id = "vocal.phrases",
          .title = "List vocal phrases",
-         .description = "Lists each phrase of the vocal track with its notes, the pitch line it sings as points of "
-                        "tick and note, and its phonemes once it has rendered.",
+         .description = "Lists each phrase of the vocal track with its state, its notes, the pitch line it sings as "
+                        "points of tick and note, and its phonemes once it has rendered, and whether a phrase still "
+                        "renders.",
          .category = "Vocal",
          .schema = {{"properties", {{"track", trackSchema}}}},
          .run =
@@ -430,7 +362,7 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
          .schema = {{"properties", {{"track", trackSchema}, {"wait", {{"type", "boolean"}}}}}},
          .run = [&controller, &nav, &owned](const Json& params) { return renderNow(owned, controller, nav, params); },
          .menus = {app::kTrackMenu}});
-    registerPitchActions(registry, controller);
+    registerEditorActions(registry, controller, nav, owned);
     return renders;
 }
 

@@ -1,0 +1,105 @@
+#include "emerick/vocal/editor.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <iterator>
+#include <map>
+#include <ranges>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace emerick::vocal {
+
+namespace {
+
+constexpr double kCentsPerSemitone = 100.0;
+
+const model::Note* noteUnder(const std::vector<model::Note>& notes, const PathPoint& point) {
+    const model::Note* found = nullptr;
+    for (const model::Note& note : notes) {
+        if (point.tick >= note.start && point.tick < note.start + note.length &&
+            (found == nullptr || std::abs(note.pitch - point.note) < std::abs(found->pitch - point.note))) {
+            found = &note;
+        }
+    }
+    return found;
+}
+
+}  // namespace
+
+std::vector<PitchPoint> pathOffset(const std::vector<PathPoint>& path, const std::vector<model::Note>& notes) {
+    std::map<core::Ticks, double> cents;
+    for (const PathPoint& point : path) {
+        if (const model::Note* note = noteUnder(notes, point)) {
+            cents.insert_or_assign(point.tick, std::clamp((point.note - note->pitch) * kCentsPerSemitone,
+                                                          -kMaxPitchCents, kMaxPitchCents));
+        }
+    }
+    return cents | std::views::transform([](const auto& entry) {
+               return PitchPoint{.tick = entry.first, .cents = entry.second};
+           }) |
+           std::ranges::to<std::vector>();
+}
+
+std::vector<PitchPoint> mergePitchPoints(const std::vector<PitchPoint>& existing,
+                                         const std::vector<PitchPoint>& drawn) {
+    if (drawn.empty()) {
+        return existing;
+    }
+    const core::Ticks from = drawn.front().tick;
+    const core::Ticks to = drawn.back().tick;
+    std::vector<PitchPoint> merged;
+    std::ranges::copy_if(existing, std::back_inserter(merged),
+                         [&](const PitchPoint& point) { return point.tick < from - 1; });
+    if (from > 0) {
+        merged.push_back({.tick = from - 1, .cents = centsAt(existing, from - 1)});
+    }
+    merged.append_range(drawn);
+    merged.push_back({.tick = to + 1, .cents = centsAt(existing, to + 1)});
+    std::ranges::copy_if(existing, std::back_inserter(merged),
+                         [&](const PitchPoint& point) { return point.tick > to + 1; });
+    if (std::ranges::all_of(merged, [](const PitchPoint& point) { return point.cents == 0.0; })) {
+        return {};
+    }
+    return merged;
+}
+
+std::vector<PitchPoint> erasePitchPoints(const std::vector<PitchPoint>& existing, core::Ticks from, core::Ticks to) {
+    const auto [low, high] = std::minmax(from, to);
+    return mergePitchPoints(
+        existing, low == high ? std::vector<PitchPoint>{{.tick = low, .cents = 0.0}}
+                              : std::vector<PitchPoint>{{.tick = low, .cents = 0.0}, {.tick = high, .cents = 0.0}});
+}
+
+std::vector<std::string> lyricsOf(std::string_view text) {
+    std::vector<std::string> lyrics;
+    std::istringstream words{std::string{text}};
+    for (std::string word; words >> word;) {
+        if (word.starts_with('+') || word == "-") {
+            lyrics.push_back(word);
+            continue;
+        }
+        const std::vector<std::string> syllables =
+            word | std::views::split('-') | std::views::filter([](const auto& part) { return !part.empty(); }) |
+            std::views::transform([](const auto& part) { return std::string(part.begin(), part.end()); }) |
+            std::ranges::to<std::vector>();
+        if (syllables.empty()) {
+            continue;
+        }
+        lyrics.push_back(syllables | std::views::join | std::ranges::to<std::string>());
+        lyrics.insert(lyrics.end(), syllables.size() - 1, "+");
+    }
+    return lyrics;
+}
+
+std::vector<model::Note> notesInSingingOrder(std::vector<model::Note> notes) {
+    std::ranges::stable_sort(notes, [](const model::Note& left, const model::Note& right) {
+        return std::pair{left.start, -left.pitch} < std::pair{right.start, -right.pitch};
+    });
+    return notes;
+}
+
+}  // namespace emerick::vocal

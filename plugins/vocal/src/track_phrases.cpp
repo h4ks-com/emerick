@@ -24,19 +24,6 @@ struct ClipCurve {
     std::vector<PitchPoint> points;
 };
 
-double centsAt(const std::vector<PitchPoint>& points, core::Ticks tick) {
-    const auto after = std::ranges::upper_bound(points, tick, {}, &PitchPoint::tick);
-    if (after == points.begin()) {
-        return points.front().cents;
-    }
-    if (after == points.end()) {
-        return points.back().cents;
-    }
-    const PitchPoint& before = *std::prev(after);
-    const double progress = static_cast<double>(tick - before.tick) / static_cast<double>(after->tick - before.tick);
-    return before.cents + (after->cents - before.cents) * progress;
-}
-
 std::vector<double> pitchOffset(const std::vector<ClipCurve>& curves, const TimedPhrase& timed,
                                 const core::TempoMap& tempo) {
     const auto steps = static_cast<std::size_t>(std::round(timed.phrase.length / kCurveStep));
@@ -88,6 +75,22 @@ app::Json pitchPointsJson(const std::vector<PitchPoint>& points) {
                return app::Json{{"tick", point.tick}, {"cents", point.cents}};
            }) |
            std::ranges::to<app::Json::array_t>();
+}
+
+double centsAt(const std::vector<PitchPoint>& points, core::Ticks tick) {
+    if (points.empty()) {
+        return 0.0;
+    }
+    const auto after = std::ranges::upper_bound(points, tick, {}, &PitchPoint::tick);
+    if (after == points.begin()) {
+        return points.front().cents;
+    }
+    if (after == points.end()) {
+        return points.back().cents;
+    }
+    const PitchPoint& before = *std::prev(after);
+    const double progress = static_cast<double>(tick - before.tick) / static_cast<double>(after->tick - before.tick);
+    return before.cents + (after->cents - before.cents) * progress;
 }
 
 std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::TempoMap& tempo, int sampleRate) {

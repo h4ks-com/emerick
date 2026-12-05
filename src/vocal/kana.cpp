@@ -83,6 +83,21 @@ std::optional<std::string> hiraganaOf(std::string_view lyric) {
     return std::string(found->second);
 }
 
+std::optional<std::string> romajiOf(std::string_view lyric) {
+    QString text = QString::fromUtf8(lyric.data(), static_cast<qsizetype>(lyric.size())).trimmed();
+    for (QChar& letter : text) {
+        letter = QChar(toHiragana(letter.unicode()));
+    }
+    if (text.isEmpty() || !std::ranges::all_of(text, isHiragana)) {
+        return std::nullopt;
+    }
+    const auto* found = std::ranges::find(kRomaji, text.toStdString(), &Pair::second);
+    if (found == kRomaji.end()) {
+        return std::nullopt;
+    }
+    return std::string(found->first);
+}
+
 std::optional<std::string> vowelOf(std::string_view syllable) {
     const QString text = QString::fromUtf8(syllable.data(), static_cast<qsizetype>(syllable.size())).trimmed();
     if (text.isEmpty()) {

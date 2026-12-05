@@ -6,6 +6,8 @@
 #include <ranges>
 #include <utility>
 
+#include "kana.hpp"
+
 namespace emerick::vocal {
 
 namespace {
@@ -70,6 +72,11 @@ std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexic
     auto found = words.find(note.lyric);
     if (found == words.end()) {
         found = words.find(lowerCase(note.lyric));
+    }
+    if (found == words.end()) {
+        if (const std::optional<std::string> romaji = romajiOf(note.lyric)) {
+            found = words.find(*romaji);
+        }
     }
     if (found != words.end() && !found->second.empty()) {
         const auto unsung = std::ranges::find_if(

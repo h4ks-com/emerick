@@ -165,7 +165,7 @@ std::vector<VocoderDownload> communityVocoders() {
              .terms = terms}};
 }
 
-std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder) { return voiceFolder / ".dependencies"; }
+std::filesystem::path vocoderFolder(const std::filesystem::path& voicesFolder) { return voicesFolder / ".dependencies"; }
 
 bool hasVocoder(const Voice& voice, const std::filesystem::path& vocoders) {
     return voice.vocoder.empty() || isFile(voice.folder / "dsvocoder" / kVocoderFile) ||

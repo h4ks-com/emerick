@@ -9,6 +9,9 @@ namespace emerick::vocal {
 // The lyric as hiragana when it is hiragana, katakana or a romaji syllable of the standard Japanese set.
 [[nodiscard]] std::optional<std::string> hiraganaOf(std::string_view lyric);
 
+// The romaji of a hiragana or katakana syllable of the standard Japanese set, in its Hepburn spelling.
+[[nodiscard]] std::optional<std::string> romajiOf(std::string_view lyric);
+
 // The vowel a syllable ends on, as "a", "i", "u", "e", "o" or "n", read from its last kana or romaji letter.
 [[nodiscard]] std::optional<std::string> vowelOf(std::string_view syllable);
 

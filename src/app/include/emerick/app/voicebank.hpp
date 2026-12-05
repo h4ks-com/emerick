@@ -49,8 +49,8 @@ struct VocoderDownload {
 // The OpenVPI community vocoders that DiffSinger voicebanks name.
 std::vector<VocoderDownload> communityVocoders();
 
-// The folder of installed vocoders inside a voice folder, where each sits in a folder named like the vocoder.
-std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder);
+// The folder of installed vocoders inside the voices folder, where each sits in a folder named like the vocoder.
+std::filesystem::path vocoderFolder(const std::filesystem::path& voicesFolder);
 
 // Whether voice sings without a vocoder to install: it is no DiffSinger voice, it holds its own vocoder, or the one
 // it names sits in vocoders.

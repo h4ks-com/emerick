@@ -47,6 +47,8 @@ entries:
   - en/zz
 - grapheme: friend
   phonemes: [en/f, en/r, en/eh, en/n, en/d]
+- grapheme: shi
+  phonemes: [en/f, en/ay]
 )";
 
 struct Voice {
@@ -78,6 +80,12 @@ TEST_CASE("a word reads its phonemes from the dictionary, in lower case when it 
     CHECK(wordPhonemes(note(0, 60, "HELLO"), voice.lexicon) ==
           std::vector<std::string>{"en/hh", "en/ax", "en/l", "en/ow"});
     CHECK(wordPhonemes(note(0, 60, "AP"), voice.lexicon) == std::vector<std::string>{"AP"});
+}
+
+TEST_CASE("a kana lyric reads the dictionary entry of its romaji") {
+    const Voice voice;
+    CHECK(wordPhonemes(note(0, 60, "し"), voice.lexicon) == std::vector<std::string>{"en/f", "en/ay"});
+    CHECK(wordPhonemes(note(0, 60, "シ"), voice.lexicon) == std::vector<std::string>{"en/f", "en/ay"});
 }
 
 TEST_CASE("spelled phonemes take the language prefix the voice needs") {

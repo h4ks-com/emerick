@@ -123,9 +123,11 @@ QVariantMap TrackListModel::clip(const QString& id) const {
     const auto& clips = found->track->clips;
     const auto take = std::ranges::find(clips, found->clip, [](const model::Clip& clip) { return &clip; });
     QVariantMap entry = clipEntry(*found->clip, static_cast<int>(take - clips.begin()) + 1, rowContext());
+    const TrackType* type = registry_.trackType(found->track->kind);
     entry.insert({{"trackId", qs(found->track->id.value)},
                   {"trackName", qs(found->track->name)},
-                  {"colorIndex", found->track->color}});
+                  {"colorIndex", found->track->color},
+                  {"pianoRollComponent", qs(type != nullptr ? type->pianoRollComponent : std::string{})}});
     return entry;
 }
 

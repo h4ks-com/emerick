@@ -229,6 +229,8 @@ struct TrackType {
     std::string laneComponent = {};
     // Shown in the inspector under the track's instrument, with the track's id.
     std::string inspectorComponent = {};
+    // Shown in the piano roll's toolbar while it edits a clip of the track, with the piano roll.
+    std::string pianoRollComponent = {};
     RouteSections routes = {};
     // A file with one of these extensions dropped on the track runs the action with the track and the file's path.
     FileDrop fileDrop = {};

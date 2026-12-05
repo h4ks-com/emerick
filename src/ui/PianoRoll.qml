@@ -121,6 +121,8 @@ DockPanel {
         middleRow = (scrollY + gridHeight / 2) / keyHeight
         Nav.keyHeight = height
     }
+    // A track type's editor draws its own items over the notes.
+    readonly property Item gridItem: grid
     readonly property string clipId: Nav.pianoRollClip
     onClipIdChanged: {
         controlRange = null
@@ -470,6 +472,14 @@ DockPanel {
             anchors.rightMargin: Theme.space2
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space1
+            Loader {
+                readonly property string component: roll.hasClip ? roll.clip.pianoRollComponent ?? "" : ""
+                function load() {
+                    setSource(component, {roll: roll})
+                }
+                onComponentChanged: load()
+                Component.onCompleted: load()
+            }
             ChromeButton {
                 objectName: "midi.togglePencil"
                 visible: !Registry.readOnly

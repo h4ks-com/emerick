@@ -117,7 +117,9 @@ qt_add_qml_module(emerick_ui
         icons/speaker-slash.svg
         icons/squares-four.svg
         icons/stop.svg
+        icons/text-aa.svg
         icons/warning-octagon.svg
+        icons/wave-sine.svg
         icons/waveform.svg
         icons/x.svg)
 

@@ -31,7 +31,7 @@ TEST_CASE("the vocal inspector lists the installed voices, and picking one sets 
     auto* main = new MainWindow([&](ProjectRig& rig) {
         writeVoice(rig.path("voices") / "miku", "Hatsune Miku");
         writeVoice(rig.path("voices") / "teto", "Kasane Teto");
-        *voices = std::make_unique<Voices>(rig.registry, rig.path("voices"), QUrl());
+        *voices = std::make_unique<Voices>(rig.registry, rig.path("voices"), QUrl(), std::vector<VocoderDownload>{});
         *renders = vocal::registerWith(
             rig.registry, *rig.controller, rig.nav, **voices, [](const Voice&) { return vocal::guideSinger(); },
             rig.path("vocal"));

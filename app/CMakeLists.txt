@@ -8,6 +8,7 @@ set_target_properties(emerick PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER org.emerick.app
     MACOSX_BUNDLE_ICON_FILE emerick.icns)
 emerick_target(emerick)
+emerick_ship_onnxruntime(emerick)
 # The app runs the plugin scanner from its own folder and always scans the CLAP bundles it ships.
 add_dependencies(emerick emerick-plugin-scanner emerick_gm emerick_voices emerick_sampler emerick_arranger_device)
 if(APPLE)

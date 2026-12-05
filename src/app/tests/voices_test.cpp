@@ -71,10 +71,22 @@ const Entries kTeto = {{"Teto/character.txt", "name=Kasane Teto\r\nauthor=Twindr
                        {"Teto/A4/oto.ini", "a.wav=a,0,0,0,0,0\r\n"},
                        {"Teto/C5/oto.ini", "a.wav=a,0,0,0,0,0\r\n"}};
 
+std::string sha256Of(const std::filesystem::path& file) {
+    QFile read(QString::fromStdString(file.string()));
+    REQUIRE(read.open(QIODevice::ReadOnly));
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    hash.addData(&read);
+    return hash.result().toHex().toStdString();
+}
+
+std::string fileUrl(const std::filesystem::path& file) {
+    return QUrl::fromLocalFile(QString::fromStdString(file.string())).toString().toStdString();
+}
+
 struct VoiceRig {
-    VoiceRig() {
+    explicit VoiceRig(std::vector<VocoderDownload> vocoders = {}) {
         ensureApplication();
-        voices = registerVoices(registry, nav, folder(), QUrl::fromLocalFile(EMERICK_VOICE_INDEX));
+        voices = registerVoices(registry, nav, folder(), QUrl::fromLocalFile(EMERICK_VOICE_INDEX), std::move(vocoders));
     }
 
     [[nodiscard]] std::filesystem::path path(const std::string& name) const {
@@ -204,12 +216,7 @@ TEST_CASE("installing from a url downloads the zip, checks its sha256 and import
     CHECK(entries(rig.folder()).empty());
     CHECK(rig.registry.run("voice.list").at("downloads").at(0).at("state") == "failed");
 
-    QFile file(QString::fromStdString(zip.string()));
-    REQUIRE(file.open(QIODevice::ReadOnly));
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    hash.addData(&file);
-    const Json voice = rig.registry.run(
-        "voice.install", {{"url", url}, {"sha256", hash.result().toHex().toStdString()}, {"wait", true}});
+    const Json voice = rig.registry.run("voice.install", {{"url", url}, {"sha256", sha256Of(zip)}, {"wait", true}});
     CHECK(voice.at("id") == "kasane-teto");
     CHECK(entries(rig.folder()) == std::vector<std::string>{"kasane-teto"});
     CHECK(rig.registry.run("voice.list").at("downloads").empty());
@@ -373,6 +380,43 @@ TEST_CASE("a profile run keeps its voices in the profile unless EMERICK_VOICE_DI
     } else {
         qputenv("EMERICK_VOICE_DIR", saved);
     }
+}
+
+TEST_CASE("a DiffSinger voice lists its vocoder, which voice.installVocoder downloads into the vocoder folder") {
+    const QTemporaryDir packages;
+    const std::filesystem::path package = std::filesystem::path{packages.path().toStdString()} / "hifigan.oudep";
+    writeZip(package, {{"vocoder.yaml", "name: hifigan\nmodel: hifigan.onnx\n"}, {"hifigan.onnx", "model"}});
+    VoiceRig rig({{.name = "hifigan", .url = fileUrl(package), .sha256 = sha256Of(package), .terms = "Credit us."}});
+    writeFiles(rig.path("Singer"), {{"dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: hifigan\n"}});
+    const Json voice = rig.registry.run("voice.importFolder", {{"path", rig.path("Singer").string()}});
+    CHECK(voice.at("vocoder") ==
+          Json{{"name", "hifigan"}, {"installed", false}, {"installable", true}, {"terms", "Credit us."}});
+    rig.import(rig.zip("teto.zip", kTeto));
+    CHECK(rig.registry.run("voice.list").at("voices").at(0).at("vocoder").is_null());
+    CHECK_THROWS_WITH(rig.registry.run("voice.installVocoder", {{"voice", "kasane-teto"}}),
+                      ContainsSubstring("without a vocoder"));
+
+    rig.registry.setLimits({.voiceInstall = false});
+    CHECK_THROWS_WITH(rig.registry.run("voice.installVocoder", {{"voice", "singer"}}),
+                      ContainsSubstring("EMERICK_VOICE_INSTALL=1"));
+    rig.registry.setLimits({});
+
+    const Json installed = rig.registry.run("voice.installVocoder", {{"voice", "singer"}, {"wait", true}});
+    CHECK(installed.at("vocoder").at("installed") == true);
+    CHECK(std::filesystem::exists(rig.folder() / ".dependencies" / "hifigan" / "hifigan.onnx"));
+    CHECK(rig.registry.run("voice.list").at("voices").at(1).at("vocoder").at("installed") == true);
+    CHECK(rig.registry.run("voice.list").at("downloads").empty());
+    CHECK_THROWS_WITH(rig.registry.run("voice.installVocoder", {{"voice", "singer"}}),
+                      ContainsSubstring("installed already"));
+}
+
+TEST_CASE("a vocoder Emerick knows no download of is refused and named") {
+    VoiceRig rig;
+    writeFiles(rig.path("Singer"), {{"dsconfig.yaml", "vocoder: rare_vocoder\n"}});
+    const Json voice = rig.registry.run("voice.importFolder", {{"path", rig.path("Singer").string()}});
+    CHECK(voice.at("vocoder").at("installable") == false);
+    CHECK_THROWS_WITH(rig.registry.run("voice.installVocoder", {{"voice", "singer"}}),
+                      ContainsSubstring("rare_vocoder"));
 }
 
 TEST_CASE("opening the voices shows the voices tab of the libraries dialog") {

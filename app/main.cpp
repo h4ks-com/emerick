@@ -56,7 +56,6 @@
 #include "emerick/broadcast/plugin.hpp"
 #include "emerick/drummer/plugin.hpp"
 #include "emerick/engine/plugin.hpp"
-#include "emerick/vocal/guide_singer.hpp"
 #include "emerick/vocal/plugin.hpp"
 #include "emerick/yamaha/plugin.hpp"
 
@@ -132,6 +131,13 @@ int installVoices(const Registry& registry, const QStringList& sources) {
             const Json installed = registry.run(call.first, call.second);
             std::cout << installed.at("name").get<std::string>() << " in " << installed.at("folder").get<std::string>()
                       << '\n';
+            if (const Json& vocoder = installed.at("vocoder"); vocoder.is_object() && !vocoder.at("installed")) {
+                std::cout << vocoder.at("terms").get<std::string>() << '\n';
+                std::cout << registry.run("voice.installVocoder", {{"voice", installed.at("id")}, {"wait", true}})
+                                 .at("message")
+                                 .get<std::string>()
+                          << '\n';
+            }
         } catch (const AppError& error) {
             qCritical("%s", error.what());
             return 1;
@@ -298,9 +304,9 @@ int run(int argc, char** argv) {
         std::cout << registry.run("voice.list").at("voices").dump(2) << '\n';
         return 0;
     }
-    const auto vocal = emerick::vocal::registerWith(
-        registry, controller, nav, *voices, [](const Voice&) { return emerick::vocal::guideSinger(); },
-        emerick::vocal::cacheFolder(profileFolder));
+    const auto vocal = emerick::vocal::registerWith(registry, controller, nav, *voices,
+                                                    emerick::vocal::installedSingers(voices->folder()),
+                                                    emerick::vocal::cacheFolder(profileFolder));
     bool validPort = true;
     quint16 port = script ? 0 : registry.settingValue("mcp.port").get<quint16>();
     if (parser.isSet(mcpPort)) {

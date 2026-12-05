@@ -50,6 +50,7 @@ Column {
             required property var modelData
             readonly property bool confirming: tab.confirmingRemove === modelData.id
             readonly property string terms: tab.shownTerms[modelData.id] ?? ""
+            readonly property var vocoder: modelData.vocoder ?? null
             objectName: "voice.row:" + modelData.id
             width: ListView.view.width
             implicitHeight: voiceContent.implicitHeight + 2 * Theme.space2
@@ -113,6 +114,29 @@ Column {
                     color: Theme.inkDim
                     font.pixelSize: Theme.textLabel
                     wrapMode: Text.Wrap
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space2
+                    visible: voice.vocoder !== null && !voice.vocoder.installed
+                    Label {
+                        Layout.fillWidth: true
+                        text: voice.vocoder === null ? ""
+                              : "Install the vocoder " + voice.vocoder.name + " to sing with this voice. "
+                                + (voice.vocoder.installable ? voice.vocoder.terms
+                                                             : "Download it by hand into the voice folder's .dependencies folder.")
+                        color: Theme.inkDim
+                        font.pixelSize: Theme.textLabel
+                        wrapMode: Text.Wrap
+                    }
+                    ChromeButton {
+                        objectName: "voice.installVocoder:" + voice.modelData.id
+                        actionId: "voice.installVocoder"
+                        params: ({voice: voice.modelData.id})
+                        text: "Install vocoder"
+                        visible: voice.vocoder !== null && voice.vocoder.installable
+                                 && !tab.downloading(voice.vocoder.name)
+                    }
                 }
             }
         }

@@ -169,6 +169,76 @@ add_library(world STATIC ${world_sources})
 target_include_directories(world SYSTEM PUBLIC ${world_SOURCE_DIR}/src)
 target_compile_options(world PRIVATE -w -O2)
 
+# DiffSinger voicebanks hold dsconfig.yaml and dictionaries of millions of lines, which rapidyaml reads fast. Its
+# release ships as one header, which we compile once as our own target.
+set(rapidyaml_header rapidyaml.v0.16.0.singlehdr.hpp)
+FetchContent_Declare(rapidyaml
+    URL https://github.com/biojppm/rapidyaml/releases/download/v0.16.0/${rapidyaml_header}
+    URL_HASH SHA256=0d0b8076174cf62f034406b03529fda542ebc9a17506d3bd6d949aedc4bfa6ab
+    DOWNLOAD_NO_EXTRACT TRUE)
+FetchContent_MakeAvailable(rapidyaml)
+file(WRITE ${CMAKE_BINARY_DIR}/rapidyaml/rapidyaml.cpp
+    "#define RYML_SINGLE_HDR_DEFINE_NOW\n#include <${rapidyaml_header}>\n")
+add_library(rapidyaml STATIC ${CMAKE_BINARY_DIR}/rapidyaml/rapidyaml.cpp)
+target_include_directories(rapidyaml SYSTEM PUBLIC ${rapidyaml_SOURCE_DIR})
+# A file that does not parse throws, where rapidyaml's default ends the process.
+target_compile_definitions(rapidyaml PUBLIC RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS)
+target_compile_options(rapidyaml PRIVATE -w)
+
+# DiffSinger voices run their models on ONNX Runtime. Its GitHub releases are gone, so we take Microsoft's NuGet
+# package, which holds the headers and the shared library of every platform; 1.23.2 is the last with Intel macOS.
+set(onnxruntime_version 1.23.2)
+FetchContent_Declare(onnxruntime
+    URL https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${onnxruntime_version}/microsoft.ml.onnxruntime.${onnxruntime_version}.nupkg
+    URL_HASH SHA256=25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a
+    DOWNLOAD_NAME onnxruntime-${onnxruntime_version}.zip
+    SOURCE_SUBDIR no-cmake)
+FetchContent_MakeAvailable(onnxruntime)
+if(APPLE)
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+        set(onnxruntime_platform osx-arm64)
+    else()
+        set(onnxruntime_platform osx-x64)
+    endif()
+    set(onnxruntime_file libonnxruntime.dylib)
+    set(onnxruntime_runtime_name libonnxruntime.${onnxruntime_version}.dylib)
+elseif(WIN32)
+    set(onnxruntime_platform win-x64)
+    set(onnxruntime_file onnxruntime.dll)
+    set(onnxruntime_runtime_name onnxruntime.dll)
+else()
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+        set(onnxruntime_platform linux-arm64)
+    else()
+        set(onnxruntime_platform linux-x64)
+    endif()
+    set(onnxruntime_file libonnxruntime.so)
+    set(onnxruntime_runtime_name libonnxruntime.so.1)
+endif()
+# Binaries look the library up by its install name or soname, which the package's file name differs from.
+set(onnxruntime_library ${CMAKE_BINARY_DIR}/onnxruntime/${onnxruntime_runtime_name})
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/onnxruntime)
+file(COPY_FILE ${onnxruntime_SOURCE_DIR}/runtimes/${onnxruntime_platform}/native/${onnxruntime_file}
+    ${onnxruntime_library} ONLY_IF_DIFFERENT)
+add_library(onnxruntime SHARED IMPORTED)
+set_target_properties(onnxruntime PROPERTIES IMPORTED_LOCATION ${onnxruntime_library})
+target_include_directories(onnxruntime SYSTEM INTERFACE ${onnxruntime_SOURCE_DIR}/build/native/include)
+if(WIN32)
+    # MinGW links straight against the DLL, since the package's import library is built for MSVC.
+    set_target_properties(onnxruntime PROPERTIES IMPORTED_IMPLIB ${onnxruntime_library})
+endif()
+
+# Copies ONNX Runtime next to an executable, which finds it there once packaged.
+function(emerick_ship_onnxruntime target)
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${onnxruntime_library} $<TARGET_FILE_DIR:${target}>)
+    if(APPLE)
+        set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH @loader_path)
+    elseif(UNIX)
+        set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH $ORIGIN)
+    endif()
+endfunction()
+
 # Package managers already ship Lua 5.5, which sol2 does not support, so we build 5.4 from source. We take it from
 # Lua's GitHub repository, which keeps the sources in one folder, with its tests and amalgamation beside them.
 # Lua patterns backtrack in C, where no hook can stop them, so we patch the matcher to give up after a fixed number

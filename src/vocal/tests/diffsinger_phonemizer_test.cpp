@@ -1,0 +1,127 @@
+#include "emerick/vocal/diffsinger_phonemizer.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <string>
+#include <vector>
+
+using namespace emerick::vocal;
+using Catch::Matchers::ContainsSubstring;
+
+namespace {
+
+const std::string kDictionary = R"(symbols:
+- symbol: en/hh
+  type: fricative
+- symbol: en/ax
+  type: vowel
+- symbol: en/l
+  type: liquid
+- symbol: en/ow
+  type: vowel
+- symbol: en/m
+  type: nasal
+- symbol: en/ay
+  type: vowel
+- symbol: en/f
+  type: fricative
+- symbol: en/r
+  type: liquid
+- symbol: en/eh
+  type: vowel
+- symbol: en/n
+  type: nasal
+- symbol: en/d
+  type: stop
+entries:
+- grapheme: hello
+  phonemes:
+  - en/hh
+  - en/ax
+  - en/l
+  - en/ow
+- grapheme: my
+  phonemes:
+  - en/m
+  - en/ay
+  - en/zz
+- grapheme: friend
+  phonemes: [en/f, en/r, en/eh, en/n, en/d]
+)";
+
+struct Voice {
+    PhonemeDictionary dictionary = parseDictionary(kDictionary);
+    PhonemeTokens tokens{{"SP", 1},     {"AP", 2},    {"en/hh", 3}, {"en/ax", 4}, {"en/l", 5},
+                         {"en/ow", 6},  {"en/m", 7},  {"en/ay", 8}, {"en/f", 9},  {"en/r", 10},
+                         {"en/eh", 11}, {"en/n", 12}, {"en/d", 13}};
+    Lexicon lexicon{.dictionary = &dictionary, .tokens = &tokens, .language = "en"};
+};
+
+SungNote note(double start, int pitch, std::string lyric) {
+    return {.start = start, .length = 0.5, .pitch = pitch, .lyric = std::move(lyric), .phonemes = {}};
+}
+
+}  // namespace
+
+TEST_CASE("a dictionary keeps the kinds of its symbols and drops phonemes it does not list") {
+    const Voice voice;
+    CHECK(voice.dictionary.isVowel("en/ax"));
+    CHECK(voice.dictionary.isGlide("en/l"));
+    CHECK_FALSE(voice.dictionary.isVowel("en/hh"));
+    CHECK(voice.dictionary.isVowel("SP"));
+    CHECK(voice.dictionary.words.at("my") == std::vector<std::string>{"en/m", "en/ay"});
+    CHECK_THROWS_AS(parseDictionary("symbols: [a, b"), SingError);
+}
+
+TEST_CASE("a word reads its phonemes from the dictionary, in lower case when it must") {
+    const Voice voice;
+    CHECK(wordPhonemes(note(0, 60, "HELLO"), voice.lexicon) ==
+          std::vector<std::string>{"en/hh", "en/ax", "en/l", "en/ow"});
+    CHECK(wordPhonemes(note(0, 60, "AP"), voice.lexicon) == std::vector<std::string>{"AP"});
+}
+
+TEST_CASE("spelled phonemes take the language prefix the voice needs") {
+    const Voice voice;
+    SungNote spelled = note(0, 60, "whatever");
+    spelled.phonemes = {"hh", "en/ax"};
+    CHECK(wordPhonemes(spelled, voice.lexicon) == std::vector<std::string>{"en/hh", "en/ax"});
+    spelled.phonemes = {"zz"};
+    CHECK_THROWS_WITH(wordPhonemes(spelled, voice.lexicon), ContainsSubstring("\"zz\""));
+}
+
+TEST_CASE("a word the dictionary lacks throws naming the word") {
+    const Voice voice;
+    CHECK_THROWS_WITH(wordPhonemes(note(0, 60, "blorp"), voice.lexicon), ContainsSubstring("\"blorp\""));
+}
+
+TEST_CASE("a word splits at its vowels, a glide after a consonant opening its syllable") {
+    const Voice voice;
+    const std::vector<std::string> hello{"en/hh", "en/ax", "en/l", "en/ow"};
+    CHECK(splitWord(hello, 2, voice.dictionary) ==
+          std::vector<std::vector<std::string>>{{"en/hh"}, {"en/ax", "en/l"}, {"en/ow"}});
+    CHECK(splitWord(hello, 1, voice.dictionary) ==
+          std::vector<std::vector<std::string>>{{"en/hh"}, {"en/ax", "en/l", "en/ow"}});
+    CHECK(splitWord({"en/f", "en/r", "en/eh", "en/n", "en/d"}, 1, voice.dictionary) ==
+          std::vector<std::vector<std::string>>{{"en/f"}, {"en/r", "en/eh", "en/n", "en/d"}});
+}
+
+TEST_CASE("notes become sentences of phoneme groups, with + for the next syllable and - holding the vowel") {
+    const Voice voice;
+    const std::vector<SungNote> notes{note(0.0, 60, "hello"), note(0.5, 62, "+"), note(1.0, 64, "my"),
+                                      note(1.5, 65, "-"), note(3.0, 67, "friend")};
+    const std::vector<Sentence> sentences = sentencesOf(notes, voice.lexicon);
+    REQUIRE(sentences.size() == 2);
+    CHECK(sentences[0] == Sentence{{.start = -0.5, .pitch = 60, .phonemes = {"SP", "en/hh"}},
+                                   {.start = 0.0, .pitch = 60, .phonemes = {"en/ax", "en/l"}},
+                                   {.start = 0.5, .pitch = 62, .phonemes = {"en/ow", "en/m"}},
+                                   {.start = 1.0, .pitch = 64, .phonemes = {"en/ay"}},
+                                   {.start = 2.0, .pitch = 65, .phonemes = {}}});
+    CHECK(sentences[1] == Sentence{{.start = 2.5, .pitch = 67, .phonemes = {"SP", "en/f"}},
+                                   {.start = 3.0, .pitch = 67, .phonemes = {"en/r", "en/eh", "en/n", "en/d"}},
+                                   {.start = 3.5, .pitch = 67, .phonemes = {}}});
+}
+
+TEST_CASE("a first note that continues a word is refused") {
+    const Voice voice;
+    CHECK_THROWS_WITH(sentencesOf({note(0, 60, "+")}, voice.lexicon), ContainsSubstring("continues no word"));
+}

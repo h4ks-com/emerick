@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "emerick/app/registry.hpp"
 
@@ -21,7 +22,8 @@ inline constexpr std::array<std::string_view, 2> kVoiceKindNames{"utau", "diffsi
 // Every field has a default so designated initializers can skip it. NOLINTBEGIN(readability-redundant-member-init)
 
 // A singing voicebank in a folder: DiffSinger when it holds dsconfig.yaml, UTAU when it or a subbank holds oto.ini.
-// terms is its readme, which carries the terms of use voicebank authors set.
+// terms is its readme, which carries the terms of use voicebank authors set. vocoder is the vocoder a DiffSinger
+// voice's dsconfig.yaml names, which it sings through unless it holds its own in dsvocoder.
 struct Voice {
     VoiceKind kind = VoiceKind::Utau;
     std::string id = {};
@@ -30,9 +32,32 @@ struct Voice {
     std::string image = {};
     std::string terms = {};
     std::filesystem::path folder = {};
+    std::string vocoder = {};
+};
+
+// A vocoder Emerick can download for DiffSinger voices: an OpenUtau dependency package (.oudep), which is a zip of
+// vocoder.yaml and its model.
+struct VocoderDownload {
+    std::string name = {};
+    std::string url = {};
+    std::string sha256 = {};
+    std::string terms = {};
 };
 
 // NOLINTEND(readability-redundant-member-init)
+
+// The OpenVPI community vocoders that DiffSinger voicebanks name.
+std::vector<VocoderDownload> communityVocoders();
+
+// The folder of installed vocoders inside a voice folder, where each sits in a folder named like the vocoder.
+std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder);
+
+// Whether voice sings without a vocoder to install: it is no DiffSinger voice, it holds its own vocoder, or the one
+// it names sits in vocoders.
+bool hasVocoder(const Voice& voice, const std::filesystem::path& vocoders);
+
+// The folder of the vocoder inside an extracted .oudep, stepping into the folders that wrap it, or AppError.
+std::filesystem::path findVocoderRoot(const std::filesystem::path& folder);
 
 // EMERICK_VOICE_DIR, else the voices folder of a --profile run, else the user's app data folder.
 std::filesystem::path voiceFolder(const QString& profileFolder);

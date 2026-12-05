@@ -172,7 +172,7 @@ jobs:
           chmod +x linuxdeploy linuxdeploy-plugin-qt
           app=build/release/app
           mkdir -p AppDir/usr/bin
-          cp -a "$app/emerick" "$app/emerick-plugin-scanner" "$app/clap" AppDir/usr/bin/
+          cp -a "$app/emerick" "$app/emerick-plugin-scanner" "$app/libonnxruntime.so.1" "$app/clap" AppDir/usr/bin/
           printf '%s\n' '[Desktop Entry]' Type=Application Name=Emerick Exec=emerick Icon=emerick \
             'Categories=AudioVideo;Audio;' > emerick.desktop
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage \
@@ -249,7 +249,7 @@ jobs:
           app=build/release
           dist=emerick
           mkdir -p "$dist" plugin-deps
-          cp -a "$app/emerick.exe" "$app/emerick-plugin-scanner.exe" "$app/clap" "$dist/"
+          cp -a "$app/emerick.exe" "$app/emerick-plugin-scanner.exe" "$app/onnxruntime.dll" "$app/clap" "$dist/"
           strip "$dist"/*.exe "$dist"/clap/Emerick*.clap
           windeployqt6 --release --no-translations --qmldir src/ui --qmldir plugins/yamaha/qml "$dist/emerick.exe"
           for plugin in "$dist"/clap/*.clap; do cp "$plugin" "plugin-deps/$(basename "$plugin" .clap).dll"; done

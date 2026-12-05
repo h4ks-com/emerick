@@ -23,7 +23,8 @@ namespace emerick::app {
 
 class ProjectController;
 
-// The project with each instrument's state as it plays now, which a render plays with fresh instances.
+// The project with each instrument's state as it plays now, which a render plays with fresh instances, once every
+// registry render wait returns.
 model::Document liveDocument(ProjectController& controller);
 PlaybackContext playbackContext(ProjectController& controller, const model::Document& document);
 

@@ -36,6 +36,7 @@ public:
 
     [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }
     [[nodiscard]] const Voice& find(const std::string& id) const;
+    [[nodiscard]] const std::vector<Voice>& installed() const { return voices_; }
     [[nodiscard]] bool busy(const std::string& key) const { return downloads_.contains(key); }
     [[nodiscard]] Json listJson() const;
     [[nodiscard]] VoiceCatalog& catalog() { return catalog_; }

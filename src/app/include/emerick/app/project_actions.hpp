@@ -48,6 +48,8 @@ Json trackResult(const ProjectController& controller, const model::TrackId& id);
 // output unless params name others.
 Json addInstrumentTrack(const Registry& registry, ProjectController& controller, Nav& nav, model::PluginSlot slot,
                         const Json& params);
+// The default output setting's route for a new track, or the first output that fits when its device is gone.
+model::AudioRoute newTrackOutput(const Registry& registry, ProjectController& controller);
 // Plays the track through slot as one undo step, giving it the default audio output when it has none.
 Json loadInstrument(const Registry& registry, ProjectController& controller, const model::TrackId& id,
                     model::PluginSlot slot);

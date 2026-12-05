@@ -95,6 +95,7 @@ public:
 
     [[nodiscard]] model::Project& project() { return project_; }
     [[nodiscard]] const model::Project& project() const { return project_; }
+    [[nodiscard]] const Registry& registry() const { return registry_; }
     [[nodiscard]] engine::Engine& engine() { return engine_; }
     [[nodiscard]] const engine::Engine& engine() const { return engine_; }
     // The project bundle, a folder named "<name>.erk" holding project.json and audio/.
@@ -170,6 +171,9 @@ public:
 
     // Project edits reach the engine and the views once per event loop turn; flush sends a pending one right away.
     void flush();
+    // Converts the track for the engine again at the next flush, for a track type whose engine track changes with no
+    // edit, such as a vocal track once a phrase renders.
+    void reconvert(const model::TrackId& id);
     // Tests turn this off, since whether the app is active depends on the host and not on the test.
     void setWarmWhileActive(bool enabled) { warmWhileActive_ = enabled; }
     // Lists the devices again; we also do this whenever a backend reports a device change.

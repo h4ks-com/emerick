@@ -17,8 +17,11 @@
 #include "emerick/app/plugin_actions.hpp"
 #include "emerick/app/script_library.hpp"
 #include "emerick/app/ui_api.hpp"
+#include "emerick/app/voices.hpp"
 #include "emerick/broadcast/plugin.hpp"
 #include "emerick/drummer/plugin.hpp"
+#include "emerick/vocal/guide_singer.hpp"
+#include "emerick/vocal/plugin.hpp"
 #include "emerick/yamaha/plugin.hpp"
 #include "project_rig.hpp"
 
@@ -33,8 +36,10 @@ const std::set<std::string> kUnreachable = {
     "script.list",        "script.run",   "transport.setClockOut", "yamaha.chart.text",
 };
 
-// Listings for agents and the raw plugin state they pass as base64, which menus leave out.
-const std::set<std::string> kAgentOnly = {"dexed.programs", "insert.state", "insert.setState", "track.presets"};
+// Listings for agents, the raw plugin state they pass as base64 and the raw curves they pass as points, which menus
+// leave out.
+const std::set<std::string> kAgentOnly = {"dexed.programs", "insert.state",  "insert.setState",
+                                          "track.presets",  "vocal.phrases", "vocal.setPitchOffset"};
 
 std::string qmlSource() {
     std::string source;
@@ -92,6 +97,10 @@ void withEveryAction(const std::function<void(const Registry&)>& check) {
     const auto drummer = emerick::drummer::registerWith(rig.registry, *rig.controller, rig.nav);
     const auto monitors = registerMonitors(rig.registry, *rig.controller, rig.nav);
     const auto libraries = registerLibraries(rig.registry, rig.nav, rig.path("libraries"));
+    const auto voices = registerVoices(rig.registry, rig.nav, rig.path("voices"));
+    const auto vocal = emerick::vocal::registerWith(
+        rig.registry, *rig.controller, rig.nav, *voices, [](const Voice&) { return emerick::vocal::guideSinger(); },
+        rig.path("vocal"));
     check(rig.registry);
 }
 

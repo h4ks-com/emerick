@@ -1,0 +1,45 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "emerick/app/registry.hpp"
+#include "emerick/core/time.hpp"
+#include "emerick/model/document.hpp"
+#include "emerick/vocal/singer.hpp"
+
+namespace emerick::vocal {
+
+// What a vocal track keeps in its data: the id of the voice that sings it and an optional language code.
+struct VocalSettings {
+    std::string voice;
+    std::string language;
+};
+
+[[nodiscard]] VocalSettings settingsOf(const model::Track& track);
+[[nodiscard]] app::Json settingsJson(const VocalSettings& settings);
+
+// A point of a clip's pitch offset curve, in ticks from the clip start.
+struct PitchPoint {
+    core::Ticks tick = 0;
+    double cents = 0.0;
+};
+
+// Sorted by tick.
+[[nodiscard]] std::vector<PitchPoint> pitchPointsOf(const model::MidiClip& clip);
+[[nodiscard]] app::Json pitchPointsJson(const std::vector<PitchPoint>& points);
+
+// One phrase of a vocal track, ready to sing.
+struct TrackPhrase {
+    Phrase phrase;
+    double start = 0.0;
+    core::Ticks startTick = 0;
+    core::Ticks endTick = 0;
+};
+
+// The phrases the notes of the track's unmuted clips sing at sampleRate, in the track's language, with each clip's
+// pitch offset curve added between its points and held flat past its first and last points.
+[[nodiscard]] std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::TempoMap& tempo,
+                                                    int sampleRate);
+
+}  // namespace emerick::vocal

@@ -370,6 +370,11 @@ void ProjectController::flush() {
     emit projectChanged();
 }
 
+void ProjectController::reconvert(const model::TrackId& id) {
+    engineTracks_.tracks.erase(id.value);
+    scheduleFlush();
+}
+
 void ProjectController::refreshDevices() {
     const std::vector<engine::AudioDeviceInfo> before = engine_.audioDevices();
     const std::vector<engine::MidiPortInfo> portsBefore = engine_.midiPorts();

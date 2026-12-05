@@ -35,8 +35,8 @@ void checkChangesAllowed(const Registry& registry) {
     }
 }
 
-Json imported(const Voice& voice) {
-    Json result = voiceJson(voice);
+Json imported(const Voices& voices, const Voice& voice) {
+    Json result = voices.voiceState(voice);
     result["message"] = "Installed " + voice.name;
     return result;
 }
@@ -59,11 +59,11 @@ QUrl downloadUrl(const Registry& registry, const std::string& given) {
     throw AppError("download a voice from an http, https or file url, not " + given);
 }
 
-Json waitForInstall(Voices& voices, const std::string& key) {
+std::string waitForInstall(Voices& voices, const std::string& key) {
     if (!processEventsUntil([&] { return !voices.busy(key); }, kInstallWait)) {
         throw AppError(key + " is still downloading after " + std::to_string(kInstallWait.count()) + " h");
     }
-    return imported(voices.installedBy(key));
+    return voices.installedBy(key);
 }
 
 Action importAction(Registry& registry, Voices& voices, FileDialog dialog) {
@@ -80,9 +80,9 @@ Action importAction(Registry& registry, Voices& voices, FileDialog dialog) {
             .run =
                 [&registry, &voices](const Json& params) {
                     checkChangesAllowed(registry);
-                    return imported(
-                        voices.importVoice(registry.checkedPath(param<std::string>(params, "path"), PathAccess::Read),
-                                           optionalParam<bool>(params, "replace").value_or(false)));
+                    return imported(voices, voices.importVoice(registry.checkedPath(param<std::string>(params, "path"),
+                                                                                    PathAccess::Read),
+                                                               optionalParam<bool>(params, "replace").value_or(false)));
                 },
             .dialog = std::move(dialog),
             .notifies = true};
@@ -90,8 +90,8 @@ Action importAction(Registry& registry, Voices& voices, FileDialog dialog) {
 
 }  // namespace
 
-std::unique_ptr<Voices> registerVoices(Registry& registry, Nav& nav, std::filesystem::path folder,
-                                       const QUrl& indexUrl) {
+std::unique_ptr<Voices> registerVoices(Registry& registry, Nav& nav, std::filesystem::path folder, const QUrl& indexUrl,
+                                       std::vector<VocoderDownload> vocoders) {
     addSettingsSection(registry, nav, {.key = "voices", .title = "Voices"});
     registry.addSetting({.id = kOpenUtauIndexSetting,
                          .title = "Use OpenUtau's voicebank index",
@@ -102,14 +102,15 @@ std::unique_ptr<Voices> registerVoices(Registry& registry, Nav& nav, std::filesy
                          .hint = "Turn on to list and install the singers of OpenUtau's public index from the "
                                  "voices dialog",
                          .location = "settings.voices"});
-    auto voices = std::make_unique<Voices>(registry, std::move(folder), indexUrl);
+    auto voices = std::make_unique<Voices>(registry, std::move(folder), indexUrl, std::move(vocoders));
     Voices& owned = *voices;
     registry.addStateProvider("voices", [&owned] { return owned.listJson(); });
     registry.addAction({.id = "voice.list",
                         .title = "List voices",
                         .description = "Lists the installed singing voicebanks {kind (utau or diffsinger), id, name, "
-                                       "author, image, terms, folder}, where terms is the voicebank's readme, and "
-                                       "the downloads in progress or failed.",
+                                       "author, image, terms, folder, vocoder}, where terms is the voicebank's "
+                                       "readme and vocoder {name, installed, installable, terms} is the vocoder a "
+                                       "DiffSinger voice sings through, and the downloads in progress or failed.",
                         .aliases = {"voicebanks", "singers", "installed voices"},
                         .category = "Voices",
                         .run = [&owned](const Json&) {
@@ -165,9 +166,32 @@ std::unique_ptr<Voices> registerVoices(Registry& registry, Nav& nav, std::filesy
                            optionalParam<std::string>(params, "sha256").value_or(""),
                            optionalParam<bool>(params, "replace").value_or(false));
              if (optionalParam<bool>(params, "wait").value_or(false)) {
-                 return waitForInstall(owned, key);
+                 return imported(owned, owned.find(waitForInstall(owned, key)));
              }
              return owned.listJson();
+         }});
+    registry.addAction(
+        {.id = "voice.installVocoder",
+         .title = "Install vocoder",
+         .description = "Downloads the vocoder a DiffSinger voice sings through, keyed by the vocoder's name in "
+                        "voice.list's downloads. Show the user the vocoder's terms from voice.list first. It returns "
+                        "while the download runs unless wait is true.",
+         .aliases = {"download vocoder", "diffsinger vocoder"},
+         .category = "Voices",
+         .schema =
+             schemaOf({"voice"}, {{"voice", voiceSchema()},
+                                  {"wait", {{"type", "boolean"}, {"description", "return once it is installed"}}}}),
+         .run = [&registry, &owned](const Json& params) {
+             checkChangesAllowed(registry);
+             const auto id = param<std::string>(params, "voice");
+             const std::string key = owned.installVocoder(owned.find(id));
+             if (!optionalParam<bool>(params, "wait").value_or(false)) {
+                 return owned.listJson();
+             }
+             const std::string vocoder = waitForInstall(owned, key);
+             Json result = owned.voiceState(owned.find(id));
+             result["message"] = "Installed the vocoder " + vocoder;
+             return result;
          }});
     registry.addAction(
         {.id = "voice.cancel",

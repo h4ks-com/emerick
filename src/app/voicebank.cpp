@@ -19,6 +19,7 @@ namespace emerick::app {
 namespace {
 
 constexpr std::array<std::string_view, 4> kRootFiles{"dsconfig.yaml", "character.txt", "character.yaml", "oto.ini"};
+constexpr std::string_view kVocoderFile = "vocoder.yaml";
 constexpr int kSubbankDepth = 3;
 constexpr qint64 kMaxTextBytes = qint64{256} << 10;
 constexpr qsizetype kMaxIdLength = 64;
@@ -83,6 +84,20 @@ bool isWrapper(const std::filesystem::path& entry) {
     return isFolder(entry) && name != "__MACOSX" && !name.starts_with('.');
 }
 
+// The first folder from folder down that holds one of files, stepping into a lone wrapping folder at each level.
+template <std::size_t Count>
+std::filesystem::path findRoot(const std::filesystem::path& folder, const std::array<std::string_view, Count>& files) {
+    std::filesystem::path root = folder;
+    while (std::ranges::none_of(files, [&](std::string_view file) { return isFile(root / file); })) {
+        const auto wrapped = entries(root) | std::views::filter(isWrapper) | std::ranges::to<std::vector>();
+        if (wrapped.size() != 1) {
+            break;
+        }
+        root = wrapped.front();
+    }
+    return root;
+}
+
 }  // namespace
 
 std::filesystem::path voiceFolder(const QString& profileFolder) {
@@ -117,19 +132,44 @@ std::optional<Voice> readVoice(const std::filesystem::path& folder) {
                  .author = read("author").value_or(""),
                  .image = read("image").value_or(""),
                  .terms = readme == files.end() ? "" : readText(*readme).value_or(QString{}).toStdString(),
-                 .folder = folder};
+                 .folder = folder,
+                 .vocoder = *kind == VoiceKind::DiffSinger
+                                ? field(readText(folder / "dsconfig.yaml"), "vocoder", ':').value_or("")
+                                : ""};
 }
 
-std::filesystem::path findVoiceRoot(const std::filesystem::path& folder) {
-    std::filesystem::path root = folder;
-    while (std::ranges::none_of(kRootFiles, [&](std::string_view file) { return isFile(root / file); })) {
-        const auto wrapped = entries(root) | std::views::filter(isWrapper) | std::ranges::to<std::vector>();
-        if (wrapped.size() != 1) {
-            break;
-        }
-        root = wrapped.front();
+std::filesystem::path findVoiceRoot(const std::filesystem::path& folder) { return findRoot(folder, kRootFiles); }
+
+std::filesystem::path findVocoderRoot(const std::filesystem::path& folder) {
+    std::filesystem::path root = findRoot(folder, std::array<std::string_view, 1>{kVocoderFile});
+    if (!isFile(root / kVocoderFile)) {
+        throw AppError("the vocoder package holds no vocoder.yaml");
     }
     return root;
+}
+
+std::vector<VocoderDownload> communityVocoders() {
+    const std::string terms =
+        "The OpenVPI team publishes this vocoder under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 "
+        "license (https://creativecommons.org/licenses/by-nc-sa/4.0/): use it only for non-commercial work and credit "
+        "OpenVPI. Read its notice at https://openvpi.github.io/vocoders/.";
+    const std::string releases = "https://github.com/openvpi/vocoders/releases/download/";
+    return {{.name = "pc_nsf_hifigan_44.1k_hop512_128bin_2025.02",
+             .url = releases +
+                    "pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.oudep",
+             .sha256 = "ba7d43142d41f6900c8264b5662ca7125a50feb8760bb8b9615c61a8f5e6902e",
+             .terms = terms},
+            {.name = "nsf_hifigan_44.1k_hop512_128bin_2024.02",
+             .url = releases + "nsf-hifigan-44.1k-hop512-128bin-2024.02/nsf_hifigan_44.1k_hop512_128bin_2024.02.oudep",
+             .sha256 = "ab949b2a6a85dd638888d03d8e9566fab5bffe18cc5377ec32a8d264d92feee2",
+             .terms = terms}};
+}
+
+std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder) { return voiceFolder / ".dependencies"; }
+
+bool hasVocoder(const Voice& voice, const std::filesystem::path& vocoders) {
+    return voice.vocoder.empty() || isFile(voice.folder / "dsvocoder" / kVocoderFile) ||
+           isFile(vocoders / voice.vocoder / kVocoderFile);
 }
 
 Voice stageVoice(const std::filesystem::path& source, const std::filesystem::path& staging,

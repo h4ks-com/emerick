@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <string_view>
@@ -12,6 +13,7 @@
 #include <utility>
 
 #include "emerick/app/file_download.hpp"
+#include "emerick/app/zip_archive.hpp"
 #include "emerick/core/join.hpp"
 
 namespace emerick::app {
@@ -42,17 +44,26 @@ std::optional<std::string> unzippableReason(const std::filesystem::path& file, c
 
 }  // namespace
 
-// UI thread: downloads one voicebank .zip into a temporary folder, then extracts it there on a worker thread, which
-// touches nothing but that folder.
+// How a download lands: stage extracts the .zip into an empty folder on the worker thread and returns the folder of
+// what it found there, and place moves that into the voice folder on the UI thread and returns what it installed.
+struct Placement {
+    std::function<std::filesystem::path(const std::filesystem::path& zip, const std::filesystem::path& target,
+                                        const std::atomic<bool>& stop)>
+        stage;
+    std::function<std::string(const std::filesystem::path& staged)> place;
+};
+
+// UI thread: downloads one voicebank or vocoder .zip into a temporary folder, then extracts it there on a worker
+// thread, which touches nothing but that folder.
 class VoiceDownload : public QObject {
 public:
     VoiceDownload(Voices& owner, QNetworkAccessManager& network, std::string key, std::string name, const QUrl& url,
-                  const std::string& sha256, bool replace)
+                  const std::string& sha256, Placement placement)
         : owner_(owner),
           key_(std::move(key)),
           name_(std::move(name)),
           url_(url),
-          replace_(replace),
+          placement_(std::move(placement)),
           staging_(qs((owner.folder() / ".download-XXXXXX").string())) {
         if (!staging_.isValid()) {
             throw AppError("cannot create a temporary folder in " + owner.folder().string() + ": " +
@@ -112,7 +123,7 @@ private:
         // NOLINTNEXTLINE(bugprone-exception-escape): running out of memory while extracting ends the process.
         worker_.reset(QThread::create([this, zip, target] {
             try {
-                staged_ = stageVoice(zip, target, stop_);
+                staged_ = placement_.stage(zip, target, stop_);
             } catch (const AppError& failed) {
                 workerError_ = failed.what();
             } catch (const std::filesystem::filesystem_error& failed) {
@@ -134,16 +145,16 @@ private:
             return;
         }
         try {
-            done({}, owner_.place(*staged_, replace_).id);
+            done({}, placement_.place(*staged_));
         } catch (const AppError& failed) {
             done(failed.what(), {});
         }
     }
 
-    void done(const std::string& error, const std::string& voiceId) {
+    void done(const std::string& error, const std::string& installed) {
         staging_.remove();
         if (error.empty()) {
-            owner_.finish(key_, voiceId);
+            owner_.finish(key_, installed);
         } else {
             owner_.fail(key_, {.name = name_, .error = error});
         }
@@ -153,17 +164,21 @@ private:
     std::string key_;
     std::string name_;
     QUrl url_;
-    bool replace_;
+    Placement placement_;
     QTemporaryDir staging_;
     std::unique_ptr<FileDownload> file_;
     std::unique_ptr<QThread> worker_;
-    std::optional<Voice> staged_;
+    std::optional<std::filesystem::path> staged_;
     std::string workerError_;
     std::atomic<bool> stop_ = false;
 };
 
-Voices::Voices(const Registry& registry, std::filesystem::path folder, QUrl indexUrl, QObject* parent)
-    : QObject(parent), folder_(std::move(folder)), catalog_(registry, network_, std::move(indexUrl)) {
+Voices::Voices(const Registry& registry, std::filesystem::path folder, QUrl indexUrl,
+               std::vector<VocoderDownload> vocoders, QObject* parent)
+    : QObject(parent),
+      folder_(std::move(folder)),
+      vocoders_(std::move(vocoders)),
+      catalog_(registry, network_, std::move(indexUrl)) {
     connect(&catalog_, &VoiceCatalog::changed, this, &Voices::changed);
     rescan();
 }
@@ -204,9 +219,25 @@ Json Voices::listJson() const {
     for (const auto& [key, failed] : failed_) {
         downloads.push_back({{"id", key}, {"name", failed.name}, {"state", "failed"}, {"error", failed.error}});
     }
-    return {{"folder", folder_.string()},
-            {"voices", voices_ | std::views::transform(voiceJson) | std::ranges::to<Json::array_t>()},
-            {"downloads", downloads}};
+    Json voices = Json::array();
+    for (const Voice& voice : voices_) {
+        voices.push_back(voiceState(voice));
+    }
+    return {{"folder", folder_.string()}, {"voices", voices}, {"downloads", downloads}};
+}
+
+Json Voices::voiceState(const Voice& voice) const {
+    Json state = voiceJson(voice);
+    if (voice.vocoder.empty()) {
+        state["vocoder"] = nullptr;
+        return state;
+    }
+    const auto known = std::ranges::find(vocoders_, voice.vocoder, &VocoderDownload::name);
+    state["vocoder"] = {{"name", voice.vocoder},
+                        {"installed", hasVocoder(voice, vocoderFolder(folder_))},
+                        {"installable", known != vocoders_.end()},
+                        {"terms", known == vocoders_.end() ? std::string{} : known->terms}};
+    return state;
 }
 
 QVariantMap Voices::stateMap() const {
@@ -264,13 +295,75 @@ void Voices::install(const std::string& key, const std::string& name, const QUrl
         throw AppError(name + " is downloading already");
     }
     createFolder();
-    failed_.erase(key);
-    installed_.erase(key);
-    downloads_.emplace(key, std::make_unique<VoiceDownload>(*this, network_, key, name, url, sha256, replace));
+    Placement placement{.stage = [](const std::filesystem::path& zip, const std::filesystem::path& target,
+                                    const std::atomic<bool>& stop) { return stageVoice(zip, target, stop).folder; },
+                        .place =
+                            [this, replace](const std::filesystem::path& staged) {
+                                const std::optional<Voice> voice = readVoice(staged);
+                                if (!voice) {
+                                    throw AppError(staged.filename().string() + " holds no voicebank any more");
+                                }
+                                return place(*voice, replace).id;
+                            }};
+    download(key, std::make_unique<VoiceDownload>(*this, network_, key, name, url, sha256, std::move(placement)));
+}
+
+std::string Voices::installVocoder(const Voice& voice) {
+    if (voice.vocoder.empty()) {
+        throw AppError(voice.id + " sings without a vocoder");
+    }
+    if (hasVocoder(voice, vocoderFolder(folder_))) {
+        throw AppError("the vocoder " + voice.vocoder + " is installed already");
+    }
+    const auto known = std::ranges::find(vocoders_, voice.vocoder, &VocoderDownload::name);
+    if (known == vocoders_.end()) {
+        throw AppError("Emerick knows no download of the vocoder " + voice.vocoder + "; install it by hand into " +
+                       (vocoderFolder(folder_) / voice.vocoder).string());
+    }
+    if (busy(known->name)) {
+        throw AppError(known->name + " is downloading already");
+    }
+    createFolder();
+    Placement placement{
+        .stage =
+            [](const std::filesystem::path& zip, const std::filesystem::path& target, const std::atomic<bool>& stop) {
+                extractZip(zip, target, stop);
+                return findVocoderRoot(target);
+            },
+        .place =
+            [this, name = known->name](const std::filesystem::path& staged) {
+                placeVocoder(staged, name);
+                return name;
+            }};
+    download(known->name, std::make_unique<VoiceDownload>(*this, network_, known->name, known->name,
+                                                          QUrl(qs(known->url)), known->sha256, std::move(placement)));
+    return known->name;
+}
+
+void Voices::placeVocoder(const std::filesystem::path& staged, const std::string& name) {
+    const std::filesystem::path target = vocoderFolder(folder_) / name;
+    std::error_code failed;
+    std::filesystem::create_directories(target.parent_path(), failed);
+    if (!failed) {
+        std::filesystem::remove_all(target, failed);
+    }
+    if (!failed) {
+        std::filesystem::rename(staged, target, failed);
+    }
+    if (failed) {
+        throw AppError("cannot move the vocoder " + name + " into place: " + failed.message());
+    }
     emit changed();
 }
 
-const Voice& Voices::installedBy(const std::string& key) {
+void Voices::download(const std::string& key, std::unique_ptr<VoiceDownload> started) {
+    failed_.erase(key);
+    installed_.erase(key);
+    downloads_.emplace(key, std::move(started));
+    emit changed();
+}
+
+std::string Voices::installedBy(const std::string& key) {
     if (const auto failed = failed_.find(key); failed != failed_.end()) {
         throw AppError(failed->second.error);
     }
@@ -278,7 +371,7 @@ const Voice& Voices::installedBy(const std::string& key) {
     if (!installed) {
         throw AppError("nothing downloaded from " + key);
     }
-    return find(installed.mapped());
+    return installed.mapped();
 }
 
 void Voices::cancel(const std::string& key) {
@@ -303,9 +396,9 @@ void Voices::remove(const std::string& id) {
     }
 }
 
-void Voices::finish(const std::string& key, const std::string& voiceId) {
+void Voices::finish(const std::string& key, const std::string& installed) {
     forget(key);
-    installed_[key] = voiceId;
+    installed_[key] = installed;
     emit changed();
 }
 

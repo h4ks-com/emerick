@@ -130,6 +130,13 @@ int installVoices(const Registry& registry, const QStringList& sources) {
             const Json installed = registry.run(call.first, call.second);
             std::cout << installed.at("name").get<std::string>() << " in " << installed.at("folder").get<std::string>()
                       << '\n';
+            if (const Json& vocoder = installed.at("vocoder"); vocoder.is_object() && !vocoder.at("installed")) {
+                std::cout << vocoder.at("terms").get<std::string>() << '\n';
+                std::cout << registry.run("voice.installVocoder", {{"voice", installed.at("id")}, {"wait", true}})
+                                 .at("message")
+                                 .get<std::string>()
+                          << '\n';
+            }
         } catch (const AppError& error) {
             qCritical("%s", error.what());
             return 1;

@@ -69,7 +69,7 @@ COPY --from=ffmpeg /ffmpeg/ffmpeg /out/opt/emerick/ffmpeg
 RUN set -e; app=build/release/app; qt=$(readlink -f /opt/qt/current); \
     mkdir -p /out/opt/emerick "/out$qt/lib" "/out$qt/plugins/platforms" "/out$qt/plugins/imageformats" "/out$qt/plugins/tls"; \
     ln -s "$qt" /out/opt/qt/current; \
-    cp -a "$app/emerick" "$app/emerick-plugin-scanner" "$app/clap" /out/opt/emerick/; \
+    cp -a "$app/emerick" "$app/emerick-plugin-scanner" "$app/libonnxruntime.so.1" "$app/clap" /out/opt/emerick/; \
     cp "$qt/plugins/platforms/libqoffscreen.so" "/out$qt/plugins/platforms/"; \
     cp "$qt/plugins/imageformats/libqsvg.so" "/out$qt/plugins/imageformats/"; \
     cp "$qt/plugins/tls/libqopensslbackend.so" "/out$qt/plugins/tls/"; \

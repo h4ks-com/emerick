@@ -157,6 +157,18 @@ target_include_directories(miniz SYSTEM PUBLIC ${miniz_SOURCE_DIR})
 target_compile_definitions(miniz PUBLIC MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
 target_compile_options(miniz PRIVATE -w)
 
+# The UTAU singer resynthesizes samples with the WORLD vocoder, which publishes no release tags, so we pin a commit and
+# build its sources as our own target. Unoptimized, its analysis makes every render many times slower.
+FetchContent_Declare(world
+    GIT_REPOSITORY https://github.com/mmorise/World.git
+    GIT_TAG c794856b537758a3d300757db2e5e31685a822c2
+    SOURCE_SUBDIR no-cmake)
+FetchContent_MakeAvailable(world)
+file(GLOB world_sources ${world_SOURCE_DIR}/src/*.cpp)
+add_library(world STATIC ${world_sources})
+target_include_directories(world SYSTEM PUBLIC ${world_SOURCE_DIR}/src)
+target_compile_options(world PRIVATE -w -O2)
+
 # Package managers already ship Lua 5.5, which sol2 does not support, so we build 5.4 from source. We take it from
 # Lua's GitHub repository, which keeps the sources in one folder, with its tests and amalgamation beside them.
 # Lua patterns backtrack in C, where no hook can stop them, so we patch the matcher to give up after a fixed number

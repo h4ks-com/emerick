@@ -1,0 +1,18 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace emerick::vocal {
+
+// The lyric as hiragana when it is hiragana, katakana or a romaji syllable of the standard Japanese set.
+[[nodiscard]] std::optional<std::string> hiraganaOf(std::string_view lyric);
+
+// The vowel a syllable ends on, as "a", "i", "u", "e", "o" or "n", read from its last kana or romaji letter.
+[[nodiscard]] std::optional<std::string> vowelOf(std::string_view syllable);
+
+// The hiragana that sings a vowel vowelOf returns on its own.
+[[nodiscard]] std::string vowelKana(std::string_view vowel);
+
+}  // namespace emerick::vocal

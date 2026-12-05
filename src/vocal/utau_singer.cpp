@@ -30,6 +30,7 @@ struct SungUnit {
     double length = 0.0;
     int pitch = 60;
     OtoEntry oto;
+    std::string unaffixedAlias;
 
     [[nodiscard]] double end() const { return start + length; }
 };
@@ -56,11 +57,28 @@ std::vector<std::string> aliasCandidates(const std::string& lyric, bool follows,
     return candidates;
 }
 
+std::vector<SungNote> withWordsSplitAcrossPlusNotes(std::vector<SungNote> notes) {
+    for (std::size_t index = 0; index < notes.size(); ++index) {
+        std::size_t end = index + 1;
+        while (end < notes.size() && notes[end].lyric == "+" && notes[end].phonemes.empty()) {
+            ++end;
+        }
+        const std::vector<std::string> syllables = syllablesOf(notes[index].lyric);
+        if (end > index + 1 && notes[index].phonemes.empty() && syllables.size() == end - index) {
+            for (std::size_t syllable = 0; syllable < syllables.size(); ++syllable) {
+                notes[index + syllable].lyric = syllables[syllable];
+            }
+        }
+    }
+    return notes;
+}
+
 std::vector<SungUnit> sungUnits(const UtauBank& bank, const Phrase& phrase) {
     std::vector<SungUnit> units;
     std::optional<std::string> vowel;
-    for (std::size_t index = 0; index < phrase.notes.size(); ++index) {
-        const SungNote& note = phrase.notes[index];
+    const std::vector<SungNote> notes = withWordsSplitAcrossPlusNotes(phrase.notes);
+    for (std::size_t index = 0; index < notes.size(); ++index) {
+        const SungNote& note = notes[index];
         const bool follows = !units.empty() && touches(units.back(), note.start);
         if (!note.phonemes.empty()) {
             const double part = note.length / static_cast<double>(note.phonemes.size());
@@ -73,7 +91,8 @@ std::vector<SungUnit> sungUnits(const UtauBank& bank, const Phrase& phrase) {
                 units.push_back({.start = note.start + static_cast<double>(sound) * part,
                                  .length = part,
                                  .pitch = note.pitch,
-                                 .oto = found->second});
+                                 .oto = found->second,
+                                 .unaffixedAlias = note.phonemes[sound]});
             }
             vowel = vowelOf(note.phonemes.back());
             continue;
@@ -91,9 +110,11 @@ std::vector<SungUnit> sungUnits(const UtauBank& bank, const Phrase& phrase) {
             lyric = vowelKana(*vowel);
         }
         std::optional<OtoEntry> oto;
+        std::string phoneme;
         for (const std::string& candidate : aliasCandidates(lyric, follows, vowel)) {
             oto = findAlias(bank, candidate, note.pitch);
             if (oto) {
+                phoneme = candidate;
                 break;
             }
         }
@@ -101,7 +122,11 @@ std::vector<SungUnit> sungUnits(const UtauBank& bank, const Phrase& phrase) {
             throw SingError(
                 std::format("The voice has no sample for the lyric \"{}\" on {}", note.lyric, where(index, note)));
         }
-        units.push_back({.start = note.start, .length = note.length, .pitch = note.pitch, .oto = *std::move(oto)});
+        units.push_back({.start = note.start,
+                         .length = note.length,
+                         .pitch = note.pitch,
+                         .oto = *std::move(oto),
+                         .unaffixedAlias = std::move(phoneme)});
         vowel = vowelOf(hiraganaOf(lyric).value_or(lyric));
     }
     return units;
@@ -135,7 +160,7 @@ public:
         return sung;
     }
 
-    std::string version() const override { return "utau-world-1"; }
+    std::string version() const override { return "utau-world-2"; }
 
 private:
     const WorldFrames& recording(const std::filesystem::path& file, int sampleRate) {
@@ -224,7 +249,7 @@ private:
             mix[static_cast<std::size_t>(target)] += samples[sample] * std::max(0.0, gain);
         }
         const double start = std::max(0.0, begin);
-        sung.phonemes.push_back({.phoneme = oto.alias, .start = start, .length = unit.end() - start});
+        sung.phonemes.push_back({.phoneme = unit.unaffixedAlias, .start = start, .length = unit.end() - start});
     }
 
     UtauBank bank_;

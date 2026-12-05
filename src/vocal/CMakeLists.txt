@@ -26,10 +26,12 @@ if(EMERICK_BUILD_TESTS)
         tests/diffsinger_singer_test.cpp
         tests/diffsinger_timing_test.cpp
         tests/guide_singer_test.cpp
+        tests/kana_test.cpp
         tests/phrases_test.cpp
         tests/pitch_line_test.cpp
         tests/resample_test.cpp
         tests/utau_singer_test.cpp)
+    target_include_directories(emerick_vocal_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(emerick_vocal_tests PRIVATE emerick_vocal Qt6::Core PkgConfig::SNDFILE)
     emerick_ship_onnxruntime(emerick_vocal_tests)
 

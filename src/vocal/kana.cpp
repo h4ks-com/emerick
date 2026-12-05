@@ -3,7 +3,9 @@
 #include <QString>
 #include <algorithm>
 #include <array>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace emerick::vocal {
 
@@ -52,6 +54,11 @@ constexpr auto kVowelKana = std::to_array<Pair>({
     {"n", "ん"},
 });
 
+constexpr std::u16string_view kSmallKana = u"ぁぃぅぇぉゃゅょゎ";
+constexpr std::size_t kLongestRomaji = 3;
+constexpr std::string_view kVowelsAndN = "aiueon";
+constexpr std::string_view kVowelsAndY = "aiueoy";
+
 constexpr char16_t kFirstKatakana = u'ァ';
 constexpr char16_t kLastKatakana = u'ヶ';
 constexpr char16_t kFirstHiragana = u'ぁ';
@@ -81,6 +88,50 @@ std::optional<std::string> hiraganaOf(std::string_view lyric) {
         return std::nullopt;
     }
     return std::string(found->second);
+}
+
+std::vector<std::string> syllablesOf(std::string_view word) {
+    QString text = QString::fromUtf8(word.data(), static_cast<qsizetype>(word.size())).trimmed();
+    for (QChar& letter : text) {
+        letter = QChar(toHiragana(letter.unicode()));
+    }
+    std::vector<std::string> syllables;
+    if (!text.isEmpty() && std::ranges::all_of(text, isHiragana)) {
+        QString syllable;
+        for (const QChar letter : text) {
+            if (!syllable.isEmpty() && !kSmallKana.contains(letter.unicode())) {
+                syllables.push_back(syllable.toStdString());
+                syllable.clear();
+            }
+            syllable += letter;
+        }
+        syllables.push_back(syllable.toStdString());
+        return syllables;
+    }
+    const std::string romaji = text.toLower().toStdString();
+    for (std::size_t at = 0; at < romaji.size();) {
+        if (at + 1 < romaji.size() && romaji[at] == romaji[at + 1] && !kVowelsAndN.contains(romaji[at])) {
+            syllables.emplace_back("っ");
+            ++at;
+            continue;
+        }
+        // We read "nn" before a vowel or y as ん and the n of the next syllable.
+        if (romaji.substr(at, 2) == "nn" && at + 2 < romaji.size() && kVowelsAndY.contains(romaji[at + 2])) {
+            syllables.emplace_back("ん");
+            ++at;
+            continue;
+        }
+        std::size_t length = kLongestRomaji;
+        while (length > 0 && !std::ranges::contains(kRomaji, romaji.substr(at, length), &Pair::first)) {
+            --length;
+        }
+        if (length == 0) {
+            return {};
+        }
+        syllables.emplace_back(std::ranges::find(kRomaji, romaji.substr(at, length), &Pair::first)->second);
+        at += length;
+    }
+    return syllables;
 }
 
 std::optional<std::string> romajiOf(std::string_view lyric) {

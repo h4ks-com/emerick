@@ -5,6 +5,7 @@
 #include <QStringDecoder>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -71,7 +72,7 @@ struct Bank {
                   "a.wav=あ,0,40,0,20,10\r\n"
                   "ka.wav=か,0,100,0,60,10\r\n"
                   "ka.wav=- か,0,100,0,60,10\r\n"
-                  "ka.wav=- か↑,0,100,0,60,10\r\n"
+                  "ka.wav=- か↑,0,100,0,20,10\r\n"
                   "aka.wav=a か,0,100,0,60,30\r\n");
         writeText(folder / "prefix.map", "C5\t\t↑\r\n");
         std::filesystem::create_directory(folder / "sub");
@@ -137,7 +138,7 @@ TEST_CASE("the utau singer sings each note at its pitch for the phrase's length"
     CHECK(sung.pitch.size() == 200);
     CHECK(sung.pitch[60] == 53.0);
     CHECK(std::isnan(sung.pitch[195]));
-    CHECK(singer->version() == "utau-world-1");
+    CHECK(singer->version() == "utau-world-2");
 }
 
 TEST_CASE("a pitch offset of a hundred cents raises the sung pitch a semitone") {
@@ -160,7 +161,7 @@ TEST_CASE("the utau singer resamples to the phrase's sample rate") {
 
 TEST_CASE(
     "romaji and kana lyrics pick the voice's aliases, and a vowel before a syllable picks its VCV alias, and "
-    "prefix.map adds its pitch suffix") {
+    "prefix.map picks its pitch's samples") {
     Bank bank;
     const std::unique_ptr<Singer> singer = openUtauSinger(bank.folder);
     CHECK(phonemes(sing(*singer, phrase({note(0.1, 0.3, 60, "ka")}, 0.5))) == std::vector<std::string>{"- か"});
@@ -169,7 +170,9 @@ TEST_CASE(
           std::vector<std::string>{"あ", "a か"});
     CHECK(phonemes(sing(*singer, phrase({note(0.1, 0.2, 60, "a"), note(0.5, 0.2, 60, "ka")}, 0.8))) ==
           std::vector<std::string>{"あ", "- か"});
-    CHECK(phonemes(sing(*singer, phrase({note(0.1, 0.3, 72, "ka")}, 0.5))) == std::vector<std::string>{"- か↑"});
+    const SungPhrase high = sing(*singer, phrase({note(0.1, 0.3, 72, "ka")}, 0.5));
+    CHECK(phonemes(high) == std::vector<std::string>{"- か"});
+    CHECK(high.phonemes.at(0).start == Catch::Approx(0.08).margin(0.002));
     if (QStringDecoder("Shift_JIS").isValid()) {
         CHECK(phonemes(sing(*singer, phrase({note(0.1, 0.3, 60, "sa")}, 0.5))) == std::vector<std::string>{"さ"});
     }
@@ -185,6 +188,15 @@ TEST_CASE("a held vowel lyric extends the note before it, and spelled phonemes a
     SungNote spelled = note(0.1, 0.3, 60, "anything");
     spelled.phonemes = {"a"};
     CHECK(phonemes(sing(*singer, phrase({spelled}, 0.5))) == std::vector<std::string>{"a"});
+}
+
+TEST_CASE("a word followed by a + note per further syllable sings one syllable per note") {
+    Bank bank;
+    const std::unique_ptr<Singer> singer = openUtauSinger(bank.folder);
+    CHECK(phonemes(sing(*singer, phrase({note(0.1, 0.3, 60, "aka"), note(0.4, 0.3, 60, "+")}, 0.8))) ==
+          std::vector<std::string>{"あ", "a か"});
+    CHECK(phonemes(sing(*singer, phrase({note(0.1, 0.3, 60, "あか"), note(0.4, 0.3, 60, "+")}, 0.8))) ==
+          std::vector<std::string>{"あ", "a か"});
 }
 
 TEST_CASE("an unknown lyric throws a sing error that names it") {

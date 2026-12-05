@@ -56,6 +56,8 @@
 #include "emerick/broadcast/plugin.hpp"
 #include "emerick/drummer/plugin.hpp"
 #include "emerick/engine/plugin.hpp"
+#include "emerick/vocal/guide_singer.hpp"
+#include "emerick/vocal/plugin.hpp"
 #include "emerick/yamaha/plugin.hpp"
 
 using namespace emerick::app;
@@ -296,6 +298,9 @@ int run(int argc, char** argv) {
         std::cout << registry.run("voice.list").at("voices").dump(2) << '\n';
         return 0;
     }
+    const auto vocal = emerick::vocal::registerWith(
+        registry, controller, nav, *voices, [](const Voice&) { return emerick::vocal::guideSinger(); },
+        emerick::vocal::cacheFolder(profileFolder));
     bool validPort = true;
     quint16 port = script ? 0 : registry.settingValue("mcp.port").get<quint16>();
     if (parser.isSet(mcpPort)) {

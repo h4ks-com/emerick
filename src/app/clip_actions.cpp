@@ -339,7 +339,7 @@ ClipType clipTypeOf(const TrackType* type) {
     if (type->routes.audio) {
         return ClipType::audio;
     }
-    return type->routes.midi ? ClipType::midi : ClipType::none;
+    return type->routes.midi || type->routes.notesToAudio ? ClipType::midi : ClipType::none;
 }
 
 ClipType clipTypeOf(const model::Clip& clip) {

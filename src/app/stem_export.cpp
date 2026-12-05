@@ -659,6 +659,9 @@ void SpilledAudio::replay(const engine::ChunkSink& sink) const {
 void SpilledAudio::CloseFile::operator()(std::FILE* file) const { std::fclose(file); }
 
 model::Document liveDocument(ProjectController& controller) {
+    for (const RenderWait& wait : controller.registry().renderWaits()) {
+        wait(controller.project().document());
+    }
     return controller.instruments().withStates(controller.project().document());
 }
 

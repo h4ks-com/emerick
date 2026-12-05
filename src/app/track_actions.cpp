@@ -441,11 +441,14 @@ Json addInstrumentTrack(const Registry& registry, ProjectController& controller,
     return addTrack(controller, nav, *registry.trackType("midi"), std::move(track), params);
 }
 
+model::AudioRoute newTrackOutput(const Registry& registry, ProjectController& controller) {
+    return newTrackRoute(registry, controller, *kAudioOutputDefault);
+}
+
 Json loadInstrument(const Registry& registry, ProjectController& controller, const model::TrackId& id,
                     model::PluginSlot slot) {
     const bool needsOutput = controller.project().track(id)->audioOut.deviceId.empty();
-    const model::AudioRoute output =
-        needsOutput ? newTrackRoute(registry, controller, *kAudioOutputDefault) : model::AudioRoute{};
+    const model::AudioRoute output = needsOutput ? newTrackOutput(registry, controller) : model::AudioRoute{};
     return editTrack(controller, id, "load " + slot.name, [&](model::Track& track) {
         track.instrument = std::move(slot);
         if (needsOutput) {

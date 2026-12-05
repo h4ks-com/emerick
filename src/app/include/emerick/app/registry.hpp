@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "emerick/app/enums.hpp"
@@ -303,6 +304,9 @@ struct Revealed {
 using DocumentWarnings = std::function<std::vector<engine::SessionError>(const model::Document&)>;
 // The tracks whose instruments still load their sounds, such as Expansion Voices reading its voice packs.
 using LoadingTracks = std::function<std::vector<model::TrackId>(const model::Document&)>;
+// Returns once a track type has what an offline render plays, such as the sung phrases of a vocal track, or throws
+// AppError naming the fix.
+using RenderWait = std::function<void(const model::Document&)>;
 
 class Registry : public QObject {
     Q_OBJECT
@@ -331,6 +335,7 @@ public:
     void addStateProvider(const std::string& name, std::function<Json()> provider);
     void addWarnings(DocumentWarnings warnings);
     void addLoadingTracks(LoadingTracks loading);
+    void addRenderWait(RenderWait wait) { renderWaits_.push_back(std::move(wait)); }
     void setUndoSteps(UndoSteps steps);
     void addOverlay(const std::string& url) { overlays_.append(QString::fromStdString(url)); }
     void addTransportBadge(const std::string& url) { transportBadges_.append(QString::fromStdString(url)); }
@@ -350,6 +355,7 @@ public:
     [[nodiscard]] const MidiDeviceProfile* midiDeviceProfile(const std::string& deviceName) const;
     [[nodiscard]] const std::vector<DocumentWarnings>& warnings() const { return warnings_; }
     [[nodiscard]] const std::vector<LoadingTracks>& loadingTracks() const { return loadingTracks_; }
+    [[nodiscard]] const std::vector<RenderWait>& renderWaits() const { return renderWaits_; }
 
     // Emits actionRan after an action that no other action ran, so the log shows what a person or agent asked for.
     Json run(const std::string& id, const Json& params = Json::object(),
@@ -449,6 +455,7 @@ private:
     std::map<std::string, std::function<Json()>> stateProviders_;
     std::vector<DocumentWarnings> warnings_;
     std::vector<LoadingTracks> loadingTracks_;
+    std::vector<RenderWait> renderWaits_;
     QStringList overlays_;
     QStringList transportBadges_;
     // Runs the action and logs its failure, as every UI call does.

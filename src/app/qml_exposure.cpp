@@ -18,7 +18,8 @@
 namespace emerick::app {
 
 void exposeToQml(QQmlEngine& engine, Registry& registry, Nav& nav, ProjectController& controller,
-                 TrackListModel& tracks, PeakCache& peaks, Console* console, Monitors* monitors, Libraries* libraries) {
+                 TrackListModel& tracks, PeakCache& peaks, Console* console, Monitors* monitors, Libraries* libraries,
+                 Voices* voices) {
     QCoreApplication::setApplicationVersion(appVersion());
     qmlRegisterUncreatableMetaObject(emerick::app::staticMetaObject, "Emerick.App", 1, 0, "App",
                                      "App only holds enums");
@@ -53,6 +54,9 @@ void exposeToQml(QQmlEngine& engine, Registry& registry, Nav& nav, ProjectContro
     }
     if (libraries != nullptr) {
         qmlRegisterSingletonInstance("Emerick.App", 1, 0, "Libraries", libraries);
+    }
+    if (voices != nullptr) {
+        qmlRegisterSingletonInstance("Emerick.App", 1, 0, "Voices", voices);
     }
     qmlRegisterType<SpectrogramView>("Emerick.App", 1, 0, "SpectrogramView");
     qmlRegisterType<ClipNotes>("Emerick.App", 1, 0, "ClipNotes");

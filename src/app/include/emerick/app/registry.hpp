@@ -51,6 +51,7 @@ struct Limits {
     std::optional<double> renderSeconds;
     bool bundledPluginsOnly = false;
     bool libraryInstall = true;
+    bool voiceInstall = true;
 };
 
 // The menu bar lists these menus in this order. A menu path such as "Plugins/Yamaha Arranger" shows as a submenu.

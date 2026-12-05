@@ -147,6 +147,16 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
+# Voicebanks come as .zip files; miniz's release ships as one source file, which we compile as our own target.
+FetchContent_Declare(miniz
+    URL https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip
+    URL_HASH SHA256=f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a)
+FetchContent_MakeAvailable(miniz)
+add_library(miniz STATIC ${miniz_SOURCE_DIR}/miniz.c)
+target_include_directories(miniz SYSTEM PUBLIC ${miniz_SOURCE_DIR})
+target_compile_definitions(miniz PUBLIC MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
+target_compile_options(miniz PRIVATE -w)
+
 # Package managers already ship Lua 5.5, which sol2 does not support, so we build 5.4 from source. We take it from
 # Lua's GitHub repository, which keeps the sources in one folder, with its tests and amalgamation beside them.
 # Lua patterns backtrack in C, where no hook can stop them, so we patch the matcher to give up after a fixed number

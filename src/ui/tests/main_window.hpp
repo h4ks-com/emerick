@@ -17,6 +17,7 @@
 #include "emerick/app/monitor_actions.hpp"
 #include "emerick/app/qml_exposure.hpp"
 #include "emerick/app/script_library.hpp"
+#include "emerick/app/voices.hpp"
 #include "project_rig.hpp"
 
 namespace emerick::app::test {
@@ -32,6 +33,7 @@ struct MainWindow {
     ScriptLibrary scripts{rig.registry, console, rig.path("scripts")};
     std::unique_ptr<Monitors> monitors;
     std::unique_ptr<Libraries> libraries;
+    std::unique_ptr<Voices> voices;
     QQmlApplicationEngine engine;
     KeyFocusFilter keyFocus;
     QQuickWindow* window = nullptr;
@@ -44,11 +46,12 @@ struct MainWindow {
         registerScriptActions(rig.registry, scripts, rig.nav);
         monitors = registerMonitors(rig.registry, *rig.controller, rig.nav);
         libraries = registerLibraries(rig.registry, rig.nav, rig.path("libraries"));
+        voices = registerVoices(rig.registry, rig.nav, rig.path("voices"));
         if (registerPlugins) {
             registerPlugins(rig);
         }
         exposeToQml(engine, rig.registry, rig.nav, *rig.controller, tracks, peaks, &console, monitors.get(),
-                    libraries.get());
+                    libraries.get(), voices.get());
         rig.views->adopt(engine, peaks);
         engine.loadFromModule("Emerick.Ui", "Main");
         REQUIRE(engine.rootObjects().size() == 1);

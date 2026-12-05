@@ -131,6 +131,7 @@ std::unique_ptr<Libraries> registerLibraries(Registry& registry, Nav& nav, std::
                      (void)owned.find(*shown);
                  }
                  nav.setShownLibrary(qs(shown.value_or("")));
+                 nav.setVoicesShown(false);
                  nav.setLibrariesOpen(true);
                  return Json{{"libraries", owned.listJson()}};
              },

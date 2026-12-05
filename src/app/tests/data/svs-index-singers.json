@@ -1,0 +1,101 @@
+{
+  "registry": "svs-index",
+  "kind": "singers-all",
+  "version": 1,
+  "count": 3,
+  "items": [
+    {
+      "id": "adachi-rei",
+      "names": {
+        "en": "Adachi Rei",
+        "ja": "足立レイ",
+        "zh": "足立零",
+        "ko": "아다치 레이"
+      },
+      "owners": [
+        "missile39"
+      ],
+      "authors": [
+        "missile39"
+      ],
+      "variants": [
+        {
+          "id": "adachi-rei-cv",
+          "names": {
+            "en": "Adachi Rei UTAU",
+            "ja": "足立レイUTAU音源"
+          },
+          "file_url": null,
+          "download_page_url": "https://www.dropbox.com/scl/fi/8z9corxo32gwgqyv5z92a/ver3.5.0.zip?rlkey=53n6e60cozvp3c9nvwyz6odxx&st=i56dcl9d&dl=0",
+          "tags": [
+            "utau",
+            "lang:ja",
+            "cv"
+          ]
+        }
+      ],
+      "homepage_url": "https://mechanicalgirl.jp/adachi-rei/",
+      "profile_image_url": "https://mechanicalgirl.jp/_astro/adachi-rei.DRp-Lp4r_ZvHos6.webp"
+    },
+    {
+      "names": {
+        "en": "Joule"
+      },
+      "owners": [
+        "CoolJoule"
+      ],
+      "authors": [
+        "CoolJoule"
+      ],
+      "variants": [
+        {
+          "id": "joule-english-cvvc",
+          "names": {
+            "en": "Joule English X-SAMPA CVVC beta"
+          },
+          "file_url": "https://github.com/CoolJoule/Joule-EN-CVVC-beta/releases/download/2025.05.02/Joule-EN-CVVC-beta.zip",
+          "download_page_url": "https://github.com/CoolJoule/Joule-EN-CVVC-beta",
+          "tags": [
+            "lang:en",
+            "utau",
+            "x-sampa"
+          ]
+        }
+      ],
+      "id": "joule",
+      "profile_image_url": "https://i.ibb.co/QFjW3xsc/portrait.png"
+    },
+    {
+      "id": "qixuan",
+      "names": {
+        "en": "Qixuan",
+        "zh": "绮萱"
+      },
+      "owners": [
+        "DiffSinger Community"
+      ],
+      "authors": [
+        "yqzhishen"
+      ],
+      "variants": [
+        {
+          "id": "qixuan-2-7-0",
+          "names": {
+            "en": "Qixuan_v2.7.0",
+            "zh": "绮萱_v2.7.0"
+          },
+          "file_url": "https://github.com/yqzhishen/qixuan-diffsinger/releases/download/v2.7.0/Qixuan_v2.7.0_DiffSinger_OpenUtau.zip",
+          "download_page_url": "https://github.com/yqzhishen/qixuan-diffsinger/releases/tag/v2.7.0",
+          "tags": [
+            "diffsinger",
+            "lang:zh",
+            "lang:en",
+            "lang:ja"
+          ]
+        }
+      ],
+      "homepage_url": "https://github.com/yqzhishen/qixuan-diffsinger",
+      "profile_image_url": "https://github.com/yqzhishen/qixuan-diffsinger/releases/download/v2.7.0/qixuan256x256.png"
+    }
+  ]
+}

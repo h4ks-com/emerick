@@ -58,6 +58,7 @@ qt_add_library(emerick_app STATIC
     control_actions.cpp
     core_actions.cpp
     credits.cpp
+    file_download.cpp
     dexed.cpp
     dexed_actions.cpp
     effect_catalog.cpp
@@ -78,11 +79,16 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/dexed.hpp
     include/emerick/app/effect_catalog.hpp
     include/emerick/app/event_wait.hpp
+    include/emerick/app/file_download.hpp
     include/emerick/app/insert_actions.hpp
     include/emerick/app/instruments.hpp
     include/emerick/app/introspector.hpp
     include/emerick/app/key_focus.hpp
     include/emerick/app/libraries.hpp
+    include/emerick/app/voice_index.hpp
+    include/emerick/app/voicebank.hpp
+    include/emerick/app/voices.hpp
+    include/emerick/app/zip_archive.hpp
     include/emerick/app/lua_helpers.hpp
     include/emerick/app/lua_host.hpp
     include/emerick/app/lua_text.hpp
@@ -178,7 +184,12 @@ qt_add_library(emerick_app STATIC
     ui_api.cpp
     video_actions.cpp
     view_engine.cpp
+    voice_actions.cpp
     voice_audition.cpp
+    voice_index.cpp
+    voicebank.cpp
+    voices.cpp
+    zip_archive.cpp
 )
 target_include_directories(emerick_app PUBLIC include)
 qt_add_resources(emerick_app example_scripts
@@ -192,7 +203,7 @@ file(GLOB dexed_cartridges ${dexed_cartridges_SOURCE_DIR}/*.syx)
 qt_add_resources(emerick_app dexed_cartridges PREFIX /dexed BASE ${dexed_cartridges_SOURCE_DIR} FILES ${dexed_cartridges})
 target_compile_definitions(emerick_app PRIVATE EMERICK_VERSION="${PROJECT_VERSION}" SOL_PRINT_ERRORS=0)
 target_link_libraries(emerick_app
-    PRIVATE lua54 sol2::sol2 tree_sitter_lua PkgConfig::SNDFILE libremidi Qt6::GuiPrivate emerick_sampler_params
+    PRIVATE lua54 sol2::sol2 tree_sitter_lua PkgConfig::SNDFILE libremidi Qt6::GuiPrivate emerick_sampler_params miniz
     PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::HttpServer emerick_core emerick_model emerick_engine
         emerick_view_data nlohmann_json::nlohmann_json)
 emerick_target(emerick_app)
@@ -244,8 +255,10 @@ if(EMERICK_BUILD_TESTS)
         tests/track_hooks_test.cpp
         tests/transport_test.cpp
         tests/unplugged_midi_test.cpp
-        tests/voice_audition_test.cpp)
+        tests/voice_audition_test.cpp
+        tests/voices_test.cpp)
     target_link_libraries(emerick_app_tests
-        PRIVATE emerick_app emerick_test_clap emerick_test_vst3 emerick_gm_clap emerick_voices_clap emerick_sampler_clap Qt6::Network Qt6::Qml Qt6::QuickControls2 PkgConfig::SNDFILE libremidi)
-    target_compile_definitions(emerick_app_tests PRIVATE EMERICK_SAMPLER_SINE="${PROJECT_SOURCE_DIR}/src/sampler/tests/sine")
+        PRIVATE emerick_app emerick_test_clap emerick_test_vst3 emerick_gm_clap emerick_voices_clap emerick_sampler_clap Qt6::Network Qt6::Qml Qt6::QuickControls2 PkgConfig::SNDFILE libremidi miniz)
+    target_compile_definitions(emerick_app_tests PRIVATE EMERICK_SAMPLER_SINE="${PROJECT_SOURCE_DIR}/src/sampler/tests/sine"
+        EMERICK_VOICE_INDEX="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/svs-index-singers.json")
 endif()

@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,7 @@
 #include "emerick/app/track_list_model.hpp"
 #include "emerick/app/ui_api.hpp"
 #include "emerick/app/view_engine.hpp"
+#include "emerick/app/voices.hpp"
 #include "emerick/broadcast/plugin.hpp"
 #include "emerick/drummer/plugin.hpp"
 #include "emerick/engine/plugin.hpp"
@@ -87,13 +89,13 @@ private:
     const Registry& registry_;
 };
 
-// We read --headless, --script and --install-library before QGuiApplication exists, because Qt picks its platform
-// plugin when it is built.
+// We read --headless, --script and the install and list flags before QGuiApplication exists, because Qt picks its
+// platform plugin when it is built.
 bool runsWithoutWindow(int argc, char** argv) {
     return std::ranges::any_of(std::span{argv, static_cast<std::size_t>(argc)}, [](const char* arg) {
         const std::string_view flag{arg};
         return flag == "--headless" || flag == "--script" || flag == "-s" || flag.starts_with("--script=") ||
-               flag.starts_with("--install-library");
+               flag.starts_with("--install-library") || flag.starts_with("--install-voice") || flag == "--list-voices";
     });
 }
 
@@ -103,6 +105,30 @@ int installLibraries(const Registry& registry, const QStringList& ids) {
         try {
             const Json installed = registry.run("library.install", {{"library", id}, {"wait", true}});
             std::cout << installed.at("name").get<std::string>() << " in " << installed.at("path").get<std::string>()
+                      << '\n';
+        } catch (const AppError& error) {
+            qCritical("%s", error.what());
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// A source is a local .zip or folder, a url, or else a singer id of OpenUtau's index.
+int installVoices(const Registry& registry, const QStringList& sources) {
+    for (const QString& source : sources) {
+        const std::string given = source.toStdString();
+        const bool url = source.startsWith("https://") || source.startsWith("http://");
+        std::error_code ignored;
+        std::pair<std::string, Json> call{"voice.install", {{"singer", given}, {"wait", true}}};
+        if (url) {
+            call = {"voice.install", {{"url", given}, {"wait", true}}};
+        } else if (std::filesystem::exists(given, ignored)) {
+            call = {"voice.import", {{"path", given}}};
+        }
+        try {
+            const Json installed = registry.run(call.first, call.second);
+            std::cout << installed.at("name").get<std::string>() << " in " << installed.at("folder").get<std::string>()
                       << '\n';
         } catch (const AppError& error) {
             qCritical("%s", error.what());
@@ -127,7 +153,7 @@ std::optional<double> positiveOption(const QCommandLineParser& parser, const QCo
 }
 
 int runWindow(Registry& registry, Nav& nav, ProjectController& controller, Console& console, ViewEngine& views,
-              Monitors& monitors, Libraries& libraries) {
+              Monitors& monitors, Libraries& libraries, Voices& voices) {
     TrackListModel tracks(controller, registry);
     FileOpenFilter fileOpen(registry);
     QGuiApplication::instance()->installEventFilter(&fileOpen);
@@ -135,7 +161,7 @@ int runWindow(Registry& registry, Nav& nav, ProjectController& controller, Conso
     QGuiApplication::instance()->installEventFilter(&keyFocus);
     PeakCache peaks;
     QQmlApplicationEngine engine;
-    exposeToQml(engine, registry, nav, controller, tracks, peaks, &console, &monitors, &libraries);
+    exposeToQml(engine, registry, nav, controller, tracks, peaks, &console, &monitors, &libraries, &voices);
     views.adopt(engine, peaks);
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, QGuiApplication::instance(),
@@ -188,8 +214,15 @@ int run(int argc, char** argv) {
     const QCommandLineOption installLibrary(
         "install-library",
         "Install this sound library with no window and exit; repeat it for more libraries, or pass all.", "id");
+    const QCommandLineOption installVoice(
+        "install-voice",
+        "Install this singing voice with no window and exit: a local .zip or folder, a .zip url, or a singer id of "
+        "OpenUtau's index; repeat it for more voices.",
+        "source");
+    const QCommandLineOption listVoices("list-voices", "Print the installed singing voices as JSON and exit.");
     parser.addOptions({headlessOption, scriptOption, mcpPort, mcpBindAny, noLuaMcp, audio, midi, profile, agentReadRoot,
-                       agentWriteRoot, luaTimeout, luaMemory, maxRender, bundledPluginsOnly, installLibrary});
+                       agentWriteRoot, luaTimeout, luaMemory, maxRender, bundledPluginsOnly, installLibrary,
+                       installVoice, listVoices});
     parser.addPositionalArgument("args", "Arguments the script reads from its arg table.", "[-- args...]");
     parser.process(application);
     const bool script = parser.isSet(scriptOption);
@@ -211,7 +244,9 @@ int run(int argc, char** argv) {
          .renderSeconds = positiveOption(parser, maxRender, kMaxRenderSeconds),
          .bundledPluginsOnly = parser.isSet(bundledPluginsOnly),
          .libraryInstall =
-             !parser.isSet(headlessOption) || qEnvironmentVariable("EMERICK_LIBRARY_INSTALL") == QStringLiteral("1")});
+             !parser.isSet(headlessOption) || qEnvironmentVariable("EMERICK_LIBRARY_INSTALL") == QStringLiteral("1"),
+         .voiceInstall =
+             !parser.isSet(headlessOption) || qEnvironmentVariable("EMERICK_VOICE_INSTALL") == QStringLiteral("1")});
     const std::filesystem::path appFolder = QCoreApplication::applicationDirPath().toStdString();
     if (registry.limits().bundledPluginsOnly) {
         emerick::engine::allowPluginsOnlyIn(bundledClapFolder(appFolder));
@@ -252,6 +287,14 @@ int run(int argc, char** argv) {
     registerCreditActions(registry, controller, *libraries);
     if (parser.isSet(installLibrary)) {
         return installLibraries(registry, parser.values(installLibrary));
+    }
+    const auto voices = registerVoices(registry, nav, voiceFolder(profileFolder));
+    if (parser.isSet(installVoice)) {
+        return installVoices(registry, parser.values(installVoice));
+    }
+    if (parser.isSet(listVoices)) {
+        std::cout << registry.run("voice.list").at("voices").dump(2) << '\n';
+        return 0;
     }
     bool validPort = true;
     quint16 port = script ? 0 : registry.settingValue("mcp.port").get<quint16>();
@@ -294,7 +337,7 @@ int run(int argc, char** argv) {
         });
     }
     return headless ? QGuiApplication::exec()
-                    : runWindow(registry, nav, controller, console, views, *monitors, *libraries);
+                    : runWindow(registry, nav, controller, console, views, *monitors, *libraries, *voices);
 }
 
 }  // namespace

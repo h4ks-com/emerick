@@ -1,0 +1,192 @@
+#include "emerick/app/voicebank.hpp"
+
+#include <QFile>
+#include <QStandardPaths>
+#include <QStringList>
+#include <QtEnvironmentVariables>
+#include <algorithm>
+#include <array>
+#include <ranges>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+#include "emerick/app/libraries.hpp"
+#include "emerick/app/zip_archive.hpp"
+
+namespace emerick::app {
+
+namespace {
+
+constexpr std::array<std::string_view, 4> kRootFiles{"dsconfig.yaml", "character.txt", "character.yaml", "oto.ini"};
+constexpr int kSubbankDepth = 3;
+constexpr qint64 kMaxTextBytes = qint64{256} << 10;
+constexpr qsizetype kMaxIdLength = 64;
+
+std::vector<std::filesystem::path> entries(const std::filesystem::path& folder) {
+    std::vector<std::filesystem::path> found;
+    std::error_code failed;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, failed)) {
+        found.push_back(entry.path());
+    }
+    std::ranges::sort(found);
+    return found;
+}
+
+bool isFile(const std::filesystem::path& path) {
+    std::error_code ignored;
+    return std::filesystem::is_regular_file(path, ignored);
+}
+
+bool isFolder(const std::filesystem::path& path) {
+    std::error_code ignored;
+    return std::filesystem::is_directory(path, ignored);
+}
+
+bool holdsOto(const std::filesystem::path& folder, int depth) {
+    return isFile(folder / "oto.ini") ||
+           (depth > 0 && std::ranges::any_of(entries(folder), [depth](const std::filesystem::path& entry) {
+                return isFolder(entry) && holdsOto(entry, depth - 1);
+            }));
+}
+
+std::optional<QString> readText(const std::filesystem::path& file) {
+    QFile text(qs(file.string()));
+    if (text.size() > kMaxTextBytes || !text.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    return decodeText(text.readAll());
+}
+
+// The value of a top-level key in character.txt (name=Miku) or character.yaml (name: "Miku").
+std::optional<std::string> field(const std::optional<QString>& text, const QString& key, QChar separator) {
+    if (!text) {
+        return std::nullopt;
+    }
+    const QString prefix = key + separator;
+    for (const QString& line : text->split('\n')) {
+        if (line.startsWith(prefix, Qt::CaseInsensitive)) {
+            QString value = line.mid(prefix.size()).trimmed();
+            if (value.size() >= 2 && (value.front() == '"' || value.front() == '\'') && value.back() == value.front()) {
+                value = value.mid(1, value.size() - 2);
+            }
+            if (!value.isEmpty()) {
+                return value.toStdString();
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+bool isWrapper(const std::filesystem::path& entry) {
+    const std::string name = entry.filename().string();
+    return isFolder(entry) && name != "__MACOSX" && !name.starts_with('.');
+}
+
+}  // namespace
+
+std::filesystem::path voiceFolder(const QString& profileFolder) {
+    if (const QString folder = qEnvironmentVariable("EMERICK_VOICE_DIR"); !folder.isEmpty()) {
+        return folder.toStdString();
+    }
+    return profileSubfolder(profileFolder, "voices", QStandardPaths::AppLocalDataLocation);
+}
+
+std::optional<Voice> readVoice(const std::filesystem::path& folder) {
+    std::optional<VoiceKind> kind;
+    if (isFile(folder / "dsconfig.yaml")) {
+        kind = VoiceKind::DiffSinger;
+    } else if (holdsOto(folder, kSubbankDepth)) {
+        kind = VoiceKind::Utau;
+    } else {
+        return std::nullopt;
+    }
+    const std::optional<QString> yaml = readText(folder / "character.yaml");
+    const std::optional<QString> txt = readText(folder / "character.txt");
+    const auto read = [&](const QString& key) {
+        return field(yaml, key, ':').or_else([&] { return field(txt, key, '='); });
+    };
+    const std::vector<std::filesystem::path> files = entries(folder);
+    const auto readme = std::ranges::find_if(files, [](const std::filesystem::path& file) {
+        return isFile(file) &&
+               QString::fromStdString(file.filename().string()).startsWith("readme", Qt::CaseInsensitive);
+    });
+    return Voice{.kind = *kind,
+                 .id = folder.filename().string(),
+                 .name = read("name").value_or(folder.filename().string()),
+                 .author = read("author").value_or(""),
+                 .image = read("image").value_or(""),
+                 .terms = readme == files.end() ? "" : readText(*readme).value_or(QString{}).toStdString(),
+                 .folder = folder};
+}
+
+std::filesystem::path findVoiceRoot(const std::filesystem::path& folder) {
+    std::filesystem::path root = folder;
+    while (std::ranges::none_of(kRootFiles, [&](std::string_view file) { return isFile(root / file); })) {
+        const auto wrapped = entries(root) | std::views::filter(isWrapper) | std::ranges::to<std::vector>();
+        if (wrapped.size() != 1) {
+            break;
+        }
+        root = wrapped.front();
+    }
+    return root;
+}
+
+Voice stageVoice(const std::filesystem::path& source, const std::filesystem::path& staging,
+                 const std::atomic<bool>& stop) {
+    if (isFolder(source)) {
+        std::error_code failed;
+        // We resolve the source first because skip_symlinks also skips a source folder reached through a link.
+        const std::filesystem::path folder = std::filesystem::canonical(source, failed);
+        if (failed) {
+            throw AppError("cannot read " + source.string() + ": " + failed.message());
+        }
+        std::filesystem::copy(folder, staging / folder.filename(),
+                              std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_symlinks,
+                              failed);
+        if (failed) {
+            throw AppError("cannot copy " + source.string() + ": " + failed.message());
+        }
+    } else if (isFile(source)) {
+        extractZip(source, staging / source.stem(), stop);
+    } else {
+        throw AppError("there is no file or folder at " + source.string());
+    }
+    std::optional<Voice> voice = readVoice(findVoiceRoot(staging));
+    if (!voice) {
+        throw AppError(source.filename().string() +
+                       " holds no voicebank; a DiffSinger voice has dsconfig.yaml and a UTAU voice has oto.ini");
+    }
+    return *std::move(voice);
+}
+
+std::string voiceId(const std::string& name) {
+    QString id;
+    for (const QChar letter : QString::fromStdString(name)) {
+        if (letter.isLetterOrNumber()) {
+            id += letter.toLower();
+        } else if (!id.endsWith('-')) {
+            id += '-';
+        }
+    }
+    id.truncate(kMaxIdLength);
+    while (id.endsWith('-')) {
+        id.chop(1);
+    }
+    while (id.startsWith('-')) {
+        id.remove(0, 1);
+    }
+    return id.isEmpty() ? "voice" : id.toStdString();
+}
+
+Json voiceJson(const Voice& voice) {
+    return {{"kind", kVoiceKindNames.at(static_cast<std::size_t>(voice.kind))},
+            {"id", voice.id},
+            {"name", voice.name},
+            {"author", voice.author},
+            {"image", voice.image},
+            {"terms", voice.terms},
+            {"folder", voice.folder.string()}};
+}
+
+}  // namespace emerick::app

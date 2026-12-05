@@ -111,6 +111,7 @@ TEST_CASE("state.get lists the active limits") {
                        {"maxRenderSeconds", nullptr},
                        {"bundledPluginsOnly", false},
                        {"libraryInstall", true},
+                       {"voiceInstall", true},
                        {"agentReadRoot", nullptr},
                        {"agentWriteRoot", nullptr}});
 

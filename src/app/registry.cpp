@@ -479,6 +479,7 @@ Json Registry::limitsState() const {
             {"maxRenderSeconds", optionalJson(limits_.renderSeconds, [](double seconds) { return seconds; })},
             {"bundledPluginsOnly", limits_.bundledPluginsOnly},
             {"libraryInstall", limits_.libraryInstall},
+            {"voiceInstall", limits_.voiceInstall},
             {"agentReadRoot", optionalJson(agentRoots_.read, pathText)},
             {"agentWriteRoot", optionalJson(agentRoots_.write, pathText)}};
 }

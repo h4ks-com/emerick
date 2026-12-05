@@ -14,6 +14,7 @@ Popup {
     onClosed: {
         Nav.librariesOpen = false
         Nav.shownLibrary = ""
+        Nav.voicesShown = false
     }
     onOpened: {
         const index = Libraries.list.findIndex(library => library.id === Nav.shownLibrary)
@@ -24,13 +25,28 @@ Popup {
     contentItem: Column {
         objectName: "library.list"
         spacing: Theme.space2
-        Label {
-            text: "Sound libraries"
-            color: Theme.ink
-            font.pixelSize: Theme.textTitle
+        Row {
+            spacing: Theme.space1
+            ChromeButton {
+                objectName: "library.open"
+                text: "Sound libraries"
+                active: !Nav.voicesShown
+            }
+            ChromeButton {
+                objectName: "voice.open"
+                text: "Voices"
+                active: Nav.voicesShown
+            }
+        }
+        Loader {
+            width: parent.width
+            active: Nav.voicesShown
+            visible: active
+            sourceComponent: VoicesTab {}
         }
         ListView {
             id: list
+            visible: !Nav.voicesShown
             width: parent.width
             height: Math.min(contentHeight, Theme.paletteListHeight)
             clip: true

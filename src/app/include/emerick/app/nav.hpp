@@ -43,6 +43,7 @@ class Nav : public QObject {
     Q_PROPERTY(bool scriptsOpen READ scriptsOpen WRITE setScriptsOpen NOTIFY changed)
     Q_PROPERTY(bool librariesOpen READ librariesOpen WRITE setLibrariesOpen NOTIFY changed)
     Q_PROPERTY(QString shownLibrary READ shownLibrary WRITE setShownLibrary NOTIFY changed)
+    Q_PROPERTY(bool voicesShown READ voicesShown WRITE setVoicesShown NOTIFY changed)
     Q_PROPERTY(bool inspectorOpen READ inspectorOpen WRITE setInspectorOpen NOTIFY changed)
     Q_PROPERTY(bool markerListOpen READ markerListOpen WRITE setMarkerListOpen NOTIFY changed)
     Q_PROPERTY(bool projectMenuOpen READ projectMenuOpen WRITE setProjectMenuOpen NOTIFY changed)
@@ -93,6 +94,8 @@ public:
     [[nodiscard]] bool librariesOpen() const { return librariesOpen_; }
     // The library the libraries dialog scrolls to and marks, or empty.
     [[nodiscard]] QString shownLibrary() const { return shownLibrary_; }
+    // Whether the libraries dialog shows the singing voices in place of the sound libraries.
+    [[nodiscard]] bool voicesShown() const { return voicesShown_; }
     [[nodiscard]] bool inspectorOpen() const { return inspectorOpen_; }
     // Whether the inspector lists the markers.
     [[nodiscard]] bool markerListOpen() const { return markerListOpen_; }
@@ -164,6 +167,7 @@ public:
     void setScriptsOpen(bool value) { assign(scriptsOpen_, value, &Nav::changed); }
     void setLibrariesOpen(bool value) { assign(librariesOpen_, value, &Nav::changed); }
     void setShownLibrary(const QString& value) { assign(shownLibrary_, value, &Nav::changed); }
+    void setVoicesShown(bool value) { assign(voicesShown_, value, &Nav::changed); }
     void setInspectorOpen(bool value) { assign(inspectorOpen_, value, &Nav::changed); }
     void setMarkerListOpen(bool value) { assign(markerListOpen_, value, &Nav::changed); }
     void setProjectMenuOpen(bool value) { assign(projectMenuOpen_, value, &Nav::changed); }
@@ -311,6 +315,7 @@ public:
             {"scriptsOpen", scriptsOpen_},
             {"librariesOpen", librariesOpen_},
             {"shownLibrary", shownLibrary_.toStdString()},
+            {"voicesShown", voicesShown_},
             {"inspectorOpen", inspectorOpen_},
             {"markerListOpen", markerListOpen_},
             {"projectMenuOpen", projectMenuOpen_},
@@ -369,6 +374,7 @@ private:
     bool scriptsOpen_ = false;
     bool librariesOpen_ = false;
     QString shownLibrary_;
+    bool voicesShown_ = false;
     bool inspectorOpen_ = true;
     bool markerListOpen_ = true;
     bool projectMenuOpen_ = false;

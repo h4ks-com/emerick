@@ -11,9 +11,11 @@
 
 #include "emerick/app/project_view.hpp"
 #include "emerick/app/read_only_titles.hpp"
+#include "emerick/app/variant.hpp"
 #include "emerick/app/view_actions.hpp"
 #include "emerick/model/automation.hpp"
 #include "emerick/model/clip_edit.hpp"
+#include "emerick/vocal/track_phrases.hpp"
 
 namespace emerick::viewer {
 
@@ -108,12 +110,29 @@ ViewerRegistry::ViewerRegistry(const ViewerProject& project, app::Nav& nav, QObj
     addAction("automation.hideLane", "Hide automation lane", {}, [this](const QVariantMap& params) {
         nav_.hideLane(params.value("track").toString(), params.value("param").toString());
     });
+    actions_.push_back({QString::fromUtf8(vocal::kPhrasesAction.id),
+                        QString::fromUtf8(vocal::kPhrasesAction.title),
+                        {},
+                        [this](const QVariantMap& params) {
+                            const model::Document& document = project_.document();
+                            const model::Track* track = model::findTrack(
+                                document, model::TrackId{params.value("track").toString().toStdString()});
+                            if (track == nullptr || !vocal::isVocal(*track)) {
+                                return QVariant{};
+                            }
+                            return app::toVariant({{"track", track->id.value},
+                                                   {"phrases", vocal::scorePhrasesJson(*track, document.tempo)}});
+                        }});
 }
 
 void ViewerRegistry::addAction(const char* id, const char* title, QStringList shortcuts,
                                std::function<void(const QVariantMap&)> run) {
     shortcuts.removeAll(QString{});
-    actions_.push_back({QString::fromUtf8(id), QString::fromUtf8(title), std::move(shortcuts), std::move(run)});
+    actions_.push_back({QString::fromUtf8(id), QString::fromUtf8(title), std::move(shortcuts),
+                        [run = std::move(run)](const QVariantMap& params) {
+                            run(params);
+                            return QVariant{};
+                        }});
 }
 
 const ViewerRegistry::Action* ViewerRegistry::action(const QString& id) const {
@@ -155,7 +174,7 @@ void ViewerRegistry::activate(const QString& id) { runAction(id, {}); }
 
 QVariant ViewerRegistry::runAction(const QString& id, const QVariantMap& params) {
     if (const Action* found = action(id)) {
-        found->run(params);
+        return found->run(params);
     }
     return {};
 }

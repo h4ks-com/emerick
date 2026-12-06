@@ -20,6 +20,7 @@
 #include "emerick/app/track_rows.hpp"
 #include "emerick/app/variant.hpp"
 #include "emerick/model/automation.hpp"
+#include "emerick/vocal/track_phrases.hpp"
 #include "emerick/yamaha/arranger_state.hpp"
 #include "emerick/yamaha/lane_layout.hpp"
 #include "emerick/yamaha/profile.hpp"
@@ -66,8 +67,12 @@ std::vector<app::AutomationParam> laneParams(const model::Document& document, co
     return params;
 }
 
-// The viewer reads track types from the app's own kinds; a plugin's kind plays audio once it holds an instrument.
+// The viewer has no plugin registry, so we read the routes of the app's own kinds and the vocal kind, and give any
+// other plugin's kind audio once it holds an instrument.
 app::RouteSections routesOf(const model::Track& track) {
+    if (vocal::isVocal(track)) {
+        return vocal::kVocalRoutes;
+    }
     return app::coreRoutes(track.kind).value_or(app::RouteSections{.midi = track.instrument.has_value()});
 }
 
@@ -321,7 +326,9 @@ QVariantMap ViewerTracks::clip(const QString& id) const {
     QVariantMap entry = app::clipEntry(*found->clip, static_cast<int>(take - clips.begin()) + 1, rowContext(document));
     entry.insert({{"trackId", app::qs(found->track->id.value)},
                   {"trackName", app::qs(found->track->name)},
-                  {"colorIndex", found->track->color}});
+                  {"colorIndex", found->track->color},
+                  {"pianoRollComponent",
+                   vocal::isVocal(*found->track) ? QString::fromUtf8(vocal::kVocalEditorComponent) : QString{}}});
     return entry;
 }
 

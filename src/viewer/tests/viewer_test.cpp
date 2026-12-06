@@ -367,3 +367,51 @@ TEST_CASE("the viewer shows the fills and breaks a style plays and names the voi
     CHECK(label(bass, 0) == "Bass: Fingered Bass played by the Pop Ballad style");
     CHECK(label(drums, 0) == "Rhythm 1: Room kit played by the Pop Ballad style");
 }
+
+TEST_CASE("the viewer draws a vocal track's lyrics and the pitch line its notes and drawn bends ask for") {
+    ensureApplication();
+    const auto [viewer, view] = shownViewer();
+    model::Document document;
+    model::Track vocal{.name = "Vocal", .kind = "vocal"};
+    vocal.data = {{"voice", "teto"}};
+    vocal.inserts.push_back(model::Insert{.type = "compressor"});
+    model::MidiClip verse{.start = 0, .length = kBar, .name = "Verse"};
+    verse.notes.push_back(model::Note{.pitch = 60, .start = 0, .length = core::kTicksPerQuarter, .lyric = "la"});
+    verse.notes.push_back(
+        model::Note{.pitch = 62, .start = core::kTicksPerQuarter, .length = core::kTicksPerQuarter, .lyric = "li"});
+    verse.data = {{"pitchOffset", nlohmann::json::parse(R"([{"tick":0,"cents":100},{"tick":1920,"cents":100}])")}};
+    vocal.clips.emplace_back(verse);
+    document.tracks.push_back(vocal);
+    REQUIRE(viewer->load(QByteArray::fromStdString(model::toJson(document).dump()), "Song").isEmpty());
+
+    const QString trackId = QString::fromStdString(vocal.id.value);
+    CHECK(viewer->tracks.data(viewer->tracks.index(0), static_cast<int>(viewer::ViewerTracks::Role::playsAudio))
+              .toBool());
+    const QVariantList phrases =
+        viewer->registry.runAction("vocal.phrases", {{"track", trackId}}).toMap()["phrases"].toList();
+    REQUIRE(phrases.size() == 1);
+    const QVariantMap phrase = phrases[0].toMap();
+    const QVariantList notes = phrase["notes"].toList();
+    REQUIRE(notes.size() == 2);
+    CHECK(notes[1].toMap()["lyric"] == "li");
+    const QVariantList line = phrase["pitch"].toList().at(0).toList();
+    REQUIRE_FALSE(line.isEmpty());
+    const QVariantMap held = std::ranges::find_if(line, [](const QVariant& point) {
+                                 return point.toMap()["tick"].toLongLong() >= core::kTicksPerQuarter / 2;
+                             })->toMap();
+    CHECK(held["note"].toDouble() == Catch::Approx(61.0).margin(0.05));
+
+    viewer->registry.runAction("midi.editClip", {{"clip", idOf(vocal.clips[0])}});
+    const QString lyric = "note.lyric:" + QString::fromStdString(verse.notes[0].id.value);
+    const QString pitchLine = "vocal.pitchLine:" + phrase["start"].toString();
+    REQUIRE(processUntil(
+        [&] { return find(view->rootObject(), lyric) != nullptr && find(view->rootObject(), pitchLine) != nullptr; }));
+    CHECK(find(view->rootObject(), lyric)->property("text") == "la");
+    CHECK(find(view->rootObject(), pitchLine)->isVisible());
+    CHECK_FALSE(find(view->rootObject(), "vocal.setLyrics")->isVisible());
+    CHECK_FALSE(find(view->rootObject(), "vocal.togglePitchTool")->isVisible());
+    CHECK_FALSE(find(view->rootObject(), "vocal.setPitchOffset")->property("enabled").toBool());
+    viewer->nav.setPianoRollOpen(false);
+    // We delete the closed piano roll now, because Qt crashes when it does so at process exit.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+}

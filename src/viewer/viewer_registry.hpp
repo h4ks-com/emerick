@@ -57,7 +57,7 @@ private:
         QString id;
         QString title;
         QStringList shortcuts;
-        std::function<void(const QVariantMap&)> run;
+        std::function<QVariant(const QVariantMap&)> run;
     };
 
     void addAction(const char* id, const char* title, QStringList shortcuts,

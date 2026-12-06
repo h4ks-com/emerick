@@ -1,3 +1,11 @@
+add_library(emerick_vocal_score phrases.cpp pitch_line.cpp)
+target_include_directories(emerick_vocal_score PUBLIC include)
+target_link_libraries(emerick_vocal_score PUBLIC emerick_core)
+emerick_target(emerick_vocal_score)
+if(EMERICK_VIEWER)
+    return()
+endif()
+
 add_library(emerick_vocal
     diffsinger_config.cpp
     diffsinger_dictionary.cpp
@@ -9,14 +17,12 @@ add_library(emerick_vocal
     kana.cpp
     onnx_model.cpp
     oto.cpp
-    phrases.cpp
-    pitch_line.cpp
     resample.cpp
     utau_singer.cpp
     world_voice.cpp
     yaml_reading.cpp)
 target_include_directories(emerick_vocal PUBLIC include)
-target_link_libraries(emerick_vocal PUBLIC emerick_core PRIVATE emerick_engine world Qt6::Core PkgConfig::SNDFILE
+target_link_libraries(emerick_vocal PUBLIC emerick_vocal_score PRIVATE emerick_engine world Qt6::Core PkgConfig::SNDFILE
     onnxruntime rapidyaml nlohmann_json::nlohmann_json)
 emerick_target(emerick_vocal)
 

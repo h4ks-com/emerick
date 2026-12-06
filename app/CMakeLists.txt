@@ -27,7 +27,7 @@ add_custom_target(emerick_bundled_plugins ALL
 add_dependencies(emerick_bundled_plugins emerick)
 target_link_libraries(emerick PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick emerick_app emerick_uiplugin emerick_yamaha_plugin
     emerick_yamaha_pluginplugin emerick_broadcast_plugin emerick_broadcast_pluginplugin emerick_drummer_plugin
-    emerick_drummer_pluginplugin emerick_vocal_plugin emerick_vocal_pluginplugin)
+    emerick_drummer_pluginplugin emerick_vocal_plugin emerick_vocal_viewplugin)
 
 if(EMERICK_BUILD_TESTS)
     emerick_test(emerick_reachability_tests tests/action_reachability_test.cpp)

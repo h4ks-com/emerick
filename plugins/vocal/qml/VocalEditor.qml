@@ -35,6 +35,7 @@ Row {
 
     ChromeButton {
         objectName: "vocal.playPhrase"
+        visible: !Registry.readOnly
         implicitWidth: Theme.headerButton
         implicitHeight: Theme.headerButton
         iconName: "play"
@@ -43,6 +44,7 @@ Row {
     }
     ChromeButton {
         objectName: "vocal.setLyrics"
+        visible: !Registry.readOnly
         implicitWidth: Theme.headerButton
         implicitHeight: Theme.headerButton
         iconName: "text-aa"
@@ -52,6 +54,7 @@ Row {
     }
     ChromeButton {
         objectName: "vocal.togglePitchTool"
+        visible: !Registry.readOnly
         implicitWidth: Theme.headerButton
         implicitHeight: Theme.headerButton
         iconName: "wave-sine"

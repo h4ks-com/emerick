@@ -57,7 +57,7 @@ class RpcReply(BaseModel):
 JSON_REPLY = TypeAdapter(dict[str, JsonValue])
 
 
-LIBRARY_ENV = ("EMERICK_LIBRARY_DIR", "EMERICK_LIBRARY_INSTALL")
+SHARED_DATA_ENV = ("EMERICK_LIBRARY_DIR", "EMERICK_LIBRARY_INSTALL", "EMERICK_VOICE_DIR", "EMERICK_VOICE_INSTALL")
 
 
 def child_env(home: Path) -> dict[str, str]:
@@ -73,7 +73,7 @@ def child_env(home: Path) -> dict[str, str]:
         "QT_QPA_PLATFORM": "offscreen",
         "QT_QUICK_BACKEND": "software",
         "LC_ALL": "C.UTF-8",
-        **{name: os.environ[name] for name in LIBRARY_ENV if name in os.environ},
+        **{name: os.environ[name] for name in SHARED_DATA_ENV if name in os.environ},
     }
 
 

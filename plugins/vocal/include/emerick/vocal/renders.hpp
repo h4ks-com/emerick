@@ -61,10 +61,6 @@ struct TrackStatus {
 // Renders the phrases of every vocal track on one worker thread, closest to the playhead first, and keeps each render
 // in the cache folder. UI thread, apart from the worker, which renders one phrase at a time with the singer of its
 // voice, which we create on the UI thread when a track first asks for its voice.
-inline constexpr const char* kVocalKind = "vocal";
-
-[[nodiscard]] inline bool isVocal(const model::Track& track) { return track.kind == kVocalKind; }
-
 class Renders {
 public:
     Renders(app::ProjectController& controller, const app::Voices& voices, SingerFactory factory,

@@ -3,12 +3,21 @@
 #include <string>
 #include <vector>
 
-#include "emerick/app/registry.hpp"
+#include "emerick/app/track_routes.hpp"
+#include "emerick/app/variant.hpp"
+#include "emerick/app/view_actions.hpp"
 #include "emerick/core/time.hpp"
 #include "emerick/model/document.hpp"
 #include "emerick/vocal/singer.hpp"
 
 namespace emerick::vocal {
+
+inline constexpr const char* kVocalKind = "vocal";
+inline constexpr app::RouteSections kVocalRoutes = app::kNotesToAudioRoutes;
+inline constexpr const char* kVocalEditorComponent = "qrc:/qt/qml/Emerick/Vocal/VocalEditor.qml";
+inline constexpr app::ActionKeys kPhrasesAction{"vocal.phrases", "List vocal phrases", "", ""};
+
+[[nodiscard]] inline bool isVocal(const model::Track& track) { return track.kind == kVocalKind; }
 
 // What a vocal track keeps in its data: the id of the voice that sings it and an optional language code.
 struct VocalSettings {
@@ -43,5 +52,13 @@ struct TrackPhrase {
 // pitch offset curve added between its points and held flat past its first and last points.
 [[nodiscard]] std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::TempoMap& tempo,
                                                     int sampleRate);
+
+// The phrase as the vocal editor draws it: its start and end ticks, its notes with their lyrics, and as pitch each
+// stretch of line where the voice sounds, as points of tick and fractional MIDI note.
+[[nodiscard]] app::Json phraseJson(const TrackPhrase& phrase, const std::vector<double>& line,
+                                   const core::TempoMap& tempo);
+
+// Each phrase of the track drawn with the pitch line its notes and pitch offset curves ask for.
+[[nodiscard]] app::Json scorePhrasesJson(const model::Track& track, const core::TempoMap& tempo);
 
 }  // namespace emerick::vocal

@@ -118,6 +118,7 @@ ENV PATH=/opt/emerick:/opt/service/bin:$PATH \
     EMERICK_BIN=/opt/emerick/emerick \
     EMERICK_DATA_DIR=/data \
     EMERICK_LIBRARY_DIR=/data/libraries \
+    EMERICK_VOICE_DIR=/data/voices \
     EMERICK_WORK_DIR=/tmp/emerick-sessions \
     EMERICK_HOST=0.0.0.0 \
     EMERICK_PORT=8080

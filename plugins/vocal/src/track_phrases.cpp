@@ -13,10 +13,16 @@
 #include "emerick/core/overloaded.hpp"
 #include "emerick/model/midi_notes.hpp"
 #include "emerick/vocal/phrases.hpp"
+#include "emerick/vocal/pitch_line.hpp"
 
 namespace emerick::vocal {
 
 namespace {
+
+// The editor draws the pitch line from a point every 20 ms.
+constexpr std::size_t kPitchStride = 4;
+// We only draw a score phrase, so any rate does.
+constexpr int kScoreSampleRate = 48000;
 
 struct ClipCurve {
     core::Ticks start = 0;
@@ -135,6 +141,37 @@ std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::Tem
                                   .endTick = endTick};
            }) |
            std::ranges::to<std::vector>();
+}
+
+app::Json phraseJson(const TrackPhrase& phrase, const std::vector<double>& line, const core::TempoMap& tempo) {
+    const auto tickAt = [&](double seconds) { return tempo.secondsToTicks(phrase.start + seconds); };
+    app::Json notes = app::Json::array();
+    for (const SungNote& note : phrase.phrase.notes) {
+        notes.push_back({{"tick", tickAt(note.start)},
+                         {"length", tickAt(note.start + note.length) - tickAt(note.start)},
+                         {"pitch", note.pitch},
+                         {"lyric", note.lyric}});
+    }
+    app::Json segments = app::Json::array();
+    app::Json segment = app::Json::array();
+    for (std::size_t step = 0; step < line.size(); step += kPitchStride) {
+        if (std::isfinite(line[step])) {
+            segment.push_back({{"tick", tickAt(static_cast<double>(step) * kCurveStep)}, {"note", line[step]}});
+        } else if (!segment.empty()) {
+            segments.push_back(std::exchange(segment, app::Json::array()));
+        }
+    }
+    if (!segment.empty()) {
+        segments.push_back(std::move(segment));
+    }
+    return {{"start", phrase.startTick}, {"end", phrase.endTick}, {"notes", notes}, {"pitch", segments}};
+}
+
+app::Json scorePhrasesJson(const model::Track& track, const core::TempoMap& tempo) {
+    return trackPhrases(track, tempo, kScoreSampleRate) | std::views::transform([&](const TrackPhrase& phrase) {
+               return phraseJson(phrase, withPitchOffset(notePitchLine(phrase.phrase), phrase.phrase), tempo);
+           }) |
+           std::ranges::to<app::Json::array_t>();
 }
 
 }  // namespace emerick::vocal

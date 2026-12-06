@@ -3,7 +3,6 @@
 #include <QStandardPaths>
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -32,8 +31,6 @@ using app::Json;
 constexpr const char* kVocalIcon = "music-note";
 constexpr int kNewClipBars = 4;
 constexpr std::chrono::seconds kRenderWait{600};
-// The editor draws the sung pitch line from a point every 20 ms.
-constexpr std::size_t kPitchStride = 4;
 
 std::vector<model::TrackId> vocalTracks(const model::Document& document) {
     return document.tracks | std::views::filter(isVocal) | std::views::transform(&model::Track::id) |
@@ -118,37 +115,12 @@ Json statusResult(Renders& renders, const app::ProjectController& controller, co
     return {{"tracks", tracks}, {"message", std::format("{} of {} phrases ready", ready, total)}};
 }
 
-// Each stretch where the voice sounds, as points of tick and note.
-Json pitchLineJson(const std::vector<double>& line, const TrackPhrase& phrase, const core::TempoMap& tempo) {
-    Json segments = Json::array();
-    Json segment = Json::array();
-    for (std::size_t step = 0; step < line.size(); step += kPitchStride) {
-        if (std::isfinite(line[step])) {
-            segment.push_back({{"tick", tempo.secondsToTicks(phrase.start + static_cast<double>(step) * kCurveStep)},
-                               {"note", line[step]}});
-        } else if (!segment.empty()) {
-            segments.push_back(std::exchange(segment, Json::array()));
-        }
-    }
-    if (!segment.empty()) {
-        segments.push_back(std::move(segment));
-    }
-    return segments;
-}
-
 Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoMap& tempo) {
     Json phrases = Json::array();
     const TrackStatus statuses = renders.status(track);
     for (const PhraseStatus& status : statuses.phrases) {
         const TrackPhrase& phrase = status.phrase;
         const auto tickAt = [&](double seconds) { return tempo.secondsToTicks(phrase.start + seconds); };
-        Json notes = Json::array();
-        for (const SungNote& note : phrase.phrase.notes) {
-            notes.push_back({{"tick", tickAt(note.start)},
-                             {"length", tickAt(note.start + note.length) - tickAt(note.start)},
-                             {"pitch", note.pitch},
-                             {"lyric", note.lyric}});
-        }
         const std::optional<RenderDetails> details =
             status.state == PhraseState::ready ? renderDetails(renders.folder(), status.key) : std::nullopt;
         Json phonemes = Json::array();
@@ -157,14 +129,10 @@ Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoM
                                 {"tick", tickAt(timing.start)},
                                 {"length", tickAt(timing.start + timing.length) - tickAt(timing.start)}});
         }
-        Json entry{{"start", phrase.startTick},
-                   {"end", phrase.endTick},
-                   {"state", kPhraseStateNames.at(static_cast<std::size_t>(status.state))},
-                   {"notes", notes},
-                   {"pitch", pitchLineJson(details ? details->pitch
-                                                   : withPitchOffset(notePitchLine(phrase.phrase), phrase.phrase),
-                                           phrase, tempo)},
-                   {"phonemes", phonemes}};
+        Json entry = phraseJson(
+            phrase, details ? details->pitch : withPitchOffset(notePitchLine(phrase.phrase), phrase.phrase), tempo);
+        entry["state"] = kPhraseStateNames.at(static_cast<std::size_t>(status.state));
+        entry["phonemes"] = std::move(phonemes);
         if (!status.error.empty()) {
             entry["error"] = status.error;
         }
@@ -292,8 +260,8 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
                            .title = "Vocal",
                            .icon = kVocalIcon,
                            .inspectorComponent = "qrc:/qt/qml/Emerick/Vocal/VocalInspector.qml",
-                           .pianoRollComponent = "qrc:/qt/qml/Emerick/Vocal/VocalEditor.qml",
-                           .routes = app::kNotesToAudioRoutes,
+                           .pianoRollComponent = kVocalEditorComponent,
+                           .routes = kVocalRoutes,
                            .toEngine = [&owned](const model::Track& track, const app::PlaybackContext& context) {
                                return owned.engineTrack(track, context);
                            }});
@@ -342,8 +310,8 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
                             },
                         .quiet = true});
     registry.addAction(
-        {.id = "vocal.phrases",
-         .title = "List vocal phrases",
+        {.id = kPhrasesAction.id,
+         .title = kPhrasesAction.title,
          .description = "Lists each phrase of the vocal track with its state, its notes, the pitch line it sings as "
                         "one list of tick and note points per stretch where it sounds, and its phonemes once it has "
                         "rendered, and whether a phrase still "

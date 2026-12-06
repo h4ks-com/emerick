@@ -217,6 +217,24 @@ TEST_CASE("a vocal track plays the guide until its render is ready, then the ren
     CHECK(rig.status(added.at("track")).at("rendering") == false);
 }
 
+TEST_CASE("a vocal track plays through its inserts, sends and output bus") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    const std::string verb = rig.run("track.addBus", {{"name", "Verb"}}).at("id");
+    const std::string group = rig.run("track.addBus", {{"name", "Group"}}).at("id");
+    const std::string compressor =
+        rig.run("insert.add", {{"track", added.at("track")}, {"type", "compressor"}}).at("id");
+    rig.run("send.add", {{"track", added.at("track")}, {"bus", verb}, {"db", -6.0}});
+    rig.run("track.setOutputBus", {{"track", added.at("track")}, {"bus", group}});
+
+    const engine::Track played = rig.engineTrack(added.at("track"));
+    REQUIRE(played.inserts.size() == 1);
+    CHECK(played.inserts[0].id == compressor);
+    REQUIRE(played.sends.size() == 1);
+    CHECK(played.sends[0].bus == verb);
+    CHECK(played.outputBus == group);
+}
+
 TEST_CASE("editing a note renders only its phrase again and stops the stale render") {
     VocalRig rig;
     rig.log->hold = true;

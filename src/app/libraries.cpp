@@ -133,8 +133,8 @@ private:
         tar_ = std::make_unique<QProcess>();
         connect(tar_.get(), &QProcess::finished, this,
                 [this](int code, QProcess::ExitStatus status) { extracted(code, status); });
-        connect(tar_.get(), &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) {
+        connect(tar_.get(), &QProcess::errorOccurred, this, [this](QProcess::ProcessError processError) {
+            if (processError == QProcess::FailedToStart) {
                 error_ = "cannot run tar to extract " + library_.name + ", so install tar";
                 done();
             }

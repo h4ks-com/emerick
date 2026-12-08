@@ -183,7 +183,8 @@ engine::Track Renders::engineTrack(const model::Track& track, const app::Playbac
     engine::Track result = app::audioEngineTrack(track, context.folder);
     result.audioIn = {};
     result.armed = false;
-    for (const PhraseStatus& phrase : statusAt(track, context.tempo).phrases) {
+    const TrackStatus current = statusAt(track, context.tempo);
+    for (const PhraseStatus& phrase : current.phrases) {
         if (phrase.state == PhraseState::failed) {
             continue;
         }

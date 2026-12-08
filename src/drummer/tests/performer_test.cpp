@@ -494,8 +494,9 @@ TEST_CASE("strong hits grow louder up to full loudness and no hit reaches the to
     const auto velocities = [](Style style, double loudness) {
         std::vector<int> played;
         for (std::uint32_t seed = 1; seed <= 4; ++seed) {
-            for (const DrumEvent& event :
-                 perform(shippedLibrary(), {.style = style, .loudness = loudness, .seed = seed}, plainSong(8)).events) {
+            const Performance performance =
+                perform(shippedLibrary(), {.style = style, .loudness = loudness, .seed = seed}, plainSong(8));
+            for (const DrumEvent& event : performance.events) {
                 played.push_back(event.velocity);
             }
         }

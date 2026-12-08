@@ -106,7 +106,8 @@ TEST_CASE("sends and output buses round trip, and a format 3 project loads with 
         track.erase("sends");
         track.erase("outputBus");
     }
-    for (const Track& track : documentFromJson(json).tracks) {
+    const Document legacy = documentFromJson(json);
+    for (const Track& track : legacy.tracks) {
         CHECK(track.sends.empty());
         CHECK(track.outputBus.empty());
     }
@@ -125,7 +126,8 @@ TEST_CASE("inserts round trip in order, and a format 6 project loads with none")
     for (auto& track : json["tracks"]) {
         track.erase("inserts");
     }
-    for (const Track& track : documentFromJson(json).tracks) {
+    const Document legacy = documentFromJson(json);
+    for (const Track& track : legacy.tracks) {
         CHECK(track.inserts.empty());
     }
 }
@@ -146,7 +148,8 @@ TEST_CASE("an instrument and its state round trip, and a format 9 project loads 
     for (auto& track : old["tracks"]) {
         track.erase("instrument");
     }
-    for (const Track& track : documentFromJson(old).tracks) {
+    const Document legacy = documentFromJson(old);
+    for (const Track& track : legacy.tracks) {
         CHECK_FALSE(track.instrument.has_value());
     }
 }
@@ -253,7 +256,8 @@ TEST_CASE("a format 2 project loads with every track centered and saves its pan"
     for (auto& track : json["tracks"]) {
         track.erase("pan");
     }
-    for (const Track& track : documentFromJson(json).tracks) {
+    const Document legacy = documentFromJson(json);
+    for (const Track& track : legacy.tracks) {
         CHECK(track.pan == 0.0);
     }
     CHECK(documentFromJson(toJson(sampleDocument())).tracks[0].pan == -0.25);

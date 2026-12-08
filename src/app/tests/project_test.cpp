@@ -535,7 +535,8 @@ TEST_CASE("the Lua one-liner mutes every track") {
     const Json result = lua.eval(
         R"(for _, t in ipairs(emerick.project().tracks) do emerick.run("track.setMute", {track=t.id, value=true}) end)");
     CHECK(result.at("ok") == true);
-    for (const Json& track : projectState(*rig.controller).at("tracks")) {
+    const Json state = projectState(*rig.controller);
+    for (const Json& track : state.at("tracks")) {
         CHECK(track.at("mute") == true);
     }
 }

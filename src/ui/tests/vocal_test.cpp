@@ -59,7 +59,8 @@ struct VocalClip {
             list.push_back({{"pitch", pitch}, {"start", start}, {"length", kBeat}, {"lyric", "la"}});
             start += kBeat;
         }
-        for (const Json& note : main.rig.run("midi.addNote", {{"clip", clip}, {"notes", list}}).at("notes")) {
+        const Json created = main.rig.run("midi.addNote", {{"clip", clip}, {"notes", list}});
+        for (const Json& note : created.at("notes")) {
             notes.push_back(note.at("id"));
         }
         main.rig.run("midi.editClip", {{"clip", clip}});

@@ -110,7 +110,8 @@ std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::Tem
                                      return;
                                  }
                                  const core::Ticks span = model::clipSpan(midi);
-                                 for (const model::Note& note : model::unrolled(midi).notes) {
+                                 const model::MidiClip played = model::unrolled(midi);
+                                 for (const model::Note& note : played.notes) {
                                      const core::Ticks end = std::min(note.start + note.length, span);
                                      if (note.start >= span || end <= note.start) {
                                          continue;

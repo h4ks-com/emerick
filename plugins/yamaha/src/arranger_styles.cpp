@@ -107,7 +107,8 @@ QVariantMap ArrangerStyles::info(const QString& trackId) {
 
 QVariantList ArrangerStyles::choices() {
     QVariantList result;
-    for (const app::Json& style : styleList(registry_).at("styles")) {
+    const app::Json styles = styleList(registry_);
+    for (const app::Json& style : styles.at("styles")) {
         result.append(QVariantMap{{"id", app::qs(style.at("path").get<std::string>())},
                                   {"name", app::qs(style.at("name").get<std::string>())},
                                   {"bpm", style.at("bpm").get<double>()}});

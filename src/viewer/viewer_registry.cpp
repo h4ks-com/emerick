@@ -129,8 +129,8 @@ void ViewerRegistry::addAction(const char* id, const char* title, QStringList sh
                                std::function<void(const QVariantMap&)> run) {
     shortcuts.removeAll(QString{});
     actions_.push_back({QString::fromUtf8(id), QString::fromUtf8(title), std::move(shortcuts),
-                        [run = std::move(run)](const QVariantMap& params) {
-                            run(params);
+                        [action = std::move(run)](const QVariantMap& params) {
+                            action(params);
                             return QVariant{};
                         }});
 }

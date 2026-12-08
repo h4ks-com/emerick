@@ -118,8 +118,8 @@ void storeRender(const std::filesystem::path& folder, const std::string& key, co
     }
     try {
         model::writeJsonFile(Json{{"pitch", sung.pitch}, {"phonemes", phonemes}}, sidecarFile(folder, key));
-    } catch (const std::runtime_error& failed) {
-        throw app::AppError(failed.what());
+    } catch (const std::runtime_error& error) {
+        throw app::AppError(error.what());
     }
     const std::filesystem::path partialAudio = folder / (key + ".part.wav");
     app::writeWav(partialAudio, {resampled(sung.samples, sung.sampleRate, sampleRate)}, sampleRate);

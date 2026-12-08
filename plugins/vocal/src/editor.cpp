@@ -57,7 +57,7 @@ std::vector<PitchPoint> mergePitchPoints(const std::vector<PitchPoint>& existing
     if (from > 0) {
         merged.push_back({.tick = from - 1, .cents = centsAt(existing, from - 1)});
     }
-    merged.append_range(drawn);
+    std::ranges::copy(drawn, std::back_inserter(merged));
     merged.push_back({.tick = to + 1, .cents = centsAt(existing, to + 1)});
     std::ranges::copy_if(existing, std::back_inserter(merged),
                          [&](const PitchPoint& point) { return point.tick > to + 1; });

@@ -58,7 +58,7 @@ void writeFiles(const std::filesystem::path& folder, const Entries& files) {
 void writeZip(const std::filesystem::path& file, const Entries& files, bool utf8Names = true) {
     mz_zip_archive zip{};
     REQUIRE(mz_zip_writer_init_file(&zip, file.string().c_str(), 0) == MZ_TRUE);
-    const mz_uint flags = MZ_DEFAULT_LEVEL | (utf8Names ? 0U : MZ_ZIP_FLAG_ASCII_FILENAME);
+    const mz_uint flags = MZ_DEFAULT_LEVEL | (utf8Names ? 0U : static_cast<mz_uint>(MZ_ZIP_FLAG_ASCII_FILENAME));
     for (const auto& [name, text] : files) {
         REQUIRE(mz_zip_writer_add_mem(&zip, name.c_str(), text.data(), text.size(), flags) == MZ_TRUE);
     }

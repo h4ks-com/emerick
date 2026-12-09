@@ -110,7 +110,7 @@ engine::Session renderSession(const engine::Session& session, std::vector<engine
             .takeFolder = {},
             .metronome = {},
             .panLaw = session.panLaw,
-            .partStarts = {},
+            .parts = {},
             .taps = {}};
 }
 
@@ -645,11 +645,14 @@ engine::Session mixSession(const engine::Session& session, const model::Document
 
 void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
                     const model::Marker& start, engine::Frames frames, OfflineRender::Cue cue,
-                    const OfflineRender::ChunkSink& sink) {
+                    const OfflineRender::ChunkSink& sink, std::optional<std::uint64_t> seed) {
     engine::Session session = mixSession(toSession(document, registry, controller.folder()), document);
-    session.partStarts = model::partStarts(document);
+    addParts(session, document);
     OfflineRender render(std::move(session), registry, playbackContext(controller, document), controller.sampleRate(),
                          true, 0, start.at);
+    if (seed) {
+        render.engine().setFollowSeed(*seed);
+    }
     render.engine().changePart(partChange(start, core::PartSync::now));
     render.setCue(std::move(cue));
     render.process(frames, sink, [&render] { render.idleInstruments(); });

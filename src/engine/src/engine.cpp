@@ -486,12 +486,21 @@ void Engine::changePart(const PartChange& change) {
     ++impl_->locatesRequested;
 }
 
+void Engine::setFollowSeed(std::uint64_t seed) { impl_->push({.type = Command::Type::setFollowSeed, .seed = seed}); }
+
 std::optional<Ticks> Engine::pendingPartChange() const {
     const Frames at = impl_->rt.publishedPartJump.load(std::memory_order_relaxed);
     if (at == kNoPartJump) {
         return std::nullopt;
     }
     return impl_->session.tempo.framesToTicks(at, impl_->layout.sampleRate);
+}
+
+std::optional<Ticks> Engine::pendingPartTarget() const {
+    if (impl_->rt.publishedPartJump.load(std::memory_order_relaxed) == kNoPartJump) {
+        return std::nullopt;
+    }
+    return impl_->rt.publishedPartJumpTarget.load(std::memory_order_relaxed);
 }
 
 void Engine::sendMidi(std::string_view portId, std::span<const std::uint8_t> bytes) {

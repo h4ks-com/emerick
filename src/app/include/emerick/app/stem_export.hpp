@@ -171,9 +171,10 @@ std::vector<engine::RecordedTake> recordMidiOffline(const engine::Session& sessi
                                                     const std::vector<std::string>& trackIds, double sampleRate);
 
 // Renders frames of the mix offline from the start of the part start, which plays as part.play starts it while stopped.
+// A seed sets the draw of the parts' follow actions.
 void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
                     const model::Marker& start, engine::Frames frames, OfflineRender::Cue cue,
-                    const OfflineRender::ChunkSink& sink);
+                    const OfflineRender::ChunkSink& sink, std::optional<std::uint64_t> seed = std::nullopt);
 
 // Appends the first two channels of a render chunk to stereo, which holds two channels.
 void appendStereo(std::vector<std::vector<float>>& stereo, const std::vector<std::vector<float>>& chunk);

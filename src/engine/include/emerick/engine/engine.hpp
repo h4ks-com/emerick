@@ -10,9 +10,9 @@
 #include <string_view>
 #include <vector>
 
-#include "emerick/core/part_sync.hpp"
 #include "emerick/engine/audio_backend.hpp"
 #include "emerick/engine/midi_backend.hpp"
+#include "emerick/engine/part_change.hpp"
 #include "emerick/engine/session.hpp"
 
 namespace emerick::engine {
@@ -20,21 +20,6 @@ namespace emerick::engine {
 struct TransportPosition {
     Frames frames = 0;
     Ticks ticks = 0;
-};
-
-using core::PartSync;
-
-struct TimeRange {
-    Ticks start = 0;
-    Ticks end = 0;
-};
-
-// A part of a dynamic song to move to. A looping part repeats until the next change, and via plays once on the way.
-struct PartChange {
-    TimeRange part;
-    bool loops = true;
-    std::optional<TimeRange> via;
-    PartSync sync = PartSync::bar;
 };
 
 // Meters show at most this many channels; the last one also shows every channel beyond it.
@@ -106,8 +91,13 @@ public:
     // While playing, the change waits for its sync and replaces any change that still waits. While stopped, the
     // playhead moves to the part now, so play starts it. A locate or stop ends the part loop.
     void changePart(const PartChange& change);
+    // Seeds the draw a part's follow actions make, so the same seed gives the same walk through the parts.
+    void setFollowSeed(std::uint64_t seed);
     // Where the waiting part change happens, if one waits.
     [[nodiscard]] std::optional<Ticks> pendingPartChange() const;
+    // The start of the part the waiting change leads to, which is the via part until it plays and then the part after
+    // it, and the part a follow action picked.
+    [[nodiscard]] std::optional<Ticks> pendingPartTarget() const;
     // Queues bytes on an output port the session uses, ahead of whatever the next play or locate sends, so a chase
     // reaches the device before Start. A port the session does not use drops them; a message over 64 KiB throws.
     void sendMidi(std::string_view portId, std::span<const std::uint8_t> bytes);

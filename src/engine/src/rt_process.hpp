@@ -48,7 +48,8 @@ struct Command {
         pan,
         panic,
         previewMetronome,
-        changePart
+        changePart,
+        setFollowSeed
     };
     Type type = Type::play;
     std::array<char, kMaxTrackIdLength> trackId{};
@@ -58,12 +59,14 @@ struct Command {
     float pan = 0.0F;
     bool on = false;
     PartChange part = {};
+    std::uint64_t seed = 0;
 
     [[nodiscard]] std::string_view track() const { return {trackId.data(), trackIdLength}; }
 };
 
 // A part of a dynamic song. One that loops takes the cycle's place, and one that does not plays straight on.
 struct PlayingPart {
+    TimeRange ticks;
     Frames start = 0;
     Frames end = 0;
     bool loops = false;
@@ -107,6 +110,8 @@ struct RealtimeState {
     // Set by the UI thread when it asks for a metronome preview and cleared once the preview ends.
     std::atomic<bool> metronomePreviewing{false};
     std::atomic<Frames> publishedPartJump{kNoPartJump};
+    // The start tick of the part the waiting jump leads to, which a follow action or a via part picks on this thread.
+    std::atomic<Ticks> publishedPartJumpTarget{0};
 
     // The audio thread owns everything below while the stream is open.
     Snapshot* current = nullptr;
@@ -126,6 +131,7 @@ struct RealtimeState {
     std::optional<PartJump> partJump;
     // A change through a fill takes this jump at the fill's end.
     std::optional<PartJump> partJumpAfter;
+    std::uint64_t followRandom = kDefaultFollowSeed;
     std::array<MetronomeVoice, kMetronomeVoices> metronomeVoices{};
     const DrumSounds* voiceSounds = nullptr;
     PreviewSound* preview = nullptr;

@@ -52,6 +52,10 @@ qt_add_qml_module(emerick_ui
         ParamChoice.qml
         ParamField.qml
         ParamToggle.qml
+        PartForm.qml
+        PartFormChoice.qml
+        PartFormText.qml
+        PartLine.qml
         PartPad.qml
         PartsView.qml
         PianoGrid.qml

@@ -312,6 +312,7 @@ BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout&
     snapshot.panLaw = session.panLaw;
     snapshot.masterGain = session.masterGain;
     snapshot.sendStart = session.sendStart;
+    snapshot.parts = session.parts;
     for (const std::string& id : session.clockPorts) {
         if (auto port = outputPort(id)) {
             snapshot.clockPorts.push_back(std::move(port));
@@ -519,8 +520,8 @@ void SnapshotBuilder::addClips(TrackState& state, const Track& track, const Sess
     if (session.cycle.end > session.cycle.start) {
         jumpTargets.push_back(tempo.ticksToFrames(session.cycle.start, layout.sampleRate));
     }
-    for (const Ticks start : session.partStarts) {
-        jumpTargets.push_back(tempo.ticksToFrames(start, layout.sampleRate));
+    for (const SessionPart& part : session.parts) {
+        jumpTargets.push_back(tempo.ticksToFrames(part.range.start, layout.sampleRate));
     }
     for (std::size_t index = 0; index < track.audioClips.size(); ++index) {
         const AudioClip& clip = track.audioClips[index];

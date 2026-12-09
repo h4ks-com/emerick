@@ -9,6 +9,7 @@ Rectangle {
     property string when
     property string via
     signal addTriggerRequested(var part)
+    signal addFollowRequested(var part)
 
     readonly property bool playing: part.state === "playing"
     readonly property bool queued: part.state === "queued"
@@ -80,6 +81,14 @@ Rectangle {
                 implicitWidth: Theme.headerButton
                 run: () => pad.addTriggerRequested(pad.part)
             }
+            ChromeButton {
+                objectName: "part.addFollow:" + pad.part.id
+                actionId: "part.addFollow"
+                iconName: "repeat"
+                implicitHeight: Theme.headerButton
+                implicitWidth: Theme.headerButton
+                run: () => pad.addFollowRequested(pad.part)
+            }
         }
         Label {
             text: pad.part.roleTitle + "   " + pad.part.lengthText
@@ -96,36 +105,24 @@ Rectangle {
         }
         Repeater {
             model: pad.part.triggers.length
-            delegate: RowLayout {
-                id: line
+            delegate: PartLine {
                 required property int index
                 readonly property var trigger: pad.part.triggers[index] ?? {event: "", from: null, summary: ""}
-                Layout.fillWidth: true
-                spacing: Theme.space1
-                Label {
-                    id: summary
-                    text: line.trigger.summary
-                    color: Theme.ink
-                    font.pixelSize: Theme.textSmall
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    HoverHandler {
-                        id: summaryHover
-                    }
-                    ToolTip.text: line.trigger.summary
-                    ToolTip.visible: summaryHover.hovered
-                    ToolTip.delay: Theme.tooltipDelay
-                }
-                ChromeButton {
-                    objectName: "part.removeTrigger:" + pad.part.id + ":" + line.trigger.event + ":" + (line.trigger.from ?? "")
-                    actionId: "part.removeTrigger"
-                    iconName: "x"
-                    implicitHeight: Theme.headerButton
-                    implicitWidth: Theme.headerButton
-                    params: ({part: pad.part.id, event: line.trigger.event, from: line.trigger.from})
-                }
+                summary: trigger.summary
+                removeAction: "part.removeTrigger"
+                removeName: "part.removeTrigger:" + pad.part.id + ":" + trigger.event + ":" + (trigger.from ?? "")
+                removeParams: ({part: pad.part.id, event: trigger.event, from: trigger.from})
+            }
+        }
+        Repeater {
+            model: pad.part.follows.length
+            delegate: PartLine {
+                required property int index
+                readonly property var follow: pad.part.follows[index] ?? {to: "", chance: 0, summary: ""}
+                summary: follow.summary
+                removeAction: "part.removeFollow"
+                removeName: "part.removeFollow:" + pad.part.id + ":" + follow.to
+                removeParams: ({part: pad.part.id, to: follow.to})
             }
         }
         Item {

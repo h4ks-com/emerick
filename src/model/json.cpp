@@ -352,6 +352,12 @@ PartTrigger triggerFromJson(const nlohmann::json& json) {
             .via = optionalIdFromJson(json, "via")};
 }
 
+PartFollow followFromJson(const nlohmann::json& json) {
+    return {.to = MarkerId{json.at("to")},
+            .chance = json.value("chance", std::uint32_t{1}),
+            .via = optionalIdFromJson(json, "via")};
+}
+
 nlohmann::json markerToJson(const Marker& marker) {
     return {{"id", marker.id.value},
             {"name", marker.name},
@@ -359,7 +365,8 @@ nlohmann::json markerToJson(const Marker& marker) {
             {"color", marker.color ? nlohmann::json(*marker.color) : nlohmann::json(nullptr)},
             {"length", marker.length},
             {"role", partRoleId(marker.role)},
-            {"triggers", toJson(marker.triggers)}};
+            {"triggers", toJson(marker.triggers)},
+            {"follows", toJson(marker.follows)}};
 }
 
 PartRole partRoleFromJson(const nlohmann::json& json) {
@@ -382,7 +389,9 @@ Marker markerFromJson(const nlohmann::json& json) {
                   .color = color.is_null() ? std::nullopt : std::optional<int>{color.get<int>()},
                   .role = partRoleFromJson(json),
                   .triggers = json.value("triggers", nlohmann::json::array()) | std::views::transform(triggerFromJson) |
-                              std::ranges::to<std::vector>()};
+                              std::ranges::to<std::vector>(),
+                  .follows = json.value("follows", nlohmann::json::array()) | std::views::transform(followFromJson) |
+                             std::ranges::to<std::vector>()};
     setPartLength(marker, json.value("length", Ticks{0}));
     return marker;
 }
@@ -404,6 +413,15 @@ nlohmann::json toJson(const PartTrigger& trigger) {
 
 nlohmann::json toJson(const std::vector<PartTrigger>& triggers) {
     return triggers | std::views::transform([](const PartTrigger& trigger) { return toJson(trigger); }) |
+           std::ranges::to<nlohmann::json::array_t>();
+}
+
+nlohmann::json toJson(const PartFollow& follow) {
+    return {{"to", follow.to.value}, {"chance", follow.chance}, {"via", optionalIdJson(follow.via)}};
+}
+
+nlohmann::json toJson(const std::vector<PartFollow>& follows) {
+    return follows | std::views::transform([](const PartFollow& follow) { return toJson(follow); }) |
            std::ranges::to<nlohmann::json::array_t>();
 }
 

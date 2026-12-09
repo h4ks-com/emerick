@@ -193,7 +193,9 @@ TEST_CASE("audio plays a part start right after the jump while the stream reads 
     track.audioOut = {"keyboard", {1}};
     track.audioClips.push_back({.path = ramp, .start = 0, .length = kBarTicks, .sourceOffset = 0, .gain = 1.0F});
     Rig rig;
-    rig.engine.setSession({.tempo = kTempo, .tracks = {track}, .partStarts = {3 * kBeatTicks}});
+    rig.engine.setSession({.tempo = kTempo,
+                           .tracks = {track},
+                           .parts = {{.range = {.start = 3 * kBeatTicks, .end = 4 * kBeatTicks}, .follows = {}}}});
     playOnceReadAhead(rig);
     rig.audio.process(kBlock);
     rig.engine.changePart({.part = {.start = 3 * kBeatTicks, .end = kBarTicks}, .sync = PartSync::now});

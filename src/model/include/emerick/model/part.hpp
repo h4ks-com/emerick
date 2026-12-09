@@ -57,6 +57,10 @@ struct EventMove {
 // A trigger without from leaves every part.
 bool leavesFrom(const PartTrigger& trigger, const MarkerId& part);
 
+// A follow action with a chance can play, and one without is left out of the draw.
+bool isLive(const PartFollow& follow);
+bool hasLiveFollow(const Marker& part);
+
 // What a game event does: playing is the part under the playhead, and settled says the transport plays with no part
 // change waiting.
 EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view event, const Marker* playing, bool settled);
@@ -64,9 +68,6 @@ EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view even
 // The markers with a length, which are the parts of a dynamic song.
 std::vector<const Marker*> parts(const Document& document);
 bool isPart(const std::vector<Marker>& markers, const MarkerId& id);
-
-// Where a part change can jump.
-std::vector<Ticks> partStarts(const Document& document);
 
 enum class PartIssueKind : std::uint8_t { length, unreachable, deadEnd, viaNotFill, click };
 
@@ -92,15 +93,20 @@ struct PartIssue {
 };
 
 // The issues of a dynamic song that its markers show: a part that is not whole bars long, a part no trigger reaches
-// from the first part, a loop no trigger leaves while other parts exist, and a via part that is not a fill. A part that
-// plays once reaches the part that starts where it ends, since playback runs on into it.
+// from the first part, a loop no trigger or follow action leaves while other parts exist, and a via part that is not a
+// fill. A part that plays once reaches the part that starts where it ends, since playback runs on into it, and a part
+// reaches what its follow actions with a chance lead to.
 std::vector<PartIssue> partIssues(const Document& document);
 // Replaces the part's trigger with the same event and from. Each event from a part leads to one part only.
 std::expected<std::vector<Marker>, std::string> withTrigger(std::vector<Marker> markers, const MarkerId& to,
                                                             PartTrigger trigger);
 std::vector<Marker> withoutTrigger(std::vector<Marker> markers, const MarkerId& to, std::string_view event,
                                    const std::optional<MarkerId>& from);
-// Triggers only reference parts, so we drop the ones a marker edit leaves dangling.
+// Replaces the part's follow action to the same part.
+std::expected<std::vector<Marker>, std::string> withFollow(std::vector<Marker> markers, const MarkerId& part,
+                                                           PartFollow follow);
+std::vector<Marker> withoutFollow(std::vector<Marker> markers, const MarkerId& part, const MarkerId& to);
+// Triggers and follow actions only reference parts, so we drop the ones a marker edit leaves dangling.
 void keepTriggersOnParts(std::vector<Marker>& markers);
 
 }  // namespace emerick::model

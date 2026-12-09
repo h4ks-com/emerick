@@ -88,10 +88,11 @@ Rectangle {
                     model: view.parts.pads.length
                     delegate: PartPad {
                         required property int index
-                        part: view.parts.pads[index] ?? {id: "", name: "", state: "idle", progress: 0, triggers: [], roleTitle: "", lengthText: "", queuedIn: "", color: null, froms: []}
+                        part: view.parts.pads[index] ?? {id: "", name: "", state: "idle", progress: 0, triggers: [], follows: [], roleTitle: "", lengthText: "", queuedIn: "", color: null, froms: [], tos: []}
                         when: view.when
                         via: view.via
                         onAddTriggerRequested: part => form.openFor(part)
+                        onAddFollowRequested: part => followForm.openFor(part)
                     }
                 }
             }
@@ -113,9 +114,79 @@ Rectangle {
         onTriggered: view.eventResult = ""
     }
 
-    Popup {
+    PartForm {
+        id: followForm
+        objectName: "part.addFollow:form"
+        actionId: "part.addFollow"
+        iconName: "repeat"
+        partName: part.name
+        canSubmit: to !== "" && chanceField.acceptableInput
+        property var part: ({id: "", name: "", tos: []})
+        property string to: ""
+        property string via
+
+        function openFor(target) {
+            part = target
+            chanceField.text = "1"
+            to = target.tos.length > 0 ? target.tos[0].id : ""
+            via = ""
+            open()
+        }
+
+        onOpened: chanceField.forceActiveFocus()
+        onSubmitRequested: {
+            const params = {part: part.id, to: to, chance: parseInt(chanceField.text)}
+            if (via !== "")
+                params.via = via
+            Registry.runAction("part.addFollow", params)
+            close()
+        }
+
+        PartFormChoice {
+            label: "to"
+            comboName: "part.addFollow:to"
+            choices: followForm.part.tos
+            currentId: followForm.to
+            toolTip: "Choose the part to play at the end"
+            onPicked: entry => followForm.to = entry.id
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.space2
+            Label {
+                text: "chance"
+                color: Theme.inkDim
+                font.pixelSize: Theme.textLabel
+                Layout.preferredWidth: Theme.partFormLabelWidth
+            }
+            PartFormText {
+                id: chanceField
+                objectName: "part.addFollow:chance"
+                tip: "Give how often this part plays next, against the part's other follow actions"
+                placeholderText: "Give the chance, Return to add"
+                validator: IntValidator {
+                    bottom: 0
+                }
+                onAccepted: if (acceptableInput) followForm.submitRequested()
+            }
+        }
+        PartFormChoice {
+            label: "via"
+            comboName: "part.addFollow:via"
+            choices: view.parts.fills
+            currentId: followForm.via
+            toolTip: "Choose the fill to play first"
+            onPicked: entry => followForm.via = entry.id
+        }
+    }
+
+    PartForm {
         id: form
         objectName: "part.addTrigger:form"
+        actionId: "part.addTrigger"
+        iconName: "plus"
+        partName: part.name
+        canSubmit: eventField.text !== ""
         property var part: ({id: "", name: "", froms: []})
         property string from: ""
         property string when
@@ -130,7 +201,8 @@ Rectangle {
             open()
         }
 
-        function submit() {
+        onOpened: eventField.forceActiveFocus()
+        onSubmitRequested: {
             const params = {part: part.id, event: eventField.text, when: when}
             if (from !== "")
                 params.from = from
@@ -140,91 +212,36 @@ Rectangle {
             close()
         }
 
-        anchors.centerIn: parent
-        padding: Theme.space4
-        modal: true
-        focus: true
-        background: GlassPanel {}
-        onOpened: eventField.forceActiveFocus()
-
-        contentItem: GridLayout {
-            columns: 2
-            rowSpacing: Theme.space2
-            columnSpacing: Theme.space2
-
-            Label {
-                Layout.columnSpan: 2
-                text: Registry.actionInfo("part.addTrigger").title + ": " + form.part.name
-                color: Theme.ink
-                font.pixelSize: Theme.textTitle
-            }
-            TextField {
-                id: eventField
-                objectName: "part.addTrigger:event"
-                Layout.columnSpan: 2
-                Layout.fillWidth: true
-                placeholderText: "Name the game event, Return to add"
-                placeholderTextColor: Theme.inkDim
-                ToolTip.text: "Name the game event that moves playback here"
-                ToolTip.visible: hovered && !activeFocus
-                ToolTip.delay: Theme.tooltipDelay
-                color: Theme.ink
-                font.pixelSize: Theme.textLabel
-                background: Rectangle {
-                    color: Theme.graphite
-                    radius: Theme.radiusClip
-                    border.color: Theme.rule
-                }
-                onAccepted: if (text !== "") form.submit()
-            }
-            Label {
-                text: "from"
-                color: Theme.inkDim
-                font.pixelSize: Theme.textLabel
-            }
-            SearchCombo {
-                objectName: "part.addTrigger:from"
-                model: form.part.froms
-                currentId: form.from
-                toolTip: "Choose the part the event moves from"
-                Layout.fillWidth: true
-                onPicked: entry => form.from = entry.id
-            }
-            Label {
-                text: "when"
-                color: Theme.inkDim
-                font.pixelSize: Theme.textLabel
-            }
-            SearchCombo {
-                objectName: "part.addTrigger:when"
-                model: view.parts.whens
-                currentId: form.when
-                toolTip: "Choose when the part starts"
-                Layout.fillWidth: true
-                onPicked: entry => form.when = entry.id
-            }
-            Label {
-                text: "via"
-                color: Theme.inkDim
-                font.pixelSize: Theme.textLabel
-            }
-            SearchCombo {
-                objectName: "part.addTrigger:via"
-                model: view.parts.fills
-                currentId: form.via
-                toolTip: "Choose the fill to play first"
-                Layout.fillWidth: true
-                onPicked: entry => form.via = entry.id
-            }
-            ChromeButton {
-                objectName: "part.addTrigger:submit"
-                actionId: "part.addTrigger"
-                iconName: "plus"
-                enabled: eventField.text !== ""
-                Layout.columnSpan: 2
-                Layout.alignment: Qt.AlignRight
-                run: () => form.submit()
-            }
+        PartFormText {
+            id: eventField
+            objectName: "part.addTrigger:event"
+            tip: "Name the game event that moves playback here"
+            placeholderText: "Name the game event, Return to add"
+            onAccepted: if (text !== "") form.submitRequested()
+        }
+        PartFormChoice {
+            label: "from"
+            comboName: "part.addTrigger:from"
+            choices: form.part.froms
+            currentId: form.from
+            toolTip: "Choose the part the event moves from"
+            onPicked: entry => form.from = entry.id
+        }
+        PartFormChoice {
+            label: "when"
+            comboName: "part.addTrigger:when"
+            choices: view.parts.whens
+            currentId: form.when
+            toolTip: "Choose when the part starts"
+            onPicked: entry => form.when = entry.id
+        }
+        PartFormChoice {
+            label: "via"
+            comboName: "part.addTrigger:via"
+            choices: view.parts.fills
+            currentId: form.via
+            toolTip: "Choose the fill to play first"
+            onPicked: entry => form.via = entry.id
         }
     }
 }

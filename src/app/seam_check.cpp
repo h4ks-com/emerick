@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 
@@ -31,8 +32,16 @@ std::vector<Seam> seams(const model::Document& document) {
     const std::vector<const model::Marker*> parts = model::parts(document);
     std::vector<Seam> found;
     for (const model::Marker* part : parts) {
-        if (part->role == model::PartRole::loop) {
+        if (part->role == model::PartRole::loop && !model::hasLiveFollow(*part)) {
             found.push_back({.from = part, .change = std::nullopt, .name = part->name + " where it loops"});
+        }
+        for (const model::PartFollow& follow : part->follows | std::views::filter(model::isLive)) {
+            const model::Marker* via = follow.via ? model::findMarker(document, *follow.via) : nullptr;
+            const model::Marker& to = *model::findMarker(document, follow.to);
+            found.push_back(
+                {.from = part,
+                 .change = partChange(to, core::PartSync::end, via),
+                 .name = std::format("{} into {} by follow", part->name, via != nullptr ? via->name : to.name)});
         }
     }
     for (const model::Marker* part : parts) {

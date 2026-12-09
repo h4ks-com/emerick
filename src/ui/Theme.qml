@@ -108,6 +108,7 @@ QtObject {
     readonly property int padWidth: 220
     readonly property int padHeight: 140
     readonly property real padQueuedWidth: 2
+    readonly property int partFormLabelWidth: 56
     readonly property real padPlayingOpacity: 0.35
     readonly property int padProgressHeight: 8
     readonly property int eventResultDuration: 3000

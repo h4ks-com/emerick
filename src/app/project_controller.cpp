@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QGuiApplication>
+#include <QRandomGenerator>
 #include <QStringList>
 #include <QtLogging>
 #include <algorithm>
@@ -125,6 +126,7 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
       options_(options),
       engine_(std::move(audio), std::move(midi), options),
       projectsFolder_(normalizedPath(projectsFolder.empty() ? defaultProjectsFolder() : projectsFolder)) {
+    engine_.setFollowSeed(QRandomGenerator::system()->generate64());
     project_.addListener([this](const model::Change&) {
         setEdited(true);
         scheduleFlush();
@@ -580,7 +582,6 @@ void ProjectController::playPart(const model::Marker& part, const engine::PartCh
     flush();
     const bool wasPlaying = engine_.playing();
     engine_.changePart(change);
-    queuedPart_ = part.id;
     emit transportChanged();
     waitForEngine([this] { return engine_.readAheadReady(); });
     // We start right at the part, so a track's start alignment never moves the playhead off it.
@@ -593,7 +594,14 @@ void ProjectController::playPart(const model::Marker& part, const engine::PartCh
 }
 
 std::optional<model::MarkerId> ProjectController::queuedPart() const {
-    return engine_.pendingPartChange() ? std::optional{queuedPart_} : std::nullopt;
+    const auto target = engine_.pendingPartTarget();
+    if (!target) {
+        return std::nullopt;
+    }
+    const auto& markers = project_.document().markers;
+    const auto part = std::ranges::find_if(
+        markers, [&](const model::Marker& marker) { return marker.length > 0 && marker.at == *target; });
+    return part == markers.end() ? std::nullopt : std::optional{part->id};
 }
 
 void ProjectController::panic() {
@@ -692,7 +700,7 @@ void ProjectController::publish() {
     session.chaseMidi = chaseMidi_;
     session.clockWhileStopped = clockWhileStopped_;
     session.cycle = engineCycle();
-    session.partStarts = model::partStarts(project_.document());
+    addParts(session, project_.document());
     session.taps = taps_ | std::views::values | std::ranges::to<std::vector>();
     applyPasses(session);
     routeErrors_ = dropUnusableDevices(session, engine_.audioDevices(), engine_.midiPorts(), options_.sampleRate);

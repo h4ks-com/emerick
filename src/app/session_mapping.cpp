@@ -161,7 +161,7 @@ engine::Session toSession(const model::Document& document, const Registry& regis
                             .metronome = {},
                             .panLaw = panLawFromSettings(registry),
                             .masterGain = gainFromDb(document.masterGainDb),
-                            .partStarts = {},
+                            .parts = {},
                             .taps = {}};
     if (cache.tempo != document.tempo || cache.folder != folder) {
         cache = {.tempo = document.tempo, .folder = folder, .tracks = {}};
@@ -220,19 +220,45 @@ engine::Session toSession(const model::Document& document, const Registry& regis
     return toSession(document, registry, folder, cache);
 }
 
+namespace {
+
+engine::TimeRange timeRange(const model::Marker& marker) {
+    return {.start = marker.at, .end = marker.at + marker.length};
+}
+
+std::optional<engine::TimeRange> optionalTimeRange(const model::Marker* marker) {
+    return marker == nullptr ? std::nullopt : std::optional{timeRange(*marker)};
+}
+
+}  // namespace
+
 engine::PartChange partChange(const model::Marker& part, core::PartSync sync, const model::Marker* via) {
-    const auto range = [](const model::Marker& marker) {
-        return engine::TimeRange{.start = marker.at, .end = marker.at + marker.length};
-    };
-    return {.part = range(part),
+    return {.part = timeRange(part),
             .loops = part.role == model::PartRole::loop,
-            .via = via == nullptr ? std::nullopt : std::optional{range(*via)},
+            .via = optionalTimeRange(via),
             .sync = sync};
 }
 
 engine::PartChange partChange(const model::Document& document, const model::PartMove& move) {
     const model::PartTrigger& trigger = *move.trigger;
     return partChange(*move.to, trigger.when, trigger.via ? model::findMarker(document, *trigger.via) : nullptr);
+}
+
+void addParts(engine::Session& session, const model::Document& document) {
+    const auto followAction = [&](const model::PartFollow& follow) {
+        const model::Marker& to = *model::findMarker(document, follow.to);
+        return engine::FollowAction{
+            .to = timeRange(to),
+            .loops = to.role == model::PartRole::loop,
+            .via = follow.via ? optionalTimeRange(model::findMarker(document, *follow.via)) : std::nullopt,
+            .chance = follow.chance};
+    };
+    const auto sessionPart = [&](const model::Marker* part) {
+        return engine::SessionPart{
+            .range = timeRange(*part),
+            .follows = part->follows | std::views::transform(followAction) | std::ranges::to<std::vector>()};
+    };
+    session.parts = model::parts(document) | std::views::transform(sessionPart) | std::ranges::to<std::vector>();
 }
 
 std::vector<engine::SessionError> dropUnusableDevices(engine::Session& session,

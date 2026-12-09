@@ -3,6 +3,7 @@
 #include <QPointF>
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -83,6 +84,7 @@ Json markerFields(const model::Marker& marker, int number, const core::TempoMap&
 Json markerState(const model::Marker& marker, int number, const core::TempoMap& tempo) {
     Json state = markerFields(marker, number, tempo);
     state["triggers"] = model::toJson(marker.triggers);
+    state["follows"] = model::toJson(marker.follows);
     return state;
 }
 
@@ -101,18 +103,25 @@ std::string partName(const model::Document& document, const model::MarkerId& id)
     return part == nullptr ? id.value : part->name;
 }
 
+std::string viaSuffix(const model::Document& document, const std::optional<model::MarkerId>& via) {
+    return via ? ", via " + partName(document, *via) : "";
+}
+
 Json triggerView(const model::Document& document, const model::PartTrigger& trigger) {
     std::string summary = trigger.event;
     if (trigger.from) {
         summary += " from " + partName(document, *trigger.from);
     }
-    summary += ", " + std::string{model::partSyncTitle(trigger.when)};
-    if (trigger.via) {
-        summary += ", via " + partName(document, *trigger.via);
-    }
+    summary += ", " + std::string{model::partSyncTitle(trigger.when)} + viaSuffix(document, trigger.via);
     return {{"event", trigger.event},
             {"from", trigger.from ? Json(trigger.from->value) : Json(nullptr)},
             {"summary", summary}};
+}
+
+Json followView(const model::Document& document, const model::PartFollow& follow) {
+    const std::string summary = std::format("follow {}, chance {}", partName(document, follow.to), follow.chance) +
+                                viaSuffix(document, follow.via);
+    return {{"to", follow.to.value}, {"chance", follow.chance}, {"summary", summary}};
 }
 
 std::string countdownText(core::Ticks ticks, core::Ticks ticksPerBeat) {
@@ -122,6 +131,15 @@ std::string countdownText(core::Ticks ticks, core::Ticks ticksPerBeat) {
 
 Json choice(std::string_view id, std::string_view name) { return {{"id", id}, {"name", name}}; }
 
+// A choice per pad, leaving out the pad with the id except.
+Json::array_t partChoices(const Json::array_t& pads, std::string_view except) {
+    return pads | std::views::filter([&](const Json& pad) { return pad.at("id").get<std::string>() != except; }) |
+           std::views::transform([](const Json& pad) {
+               return choice(pad.at("id").get<std::string>(), pad.at("name").get<std::string>());
+           }) |
+           std::ranges::to<Json::array_t>();
+}
+
 Json padState(const model::Document& document, const model::Marker& marker, int number, const PartsNow& now,
               core::Ticks position, bool transportPlaying) {
     const bool playing = transportPlaying && now.playing == &marker;
@@ -130,6 +148,10 @@ Json padState(const model::Document& document, const model::Marker& marker, int 
     pad["triggers"] =
         marker.triggers |
         std::views::transform([&](const model::PartTrigger& trigger) { return triggerView(document, trigger); }) |
+        std::ranges::to<Json::array_t>();
+    pad["follows"] =
+        marker.follows |
+        std::views::transform([&](const model::PartFollow& follow) { return followView(document, follow); }) |
         std::ranges::to<Json::array_t>();
     pad["state"] = playing ? "playing" : "idle";
     if (queued) {
@@ -167,14 +189,12 @@ Json partsView(const model::Document& document, const PartsNow& now, core::Ticks
             }
         }
     }
+    const Json::array_t tos = partChoices(pads, "");
     for (Json& pad : pads) {
         Json::array_t froms{choice("", "Any part")};
-        for (const Json& other : pads) {
-            if (other.at("id") != pad.at("id")) {
-                froms.push_back(choice(other.at("id").get<std::string>(), other.at("name").get<std::string>()));
-            }
-        }
+        std::ranges::move(partChoices(pads, pad.at("id").get<std::string>()), std::back_inserter(froms));
         pad["froms"] = std::move(froms);
+        pad["tos"] = tos;
     }
     return {{"pads", std::move(pads)},
             {"fills", std::move(fills)},

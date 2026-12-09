@@ -13,6 +13,7 @@
 #include "emerick/core/shared_vector.hpp"
 #include "emerick/core/time.hpp"
 #include "emerick/engine/effects.hpp"
+#include "emerick/engine/part_change.hpp"
 #include "emerick/engine/plugin.hpp"
 #include "emerick/engine/signal_tap.hpp"
 
@@ -206,8 +207,9 @@ struct Session {
     bool sendStart = true;
     // An end at or before start plays straight on.
     Cycle cycle = {};
-    // Where a part change can jump, so audio clips there play from memory while their streams catch up.
-    std::vector<Ticks> partStarts;
+    // The parts of a dynamic song. A part change can jump to the start of each, so audio clips there play from memory
+    // while their streams catch up.
+    std::vector<SessionPart> parts;
     // The app owns the taps; a snapshot shares them until it retires on the UI thread.
     std::vector<std::shared_ptr<SignalTap>> taps;
 };

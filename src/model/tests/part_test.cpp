@@ -91,3 +91,85 @@ TEST_CASE("part triggers round trip, and an unknown timing fails the load") {
     json["markers"][2]["triggers"][0]["when"] = "soon";
     CHECK_THROWS_AS(documentFromJson(json), std::runtime_error);
 }
+
+TEST_CASE("follow actions replace the one to the same part, stay between parts and round trip") {
+    Document document;
+    document.markers = sampleParts();
+    const MarkerId calm = document.markers[0].id;
+    const MarkerId fill = document.markers[1].id;
+    const MarkerId fight = document.markers[2].id;
+    document.markers = *withFollow(document.markers, calm, {.to = fight, .chance = 3, .via = fill});
+    document.markers = *withFollow(document.markers, calm, {.to = fight, .chance = 5});
+    document.markers = *withFollow(document.markers, calm, {.to = calm, .chance = 0});
+    REQUIRE(document.markers[0].follows.size() == 2);
+    CHECK(document.markers[0].follows[0] == PartFollow{.to = fight, .chance = 5, .via = std::nullopt});
+
+    CHECK_FALSE(withFollow(document.markers, calm, {.to = document.markers[3].id}));
+    CHECK_FALSE(withFollow(document.markers, document.markers[3].id, {.to = calm}));
+    CHECK_FALSE(withFollow(document.markers, calm, {.to = fight, .via = document.markers[3].id}));
+
+    CHECK(documentFromJson(toJson(document)).markers == document.markers);
+    CHECK(withoutFollow(document.markers, calm, fight)[0].follows.size() == 1);
+}
+
+TEST_CASE("an old project file loads its parts with no follow actions") {
+    Document document;
+    document.markers = sampleParts();
+    auto json = toJson(document);
+    for (auto& marker : json["markers"]) {
+        marker.erase("follows");
+    }
+    const Document loaded = documentFromJson(json);
+    CHECK(loaded.markers == document.markers);
+    CHECK(loaded.markers[0].follows.empty());
+}
+
+TEST_CASE("follow actions that point at a part that goes away or becomes a point are dropped") {
+    Project project;
+    auto markers = sampleParts();
+    const MarkerId calm = markers[0].id;
+    const MarkerId fill = markers[1].id;
+    const MarkerId fight = markers[2].id;
+    markers = *withFollow(markers, calm, {.to = fight, .via = fill});
+    markers = *withFollow(markers, fight, {.to = calm});
+    markers = *withFollow(markers, fill, {.to = calm});
+    project.setMarkers(markers, "Parts");
+
+    auto edited = project.document().markers;
+    std::erase_if(edited, [&](const Marker& marker) { return marker.id == fill; });
+    project.setMarkers(edited, "Edit");
+    REQUIRE(project.document().markers[0].follows.size() == 1);
+    CHECK_FALSE(project.document().markers[0].follows[0].via);
+    CHECK(project.document().markers[1].follows.size() == 1);
+
+    edited = project.document().markers;
+    setPartLength(edited[1], 0);
+    project.setMarkers(edited, "Edit");
+    CHECK(project.document().markers[0].follows.empty());
+    CHECK(project.document().markers[1].follows.empty());
+}
+
+TEST_CASE("a follow action counts as reaching its part, and a loop with one is no dead end") {
+    Document document;
+    document.markers = sampleParts();
+    const MarkerId calm = document.markers[0].id;
+    const MarkerId fight = document.markers[2].id;
+    const auto kinds = [&] {
+        std::vector<PartIssueKind> found;
+        for (const PartIssue& issue : partIssues(document)) {
+            if (issue.kind == PartIssueKind::unreachable || issue.kind == PartIssueKind::deadEnd) {
+                found.push_back(issue.kind);
+            }
+        }
+        return found;
+    };
+    CHECK(kinds() == std::vector{PartIssueKind::unreachable, PartIssueKind::unreachable, PartIssueKind::deadEnd,
+                                 PartIssueKind::deadEnd});
+
+    document.markers = *withFollow(document.markers, calm, {.to = fight, .chance = 0});
+    CHECK(kinds().size() == 4);
+
+    document.markers = *withFollow(document.markers, calm, {.to = fight, .chance = 2});
+    document.markers = *withFollow(document.markers, fight, {.to = calm});
+    CHECK(kinds() == std::vector{PartIssueKind::unreachable});
+}

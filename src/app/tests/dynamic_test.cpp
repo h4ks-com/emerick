@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -205,4 +206,81 @@ TEST_CASE("dynamic.simulate jumps at the exact frame of a now event and sends sa
     CHECK(mix.at(kRushFrame - 1) == Approx(calm));
     CHECK(mix.at(kRushFrame) == Approx(3 * calm));
     CHECK(sampleAt(mix, 4.0) == Approx(calm));
+}
+
+TEST_CASE("dynamic.simulate plays follow actions with no event, through a via fill, and never one with no chance") {
+    ProjectRig rig;
+    const Song song = addSong(rig);
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Fight"}, {"via", "Fill"}});
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Calm"}, {"chance", 0}});
+    rig.run("part.addFollow", {{"part", "Fight"}, {"to", "Calm"}});
+    const std::filesystem::path file = rig.path("endless.wav");
+    const Json result = rig.run("dynamic.simulate", {{"path", file.string()}, {"start", "Calm"}, {"seconds", 9}});
+
+    const Json expected = Json::array({{{"seconds", 0.0}, {"part", song.calm}},
+                                       {{"seconds", 2.0}, {"part", song.fill}},
+                                       {{"seconds", 4.0}, {"part", song.fight}},
+                                       {{"seconds", 6.0}, {"part", song.calm}},
+                                       {{"seconds", 8.0}, {"part", song.fill}}});
+    CHECK(result.at("timeline") == expected);
+}
+
+TEST_CASE("a follow action into a part that does not loop plays it once and runs on past its end") {
+    ProjectRig rig;
+    const Song song = addSong(rig);
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Fill"}});
+    const Json result =
+        rig.run("dynamic.simulate", {{"path", rig.path("once.wav").string()}, {"start", "Calm"}, {"seconds", 9}});
+
+    const Json expected = Json::array({{{"seconds", 0.0}, {"part", song.calm}},
+                                       {{"seconds", 2.0}, {"part", song.fill}},
+                                       {{"seconds", 4.0}, {"part", nullptr}},
+                                       {{"seconds", 6.0}, {"part", song.fight}},
+                                       {{"seconds", 8.0}, {"part", nullptr}}});
+    CHECK(result.at("timeline") == expected);
+}
+
+TEST_CASE("dynamic.simulate with a seed draws the same follow actions every time") {
+    ProjectRig rig;
+    const Song song = addSong(rig);
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Calm"}});
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Fight"}});
+    rig.run("part.addFollow", {{"part", "Fight"}, {"to", "Calm"}});
+    const auto timeline = [&](int seed) {
+        return rig
+            .run("dynamic.simulate",
+                 {{"path", rig.path("seeded.wav").string()}, {"start", "Calm"}, {"seconds", 40}, {"seed", seed}})
+            .at("timeline");
+    };
+    const Json first = timeline(1);
+    CHECK(first == timeline(1));
+    CHECK(first != timeline(2));
+    for (const Json& entry : first) {
+        CHECK((entry.at("part") == song.calm || entry.at("part") == song.fight));
+    }
+}
+
+TEST_CASE("dynamic.check renders the seam of a follow action with a chance and none of one without") {
+    ProjectRig rig;
+    const std::string music = rig.run("track.addAudio", {{"name", "Music"}}).at("id");
+    addPart(rig, "Calm", 1, "loop");
+    addPart(rig, "Buzz", 3, "loop");
+    addClip(rig, music, "calm", 1, sine(440));
+    // A quarter period over at the loop's end, so it leaves from a peak and clicks into any part.
+    addClip(rig, music, "buzz", 3, sine(330.125));
+    rig.run("part.addTrigger", {{"part", "Buzz"}, {"event", "buzz"}, {"from", "Calm"}});
+    const auto clicks = [&](const std::string& containing) {
+        const Json issues = rig.run("dynamic.check").at("issues");
+        return std::ranges::count_if(issues, [&](const Json& issue) {
+            return issue.at("kind") == "click" && issue.at("message").get<std::string>().contains(containing);
+        });
+    };
+    CHECK(clicks("where it loops") == 1);
+
+    rig.run("part.addFollow", {{"part", "Buzz"}, {"to", "Calm"}, {"chance", 0}});
+    CHECK(clicks("by follow") == 0);
+    CHECK(clicks("where it loops") == 1);
+    rig.run("part.addFollow", {{"part", "Buzz"}, {"to", "Calm"}, {"chance", 1}});
+    CHECK(clicks("by follow") == 1);
+    CHECK(clicks("where it loops") == 0);
 }

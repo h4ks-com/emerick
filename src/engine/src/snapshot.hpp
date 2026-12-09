@@ -192,6 +192,7 @@ struct Snapshot {
     Frames cycleStart = 0;
     Frames cycleEnd = 0;
     std::vector<RestartMessage> cycleRestart;
+    std::vector<SessionPart> parts;
     std::vector<std::uint8_t> incoming = std::vector<std::uint8_t>(kMaxIncomingMessage);
     MetronomeState metronome;
     std::vector<std::shared_ptr<SignalTap>> masterTaps;

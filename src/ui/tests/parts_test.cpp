@@ -150,3 +150,29 @@ TEST_CASE("the add trigger form adds a trigger to its part, and a trigger line's
     CHECK(markerOf(main, song.calm).triggers.empty());
     MainWindow::settle();
 }
+
+TEST_CASE("the add follow form adds a follow action to its part, and its line's button removes it") {
+    MainWindow& main = MainWindow::instance();
+    const Song song = addSong(main);
+    openParts(main);
+    CHECK(markerOf(main, song.calm).follows.empty());
+
+    main.click(inParts(main, "part.addFollow:" + qid(song.calm)));
+    QQuickItem* chance = inParts(main, "part.addFollow:chance");
+    chance->setProperty("text", "4");
+    main.click(inParts(main, "part.addFollow:submit"));
+
+    REQUIRE(markerOf(main, song.calm).follows.size() == 1);
+    const model::PartFollow& added = markerOf(main, song.calm).follows.front();
+    CHECK(added.to.value == song.calm);
+    CHECK(added.chance == 4);
+    CHECK_FALSE(added.via);
+    CHECK(
+        processUntil([&] { return MainWindow::find(main.window->contentItem(), "part.addFollow:chance") == nullptr; }));
+
+    const QString line = "part.removeFollow:" + qid(song.calm) + ":" + qid(song.calm);
+    CHECK(inParts(main, line) != nullptr);
+    main.click(inParts(main, line));
+    CHECK(markerOf(main, song.calm).follows.empty());
+    MainWindow::settle();
+}

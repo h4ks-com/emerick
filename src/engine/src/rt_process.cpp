@@ -206,15 +206,11 @@ Frames syncFrame(const RealtimeState& state, const Snapshot& snapshot, PartSync 
     return state.frame;
 }
 
-// A take runs straight on, so we leave the parts alone while recording.
-void changePart(RealtimeState& state, Snapshot& snapshot, const PartChange& change, std::int64_t timestampNs) {
-    state.locatesApplied.fetch_add(1, std::memory_order_release);
-    if (state.recordEnabled) {
-        return;
-    }
+void schedulePart(RealtimeState& state, Snapshot& snapshot, const PartChange& change, std::int64_t timestampNs) {
     const auto partOf = [&](TimeRange range, bool loops) {
         const Frames start = snapshot.tempo.ticksToFrames(range.start, snapshot.sampleRate);
-        return PlayingPart{.start = start,
+        return PlayingPart{.ticks = range,
+                           .start = start,
                            .end = std::max(snapshot.tempo.ticksToFrames(range.end, snapshot.sampleRate), start),
                            .loops = loops};
     };
@@ -234,6 +230,46 @@ void changePart(RealtimeState& state, Snapshot& snapshot, const PartChange& chan
         state.partJump = PartJump{.at = at, .part = part};
         state.partJumpAfter.reset();
     }
+}
+
+// A take runs straight on, so we leave the parts alone while recording.
+void changePart(RealtimeState& state, Snapshot& snapshot, const PartChange& change, std::int64_t timestampNs) {
+    state.locatesApplied.fetch_add(1, std::memory_order_release);
+    if (!state.recordEnabled) {
+        schedulePart(state, snapshot, change, timestampNs);
+    }
+}
+
+std::span<const FollowAction> followsOf(const Snapshot& snapshot, const PlayingPart& part) {
+    const auto found = std::ranges::find(snapshot.parts, part.ticks, &SessionPart::range);
+    return found == snapshot.parts.end() ? std::span<const FollowAction>{} : std::span{found->follows};
+}
+
+// A part that reaches its end with no change waiting plays one of its follow actions, as a change at its end would.
+bool takeFollow(RealtimeState& state, Snapshot& snapshot, std::int64_t timestampNs) {
+    if (!state.part) {
+        return false;
+    }
+    const FollowAction* action = pickFollow(followsOf(snapshot, *state.part), state.followRandom);
+    if (action == nullptr) {
+        return false;
+    }
+    schedulePart(state, snapshot,
+                 {.part = action->to, .loops = action->loops, .via = action->via, .sync = PartSync::now}, timestampNs);
+    if (const std::optional<PartJump> jump = state.partJump) {
+        takePartJump(state, snapshot, *jump, timestampNs);
+    }
+    return true;
+}
+
+// A change that waits wins over a follow action.
+bool takePartMove(RealtimeState& state, Snapshot& snapshot, const std::optional<PartJump>& reachedJump,
+                  bool reachedFollow, std::int64_t timestampNs) {
+    if (reachedJump) {
+        takePartJump(state, snapshot, *reachedJump, timestampNs);
+        return true;
+    }
+    return reachedFollow && takeFollow(state, snapshot, timestampNs);
 }
 
 void startTransport(RealtimeState& state, Snapshot& snapshot, std::int64_t timestampNs) {
@@ -284,6 +320,9 @@ void apply(RealtimeState& state, Snapshot& snapshot, const Command& command, con
             break;
         case Command::Type::changePart:
             changePart(state, snapshot, command.part, block.hostTimeNs);
+            break;
+        case Command::Type::setFollowSeed:
+            state.followRandom = command.seed;
             break;
         case Command::Type::record:
             state.recordEnabled = command.on;
@@ -735,19 +774,22 @@ BlockTime playTransport(RealtimeState& state, Snapshot& snapshot, const AudioBlo
         const Frames toLoopEnd = loop.active() && state.frame < loop.end ? loop.end - state.frame : left + 1;
         const std::optional<PartJump> jump = state.recordEnabled ? std::nullopt : state.partJump;
         const Frames toPartJump = jump ? std::max<Frames>(jump->at - state.frame, 0) : left + 1;
-        const Frames frames = std::min({toLoopEnd, toPartJump, left});
+        const bool following = !jump && !state.recordEnabled && state.part && state.frame < state.part->end &&
+                               !followsOf(snapshot, *state.part).empty();
+        const Frames toFollow = following ? state.part->end - state.frame : left + 1;
+        const Frames frames = std::min({toLoopEnd, toPartJump, toFollow, left});
         if (frames > 0) {
             playPart(state, snapshot, block, offset, frames);
         }
         offset += frames;
         state.frame += frames;
         const std::int64_t timestampNs = block.hostTimeNs + framesToNs(offset, snapshot.sampleRate);
-        if (jump && frames == toPartJump) {
-            takePartJump(state, snapshot, *jump, timestampNs);
-        } else if (frames == toLoopEnd) {
+        if (!takePartMove(state, snapshot, frames == toPartJump ? jump : std::nullopt, frames == toFollow,
+                          timestampNs)) {
+            if (frames != toLoopEnd) {
+                continue;
+            }
             jumpTo(state, snapshot, loop.start, loop.restart, timestampNs);
-        } else {
-            continue;
         }
         time.jumpOffset = offset;
         time.jumpFrame = state.frame;
@@ -865,6 +907,8 @@ void publish(RealtimeState& state, const AudioBlock& block) {
     }
     state.publishedFrame.store(state.frame, std::memory_order_relaxed);
     state.publishedPartJump.store(state.partJump ? state.partJump->at : kNoPartJump, std::memory_order_relaxed);
+    state.publishedPartJumpTarget.store(state.partJump ? state.partJump->part.ticks.start : 0,
+                                        std::memory_order_relaxed);
     state.publishedPlaying.store(state.transportPlaying || state.countInLeft > 0, std::memory_order_relaxed);
 }
 

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <iterator>
@@ -156,7 +157,8 @@ Json simulate(ProjectController& controller, const Registry& registry, const Jso
         renderFromPart(
             controller, registry, document, start, std::llround(seconds * rate),
             [&playthrough](engine::Engine& engine, engine::Frames at) { return playthrough.cue(engine, at); },
-            [&writer](const std::vector<std::vector<float>>& chunk) { writer.write(chunk); });
+            [&writer](const std::vector<std::vector<float>>& chunk) { writer.write(chunk); },
+            optionalParam<std::uint64_t>(params, "seed"));
     }
     return {{"file", file.string()},
             {"seconds", seconds},
@@ -204,11 +206,12 @@ std::string checkDescription() {
                    ", ");
     return "List the issues of the dynamic song, each with its kind, severity, part, message and the part's range, and "
            "ok when every issue is low. length: a part that is not whole bars long. unreachable: a part no trigger "
-           "reaches from the first part, where a trigger without from leaves every part, a via part counts as reached "
-           "and a part that plays once runs on into the part at its end. deadEnd: a loop no trigger leaves while other "
-           "parts exist. viaNotFill: a via part that is not a fill. click: the render of a seam, each loop's own wrap "
-           "and each trigger's jump from its source part's end, steps from one sample to the next far above the steps "
-           "around it. Severities: " +
+           "reaches from the first part, where a trigger without from leaves every part, a via part counts as reached, "
+           "a part that plays once runs on into the part at its end and a follow action with a chance reaches its "
+           "part. deadEnd: a loop no trigger or follow action leaves while other parts exist. viaNotFill: a via part "
+           "that is not a fill. click: the render of a seam, each loop's own wrap and each trigger's or follow "
+           "action's jump from its source part's end, steps from one sample to the next far above the steps around "
+           "it. Severities: " +
            severities + ".";
 }
 
@@ -224,8 +227,9 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
              "start and sends each of events, {at, event} with at in seconds of the output or as bar.beat.tick of "
              "output time, as part.event does once the output reaches it, so each change waits for its timing and "
              "plays its via part as it does live. seconds (default 30) sets the length, and format and quality work "
-             "as in export.mix. timeline lists which part played from which second of the file, read from the "
-             "playhead of the render.",
+             "as in export.mix. A part with follow actions plays one of them at its end, drawn with the seed, so the "
+             "same seed gives the same playthrough. timeline lists which part played from which second of the file, "
+             "read from the playhead of the render.",
          .aliases = {"playthrough", "game session"},
          .keywords = {"parts", "events", "triggers", "render"},
          .category = "Parts",
@@ -240,6 +244,7 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
                       {"start", partSchema},
                       {"events", {{"type", "array"}}},
                       {"seconds", {{"type", "number"}, {"exclusiveMinimum", 0}}},
+                      {"seed", {{"type", "integer"}, {"minimum", 0}}},
                       {"format",
                        {{"type", "string"},
                         {"enum", kAudioFormats | std::views::keys | std::ranges::to<std::vector<std::string>>()}}},

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -48,6 +49,11 @@ core::PartSync syncParam(const Json& params) {
 Json triggersState(const ProjectController& controller, const model::MarkerId& part) {
     const model::Marker* marker = model::findMarker(controller.project().document(), part);
     return {{"part", part.value}, {"triggers", model::toJson(marker->triggers)}};
+}
+
+Json followsState(const ProjectController& controller, const model::MarkerId& part) {
+    const model::Marker* marker = model::findMarker(controller.project().document(), part);
+    return {{"part", part.value}, {"follows", model::toJson(marker->follows)}};
 }
 
 Json partProperty() { return {{"type", "string"}, {"description", "a part's marker id or name"}}; }
@@ -122,6 +128,46 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
                                                                    optionalPartParam(controller, params, "from")),
                                              "Remove Part Trigger");
              return triggersState(controller, part);
+         }});
+    registry.addAction(
+        {.id = "part.addFollow",
+         .title = "Add part follow action",
+         .description = "Makes the part play another part on its own when it reaches its end and no change waits. A "
+                        "part draws one of its follow actions at random in proportion to chance (default 1, a chance "
+                        "of 0 leaves the action out of the draw), and plays the part to, through a via part such as "
+                        "a fill. A change that waits wins. It replaces the part's follow action to the same part.",
+         .aliases = {"add follow action", "random next part", "endless play"},
+         .category = "Parts",
+         .schema = {{"required", {"to"}},
+                    {"properties",
+                     {{"part", partProperty()},
+                      {"to", partProperty()},
+                      {"chance", {{"type", "integer"}, {"minimum", 0}}},
+                      {"via", partProperty()}}}},
+         .run = [&controller](const Json& params) {
+             const model::MarkerId part = partParam(controller, params, partKey(params)).id;
+             auto markers = model::withFollow(controller.project().document().markers, part,
+                                              {.to = partParam(controller, params, "to").id,
+                                               .chance = optionalParam<std::uint32_t>(params, "chance").value_or(1),
+                                               .via = optionalPartParam(controller, params, "via")});
+             if (!markers) {
+                 throw AppError(markers.error());
+             }
+             controller.project().setMarkers(*std::move(markers), "Add Part Follow Action");
+             return followsState(controller, part);
+         }});
+    registry.addAction(
+        {.id = "part.removeFollow",
+         .title = "Remove part follow action",
+         .description = "Removes the part's follow action to the part to.",
+         .category = "Parts",
+         .schema = {{"required", {"to"}}, {"properties", {{"part", partProperty()}, {"to", partProperty()}}}},
+         .run = [&controller](const Json& params) {
+             const model::MarkerId part = partParam(controller, params, partKey(params)).id;
+             controller.project().setMarkers(model::withoutFollow(controller.project().document().markers, part,
+                                                                  partParam(controller, params, "to").id),
+                                             "Remove Part Follow Action");
+             return followsState(controller, part);
          }});
     registry.addAction(
         {.id = "part.event",

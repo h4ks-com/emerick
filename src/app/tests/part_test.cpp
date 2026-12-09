@@ -72,3 +72,40 @@ TEST_CASE("part.event follows the trigger for the playing part, and triggers edi
     rig.run("project.undo");
     CHECK(rig.controller->project().document().markers[1].triggers.empty());
 }
+
+TEST_CASE("the queued part is the engine's target, so a fill a follow action plays queues the part after it") {
+    ProjectRig rig;
+    rig.run("project.setTempo", {{"bpm", 60}});
+    rig.run("marker.add", {{"at", 0}, {"length", kBeat}, {"name", "Calm"}});
+    const std::string fill =
+        rig.run("marker.add", {{"at", 2 * kBeat}, {"length", 2 * kBeat}, {"name", "Fill"}, {"role", "fill"}}).at("id");
+    const std::string fight = rig.run("marker.add", {{"at", 5 * kBeat}, {"length", kBeat}, {"name", "Fight"}}).at("id");
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Fight"}, {"via", "Fill"}});
+
+    rig.run("part.play", {{"part", "Calm"}});
+    const auto queued = [&] { return rig.registry.state("parts").at("queued"); };
+    CHECK(processUntil([&] { return !queued().is_null() && queued().at("part") == fight; }, kWaitMs));
+    CHECK(rig.registry.state("parts").at("playing") == fill);
+    CHECK(rig.controller->queuedPart()->value == fight);
+    rig.run("transport.stop");
+    CHECK(processUntil([&] { return !rig.controller->queuedPart(); }, kWaitMs));
+}
+
+TEST_CASE("part.addFollow and part.removeFollow edit a part's follow actions as undo steps") {
+    ProjectRig rig;
+    const std::string calm = rig.run("marker.add", {{"at", 0}, {"length", kBeat}, {"name", "Calm"}}).at("id");
+    const std::string fight = rig.run("marker.add", {{"at", 4 * kBeat}, {"length", kBeat}, {"name", "Fight"}}).at("id");
+    rig.run("marker.add", {{"at", 8 * kBeat}, {"name", "Point"}});
+
+    const Json added = rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Fight"}, {"chance", 3}});
+    CHECK(added.at("follows").at(0) == Json{{"to", fight}, {"chance", 3}, {"via", nullptr}});
+    rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Fight"}});
+    CHECK(rig.run("part.addFollow", {{"marker", calm}, {"to", "Calm"}, {"chance", 0}}).at("follows").size() == 2);
+    CHECK_THROWS_AS(rig.run("part.addFollow", {{"part", "Calm"}, {"to", "Point"}}), AppError);
+    CHECK_THROWS_AS(rig.run("part.addFollow", {{"part", "Calm"}}), AppError);
+
+    CHECK(rig.run("part.removeFollow", {{"part", "Calm"}, {"to", "Fight"}}).at("follows").size() == 1);
+    rig.run("project.undo");
+    CHECK(rig.controller->project().document().markers[0].follows.size() == 2);
+    CHECK(rig.run("part.removeFollow", {{"part", "Calm"}, {"to", "Calm"}}).at("follows").size() == 1);
+}

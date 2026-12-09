@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <format>
+#include <initializer_list>
+#include <optional>
 #include <ranges>
 
 #include "emerick/core/lookup.hpp"
@@ -34,6 +36,7 @@ void setPartLength(Marker& marker, Ticks length) {
     if (marker.length == 0) {
         marker.role = PartRole::none;
         marker.triggers.clear();
+        marker.follows.clear();
     } else if (marker.role == PartRole::none) {
         marker.role = PartRole::loop;
     }
@@ -108,13 +111,28 @@ std::vector<const Marker*> parts(const Document& document) {
            std::views::transform([](const Marker& marker) { return &marker; }) | std::ranges::to<std::vector>();
 }
 
-std::vector<Ticks> partStarts(const Document& document) {
-    return parts(document) | std::views::transform(&Marker::at) | std::ranges::to<std::vector>();
-}
-
 bool leavesFrom(const PartTrigger& trigger, const MarkerId& part) { return !trigger.from || trigger.from == part; }
 
+bool isLive(const PartFollow& follow) { return follow.chance > 0; }
+
+bool hasLiveFollow(const Marker& part) { return std::ranges::any_of(part.follows, isLive); }
+
 namespace {
+
+bool leavesBy(const Marker& part) {
+    return std::ranges::any_of(part.follows,
+                               [&](const PartFollow& follow) { return isLive(follow) && follow.to != part.id; });
+}
+
+std::optional<MarkerId> firstNonPart(const std::vector<Marker>& markers,
+                                     std::initializer_list<std::optional<MarkerId>> ids) {
+    for (const std::optional<MarkerId>& id : ids) {
+        if (id && !isPart(markers, *id)) {
+            return id;
+        }
+    }
+    return std::nullopt;
+}
 
 std::vector<MarkerId> reachedFrom(const std::vector<const Marker*>& parts, const Marker& first) {
     std::vector<MarkerId> reached{first.id};
@@ -129,6 +147,14 @@ std::vector<MarkerId> reachedFrom(const std::vector<const Marker*>& parts, const
         const MarkerId from = waiting.back();
         waiting.pop_back();
         const Marker& source = **std::ranges::find(parts, from, [](const Marker* part) { return part->id; });
+        for (const PartFollow& follow : source.follows) {
+            if (isLive(follow)) {
+                reach(follow.to);
+                if (follow.via) {
+                    reach(*follow.via);
+                }
+            }
+        }
         for (const Marker* part : parts) {
             for (const PartTrigger& trigger : part->triggers) {
                 if (leavesFrom(trigger, from)) {
@@ -173,11 +199,12 @@ std::vector<PartIssue> partIssues(const Document& document) {
         }
     }
     for (const Marker* part : parts) {
-        const bool left = std::ranges::any_of(parts, [&](const Marker* other) {
-            return other != part && std::ranges::any_of(other->triggers, [&](const PartTrigger& trigger) {
-                       return leavesFrom(trigger, part->id);
-                   });
-        });
+        const bool left =
+            leavesBy(*part) || std::ranges::any_of(parts, [&](const Marker* other) {
+                return other != part && std::ranges::any_of(other->triggers, [&](const PartTrigger& trigger) {
+                           return leavesFrom(trigger, part->id);
+                       });
+            });
         if (part->role == PartRole::loop && !left && parts.size() > 1) {
             issues.push_back({.kind = PartIssueKind::deadEnd,
                               .part = part->id,
@@ -194,6 +221,16 @@ std::vector<PartIssue> partIssues(const Document& document) {
                                                          via->name, part->name, via->name)});
             }
         }
+        for (const PartFollow& follow : part->follows) {
+            const Marker* via = follow.via ? findMarker(document, *follow.via) : nullptr;
+            const Marker* to = findMarker(document, follow.to);
+            if (via != nullptr && to != nullptr && via->role != PartRole::fill) {
+                issues.push_back({.kind = PartIssueKind::viaNotFill,
+                                  .part = via->id,
+                                  .message = std::format("{} plays {} on the way to {}, make {} a fill", part->name,
+                                                         via->name, to->name, via->name)});
+            }
+        }
     }
     return issues;
 }
@@ -203,10 +240,8 @@ std::expected<std::vector<Marker>, std::string> withTrigger(std::vector<Marker> 
     if (trigger.event.empty()) {
         return std::unexpected("name the event");
     }
-    for (const auto& part : {std::optional{to}, trigger.from, trigger.via}) {
-        if (part && !isPart(markers, *part)) {
-            return std::unexpected("a trigger leads between parts, and " + part->value + " is no part");
-        }
+    if (const auto missing = firstNonPart(markers, {to, trigger.from, trigger.via})) {
+        return std::unexpected("a trigger leads between parts, and " + missing->value + " is no part");
     }
     for (const Marker& marker : markers) {
         const auto taken = std::ranges::find_if(
@@ -231,19 +266,41 @@ std::vector<Marker> withoutTrigger(std::vector<Marker> markers, const MarkerId& 
     return markers;
 }
 
+std::expected<std::vector<Marker>, std::string> withFollow(std::vector<Marker> markers, const MarkerId& part,
+                                                           PartFollow follow) {
+    if (const auto missing = firstNonPart(markers, {part, follow.to, follow.via})) {
+        return std::unexpected("a follow action leads between parts, and " + missing->value + " is no part");
+    }
+    Marker& source = *std::ranges::find(markers, part, &Marker::id);
+    std::erase_if(source.follows, [&](const PartFollow& other) { return other.to == follow.to; });
+    source.follows.push_back(std::move(follow));
+    return markers;
+}
+
+std::vector<Marker> withoutFollow(std::vector<Marker> markers, const MarkerId& part, const MarkerId& to) {
+    if (const auto source = std::ranges::find(markers, part, &Marker::id); source != markers.end()) {
+        std::erase_if(source->follows, [&](const PartFollow& follow) { return follow.to == to; });
+    }
+    return markers;
+}
+
 void keepTriggersOnParts(std::vector<Marker>& markers) {
     const std::vector<Marker> before = markers;
+    const auto dropVia = [&](std::optional<MarkerId>& via) {
+        if (via && !isPart(before, *via)) {
+            via.reset();
+        }
+    };
     for (Marker& marker : markers) {
         if (marker.length == 0) {
             marker.triggers.clear();
+            marker.follows.clear();
         }
+        std::erase_if(marker.follows, [&](const PartFollow& follow) { return !isPart(before, follow.to); });
+        std::ranges::for_each(marker.follows, [&](PartFollow& follow) { dropVia(follow.via); });
         std::erase_if(marker.triggers,
                       [&](const PartTrigger& trigger) { return trigger.from && !isPart(before, *trigger.from); });
-        for (PartTrigger& trigger : marker.triggers) {
-            if (trigger.via && !isPart(before, *trigger.via)) {
-                trigger.via.reset();
-            }
-        }
+        std::ranges::for_each(marker.triggers, [&](PartTrigger& trigger) { dropVia(trigger.via); });
     }
 }
 

@@ -226,8 +226,19 @@ struct PartTrigger {
     bool operator==(const PartTrigger&) const = default;
 };
 
+// Where a part goes on its own when it reaches its end: to a part, through an optional via part, picked among the
+// part's follow actions at random in proportion to chance.
+struct PartFollow {
+    MarkerId to;
+    std::uint32_t chance = 1;
+    std::optional<MarkerId> via;
+
+    bool operator==(const PartFollow&) const = default;
+};
+
 // A named position on the timeline, as on Logic's marker track. The color indexes the track colors; a marker without
-// one shows in the lane's own color. A marker with a length marks a part, and only a part has a role and triggers.
+// one shows in the lane's own color. A marker with a length marks a part, and only a part has a role, triggers and
+// follow actions.
 struct Marker {
     MarkerId id = MarkerId::make();
     std::string name;
@@ -236,6 +247,7 @@ struct Marker {
     Ticks length = 0;
     PartRole role = PartRole::none;
     std::vector<PartTrigger> triggers;
+    std::vector<PartFollow> follows;
 
     bool operator==(const Marker&) const = default;
 };

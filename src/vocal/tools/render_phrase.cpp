@@ -1,7 +1,8 @@
 // Renders a phrase with a UTAU or DiffSinger voice into a mono float WAV and prints what it sang as JSON.
 // Usage: emerick_vocal_render <phrase.json> <voice folder> <out.wav> [vocoder folder]
 // The phrase JSON holds notes [{start, length, pitch, lyric, phonemes}] in seconds, and optionally length,
-// language, sampleRate and pitchOffset.
+// language, speaker, expression {gender, velocity, breathiness, energy, tension, voicing}, sampleRate and
+// pitchOffset.
 
 #include <sndfile.h>
 
@@ -38,6 +39,8 @@ emerick::vocal::Phrase phraseOf(const Json& json) {
     const double end = phrase.notes.empty() ? 0.0 : phrase.notes.back().start + phrase.notes.back().length;
     phrase.length = json.value("length", end + 0.5);
     phrase.language = json.value("language", std::string{});
+    phrase.speaker = json.value("speaker", std::string{});
+    phrase.expression = emerick::vocal::expressionFromJson(json.value("expression", Json::object()));
     phrase.sampleRate = json.value("sampleRate", 44100);
     phrase.pitchOffset = json.value("pitchOffset", std::vector<double>{});
     return phrase;

@@ -68,6 +68,7 @@ TEST_CASE("catalog.export writes the libraries, plugins and cartridges as JSON")
     CHECK(exported.at("libraries")[0].at("programs")[0].at("gmSounds")[0] == "Acoustic Grand Piano");
     CHECK(exported.at("soundFont").at("name") == "GeneralUser GS v2.0.3");
     CHECK(exported.at("drumPatterns").at("license") == "CC-BY-4.0");
+    CHECK(exported.at("pronunciations").at("name") == "CMU Pronouncing Dictionary");
     CHECK(exported.at("cartridges").size() > 0);
     CHECK(std::ranges::contains(exported.at("plugins"), Json("org.emerick.sampler"),
                                 [](const Json& plugin) { return plugin.at("id"); }));

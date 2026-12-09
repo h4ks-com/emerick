@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
+#include <optional>
 #include <ranges>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -21,14 +24,33 @@ struct VarianceCurve {
     std::string_view name;
     float lowest;
     float highest;
+    double Expression::* offset;
+    // How far the curve moves for each unit the expression value lies from its neutral value.
+    double perUnit;
 };
 
 constexpr std::array<VarianceCurve, 4> kVarianceCurves{{
-    {.name = "energy", .lowest = -96.0F, .highest = 0.0F},
-    {.name = "breathiness", .lowest = -96.0F, .highest = 0.0F},
-    {.name = "voicing", .lowest = -96.0F, .highest = 0.0F},
-    {.name = "tension", .lowest = -10.0F, .highest = 10.0F},
+    {.name = "energy", .lowest = -96.0F, .highest = 0.0F, .offset = &Expression::energy, .perUnit = 0.12},
+    {.name = "breathiness", .lowest = -96.0F, .highest = 0.0F, .offset = &Expression::breathiness, .perUnit = 0.12},
+    {.name = "voicing", .lowest = -96.0F, .highest = 0.0F, .offset = &Expression::voicing, .perUnit = 0.12},
+    {.name = "tension", .lowest = -10.0F, .highest = 10.0F, .offset = &Expression::tension, .perUnit = 0.05},
 }};
+
+// A gender of 100 shifts by 12 semitones, and a model takes that shift as a share of the semitones it was trained to
+// shift on each side; a positive gender shifts down.
+constexpr double kGenderSemitones = 12.0;
+constexpr double kExpressionStep = 100.0;
+
+float genderInput(double gender, const std::array<double, 2>& keyShiftRange) {
+    const double shiftedUp = keyShiftRange[1] == 0.0 ? 0.0 : kGenderSemitones / keyShiftRange[1] / kExpressionStep;
+    const double shiftedDown = keyShiftRange[0] == 0.0 ? 0.0 : -kGenderSemitones / keyShiftRange[0] / kExpressionStep;
+    return static_cast<float>(gender < 0.0 ? -gender * shiftedUp : -gender * shiftedDown);
+}
+
+// Velocity doubles the speed for each 100 above the neutral 100.
+float speedInput(double velocity) {
+    return static_cast<float>(std::pow(2.0, (velocity - kExpressionStep) / kExpressionStep));
+}
 
 std::vector<std::int64_t> tokensOf(const std::vector<std::string>& phonemes, const ModelPhonemes& model) {
     return phonemes | std::views::transform([&](const std::string& phoneme) {
@@ -118,7 +140,40 @@ ModelPhonemes readModelPhonemes(const ModelConfig& config, std::string role) {
     return {.role = std::move(role),
             .tokens = readPhonemeTokens(config.folder / config.phonemes),
             .languages = readLanguageIds(config),
-            .speaker = readSpeakerEmbedding(config)};
+            .speaker = readSpeakerEmbedding(config, "")};
+}
+
+void useSpeaker(std::span<const SpeakerModel> models, const std::string& speaker) {
+    std::vector<std::optional<std::vector<float>>> embeddings;
+    for (const SpeakerModel& model : models) {
+        embeddings.push_back(readSpeakerEmbedding(*model.config, speaker));
+    }
+    for (std::size_t index = 0; index < models.size(); ++index) {
+        models[index].phonemes->speaker = std::move(embeddings[index]);
+    }
+}
+
+Tensors expressionInputs(const Expression& expression, const std::array<double, 2>& keyShiftRange, std::int64_t frames,
+                         const std::function<bool(const std::string&)>& takes) {
+    Tensors inputs;
+    if (takes("gender")) {
+        inputs.emplace("gender", rowOf(filled(frames, genderInput(expression.gender, keyShiftRange))));
+    }
+    if (takes("velocity")) {
+        inputs.emplace("velocity", rowOf(filled(frames, speedInput(expression.velocity))));
+    }
+    return inputs;
+}
+
+void offsetVariances(std::map<std::string, std::vector<float>>& curves, const Expression& expression) {
+    for (const VarianceCurve& curve : kVarianceCurves) {
+        if (const auto found = curves.find(std::string{curve.name}); found != curves.end()) {
+            std::ranges::transform(found->second, found->second.begin(), [&](float value) {
+                const double moved = (expression.*curve.offset - Expression{}.*curve.offset) * curve.perUnit;
+                return std::clamp(value + static_cast<float>(moved), curve.lowest, curve.highest);
+            });
+        }
+    }
 }
 
 Predictor loadPredictor(const ModelConfig& config, const std::string& model, std::string role) {
@@ -188,7 +243,8 @@ std::vector<float> predictPitch(Predictor& pitch, const FrameTimeline& timeline,
 }
 
 std::map<std::string, std::vector<float>> predictVariances(Predictor& variance, const FrameTimeline& timeline,
-                                                           const std::vector<float>& pitch) {
+                                                           const std::vector<float>& pitch,
+                                                           const Expression& expression) {
     Tensors inputs = encodeTimeline(variance, timeline);
     inputs.emplace("pitch", rowOf(pitch));
     std::int64_t curves = 0;
@@ -211,6 +267,7 @@ std::map<std::string, std::vector<float>> predictVariances(Predictor& variance, 
                                           }) | std::ranges::to<std::vector>());
         }
     }
+    offsetVariances(predicted, expression);
     return predicted;
 }
 
@@ -221,14 +278,13 @@ std::vector<std::string> neededVariances(const Acoustic& acoustic) {
 }
 
 Ort::Value renderMel(Acoustic& acoustic, const FrameTimeline& timeline, const std::vector<float>& f0,
-                     std::map<std::string, std::vector<float>> variances) {
-    Tensors inputs;
+                     std::map<std::string, std::vector<float>> variances, const Expression& expression) {
+    Tensors inputs = expressionInputs(expression, acoustic.keyShiftRange, timeline.totalFrames,
+                                      [&](const std::string& name) { return acoustic.model.takes(name); });
     inputs.emplace("tokens", rowOf(tokensOf(timeline.phonemes, acoustic.phonemes)));
     inputs.emplace("languages", rowOf(languagesOf(timeline.phonemes, acoustic.phonemes)));
     inputs.emplace("durations", rowOf(timeline.frames));
     inputs.emplace("f0", rowOf(f0));
-    inputs.emplace("gender", rowOf(filled(timeline.totalFrames, 0.0F)));
-    inputs.emplace("velocity", rowOf(filled(timeline.totalFrames, 1.0F)));
     for (const std::string& name : neededVariances(acoustic)) {
         const auto found = variances.find(name);
         if (found == variances.end()) {

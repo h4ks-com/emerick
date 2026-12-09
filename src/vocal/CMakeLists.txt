@@ -1,12 +1,13 @@
-add_library(emerick_vocal_score phrases.cpp pitch_line.cpp)
+add_library(emerick_vocal_score expression.cpp phrases.cpp pitch_line.cpp)
 target_include_directories(emerick_vocal_score PUBLIC include)
-target_link_libraries(emerick_vocal_score PUBLIC emerick_core)
+target_link_libraries(emerick_vocal_score PUBLIC emerick_core nlohmann_json::nlohmann_json)
 emerick_target(emerick_vocal_score)
 if(EMERICK_VIEWER)
     return()
 endif()
 
 add_library(emerick_vocal
+    cmudict.cpp
     diffsinger_config.cpp
     diffsinger_dictionary.cpp
     diffsinger_models.cpp
@@ -25,12 +26,16 @@ target_include_directories(emerick_vocal PUBLIC include)
 target_link_libraries(emerick_vocal PUBLIC emerick_vocal_score PRIVATE emerick_engine world Qt6::Core PkgConfig::SNDFILE
     onnxruntime rapidyaml nlohmann_json::nlohmann_json)
 emerick_target(emerick_vocal)
+qt_add_resources(emerick_vocal cmudict PREFIX /cmudict BASE ${cmudict_SOURCE_DIR}
+    FILES ${cmudict_SOURCE_DIR}/cmudict.dict ${cmudict_SOURCE_DIR}/LICENSE)
 
 if(EMERICK_BUILD_TESTS)
     emerick_test(emerick_vocal_tests
+        tests/diffsinger_models_test.cpp
         tests/diffsinger_phonemizer_test.cpp
         tests/diffsinger_singer_test.cpp
         tests/diffsinger_timing_test.cpp
+        tests/expression_test.cpp
         tests/guide_singer_test.cpp
         tests/kana_test.cpp
         tests/phrases_test.cpp
@@ -38,7 +43,7 @@ if(EMERICK_BUILD_TESTS)
         tests/resample_test.cpp
         tests/utau_singer_test.cpp)
     target_include_directories(emerick_vocal_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(emerick_vocal_tests PRIVATE emerick_vocal Qt6::Core PkgConfig::SNDFILE)
+    target_link_libraries(emerick_vocal_tests PRIVATE emerick_vocal Qt6::Core PkgConfig::SNDFILE onnxruntime)
     emerick_ship_onnxruntime(emerick_vocal_tests)
 
     # Render a phrase JSON with a UTAU or DiffSinger voice into a WAV, to check a real voicebank by ear.

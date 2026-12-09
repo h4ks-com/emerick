@@ -10,15 +10,19 @@
 
 namespace emerick::vocal {
 
+class CmuDict;
+
 // A model's phoneme ids, from its phonemes.json.
 using PhonemeTokens = std::unordered_map<std::string, std::int64_t>;
 
 // What turns lyrics into phonemes: the dictionary of one language, the duration model's phonemes and the language
-// code that prefixes phonemes a user spells without it ("aa" for "en/aa").
+// code that prefixes phonemes a user spells without it ("aa" for "en/aa"), and the English dictionary for the words
+// the language's own dictionary lacks.
 struct Lexicon {
     const PhonemeDictionary* dictionary = nullptr;
     const PhonemeTokens* tokens = nullptr;
     std::string language;
+    const CmuDict* cmudict = nullptr;
 };
 
 // Phonemes sung from start on at one MIDI pitch, the unit the duration model aligns its durations to.
@@ -41,7 +45,8 @@ inline constexpr double kSentencePadding = 0.5;
 [[nodiscard]] bool holdsVowel(const std::string& lyric);
 
 // The phonemes of the word that starts at note: its spelled phonemes, else the dictionary entry of its lyric or of
-// its lyric in lower case, else the lyric as one phoneme. Throws SingError naming what the voice does not know.
+// its lyric in lower case, else its CMUdict pronunciation mapped onto the voice's phonemes, else the lyric as one
+// phoneme. Throws SingError naming what the voice does not know.
 [[nodiscard]] std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexicon);
 
 // Splits a word's phonemes at each vowel, or at the glide of a consonant-glide-vowel syllable, into the phonemes

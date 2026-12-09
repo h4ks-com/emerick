@@ -6,8 +6,8 @@
 #include <iterator>
 #include <map>
 #include <ranges>
-#include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -74,11 +74,30 @@ std::vector<PitchPoint> erasePitchPoints(const std::vector<PitchPoint>& existing
                               : std::vector<PitchPoint>{{.tick = low, .cents = 0.0}, {.tick = high, .cents = 0.0}});
 }
 
+namespace {
+
+// The words of text, each parted by whitespace except a bracketed group of phonemes, which stays whole.
+std::vector<std::string> wordsOf(std::string_view text) {
+    std::vector<std::string> found;
+    bool inGroup = false;
+    for (const std::string_view word : core::words(text)) {
+        if (inGroup) {
+            found.back() += ' ';
+            found.back() += word;
+        } else {
+            found.emplace_back(word);
+        }
+        inGroup = (inGroup || word.starts_with('[')) && !word.contains(']');
+    }
+    return found;
+}
+
+}  // namespace
+
 std::vector<std::string> lyricsOf(std::string_view text) {
     std::vector<std::string> lyrics;
-    std::istringstream words{std::string{text}};
-    for (std::string word; words >> word;) {
-        if (continuesWord(word)) {
+    for (const std::string& word : wordsOf(text)) {
+        if (continuesWord(word) || !spelledPhonemes(word).empty()) {
             lyrics.push_back(word);
             continue;
         }

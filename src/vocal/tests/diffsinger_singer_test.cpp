@@ -2,11 +2,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <random>
 #include <string>
 #include <vector>
+
+#include "cmudict.hpp"
+#include "diffsinger_config.hpp"
 
 using namespace emerick::vocal;
 using Catch::Matchers::ContainsSubstring;
@@ -59,4 +63,87 @@ TEST_CASE("a DiffSinger singer lists the languages of its duration model") {
     folder.write("voice/dsdur/languages.json", R"({"ja": 2, "en": 1})");
     folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
     CHECK(openDiffSinger(folder.path / "voice", folder.path)->languages() == std::vector<std::string>{"en", "ja"});
+}
+
+TEST_CASE("a DiffSinger singer without a languages file lists the languages of its dsdict files") {
+    const TemporaryFolder folder;
+    folder.write("voice/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: v\n");
+    folder.write("voice/dsdur/dsconfig.yaml", "linguistic: linguistic.onnx\ndur: dur.onnx\n");
+    folder.write("voice/dsdur/dsdict.yaml", "symbols: []\n");
+    folder.write("voice/dsdur/dsdict-ja.yaml", "symbols: []\n");
+    folder.write("voice/dsdur/dsdict-en.yaml", "symbols: []\n");
+    folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    CHECK(openDiffSinger(folder.path / "voice", folder.path)->languages() == std::vector<std::string>{"en", "ja"});
+}
+
+TEST_CASE("a DiffSinger singer lists the speakers of its acoustic model by name") {
+    const TemporaryFolder folder;
+    folder.write("voice/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: v\nspeakers:\n- emb/Root\n- emb/Nectar\n");
+    folder.write("voice/dsdur/dsconfig.yaml", "linguistic: linguistic.onnx\ndur: dur.onnx\n");
+    folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    CHECK(openDiffSinger(folder.path / "voice", folder.path)->speakers() == std::vector<std::string>{"Root", "Nectar"});
+}
+
+TEST_CASE("a speaker's embedding is the one its name picks, the first for no name, and an unknown name throws") {
+    const TemporaryFolder folder;
+    const auto embedding = [](float value) {
+        std::string bytes(sizeof value, '\0');
+        std::memcpy(bytes.data(), &value, sizeof value);
+        return bytes;
+    };
+    folder.write("voice/emb/Root.emb", embedding(1.0F));
+    folder.write("voice/emb/Nectar.emb", embedding(2.0F));
+    ModelConfig config;
+    config.folder = folder.path / "voice";
+    config.hiddenSize = 1;
+    config.speakers = {"emb/Root", "emb/Nectar"};
+    CHECK(readSpeakerEmbedding(config, "").value() == std::vector<float>{1.0F});
+    CHECK(readSpeakerEmbedding(config, "Nectar").value() == std::vector<float>{2.0F});
+    CHECK_THROWS_WITH(readSpeakerEmbedding(config, "Zed"), ContainsSubstring("no speaker Zed"));
+    config.speakers.clear();
+    CHECK_FALSE(readSpeakerEmbedding(config, "Nectar"));
+}
+
+TEST_CASE("a DiffSinger singer lists only the speakers every model that has speakers has") {
+    const TemporaryFolder folder;
+    folder.write("voice/dsconfig.yaml",
+                 "acoustic: acoustic.onnx\nvocoder: v\nspeakers:\n- emb/Root\n- emb/Nectar\n- emb/Fragrance\n");
+    folder.write("voice/dsdur/dsconfig.yaml",
+                 "linguistic: linguistic.onnx\ndur: dur.onnx\nspeakers:\n- emb/Nectar\n- emb/Root\n");
+    folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    CHECK(openDiffSinger(folder.path / "voice", folder.path)->speakers() == std::vector<std::string>{"Root", "Nectar"});
+}
+
+TEST_CASE("a DiffSinger singer takes the expression fields its acoustic config turns on") {
+    const TemporaryFolder folder;
+    folder.write("voice/dsconfig.yaml",
+                 "acoustic: acoustic.onnx\nvocoder: v\nuse_key_shift_embed: true\nuse_speed_embed: true\n"
+                 "use_energy_embed: false\nuse_tension_embed: true\n"
+                 "augmentation_args:\n  random_pitch_shifting:\n    range:\n    - -20.0\n    - 20.0\n");
+    folder.write("voice/dsdur/dsconfig.yaml", "linguistic: linguistic.onnx\ndur: dur.onnx\n");
+    folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    CHECK(openDiffSinger(folder.path / "voice", folder.path)->expressionFields() ==
+          std::vector<std::string>{"gender", "velocity", "tension"});
+}
+
+TEST_CASE("a DiffSinger singer takes no gender without the key shift range its acoustic model was trained with") {
+    const TemporaryFolder folder;
+    folder.write("voice/dsconfig.yaml",
+                 "acoustic: acoustic.onnx\nvocoder: v\nuse_key_shift_embed: true\nuse_speed_embed: true\n");
+    folder.write("voice/dsdur/dsconfig.yaml", "linguistic: linguistic.onnx\ndur: dur.onnx\n");
+    folder.write("voice/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    CHECK(openDiffSinger(folder.path / "voice", folder.path)->expressionFields() ==
+          std::vector<std::string>{"velocity"});
+}
+
+TEST_CASE("English words use CMUdict for English and for a voice with no language list, and no other language does") {
+    CHECK(cmudictFor("en") == &bundledCmuDict());
+    CHECK(cmudictFor("") == &bundledCmuDict());
+    CHECK(cmudictFor("ja") == nullptr);
+}
+
+TEST_CASE("an empty speaker is the first speaker every model lists, whatever order each lists its own") {
+    CHECK(resolvedSpeaker({"Root", "Nectar"}, "") == "Root");
+    CHECK(resolvedSpeaker({"Root", "Nectar"}, "Nectar") == "Nectar");
+    CHECK(resolvedSpeaker({}, "").empty());
 }

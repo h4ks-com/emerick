@@ -19,10 +19,13 @@ inline constexpr app::ActionKeys kPhrasesAction{"vocal.phrases", "List vocal phr
 
 [[nodiscard]] inline bool isVocal(const model::Track& track) { return track.kind == kVocalKind; }
 
-// What a vocal track keeps in its data: the id of the voice that sings it and an optional language code.
+// What a vocal track keeps in its data: the id of the voice that sings it, an optional language code and speaker, and
+// the expression values that differ from their defaults.
 struct VocalSettings {
     std::string voice;
     std::string language;
+    std::string speaker;
+    Expression expression;
 };
 
 [[nodiscard]] VocalSettings settingsOf(const model::Track& track);

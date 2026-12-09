@@ -43,11 +43,18 @@ struct PhraseStatus {
     std::string error;
 };
 
+// What a voice takes in a phrase: the language codes it sings, the speaker names it sings as and the names of the
+// Expression fields it uses, each empty when it takes none.
+struct VoiceChoices {
+    std::vector<std::string> languages;
+    std::vector<std::string> speakers;
+    std::vector<std::string> expressionFields;
+};
+
 struct TrackStatus {
     // Why the track has no voice that sings, naming the fix; empty when it has one.
     std::string voiceError;
-    // The language codes the voice sings, empty when it takes none.
-    std::vector<std::string> languages;
+    VoiceChoices choices;
     std::vector<PhraseStatus> phrases;
 
     // Whether a phrase still waits for its render.
@@ -76,6 +83,10 @@ public:
     // Forgets the failures of the track's phrases, so they render again at the next sync.
     void retry(const model::Track& track);
     [[nodiscard]] TrackStatus status(const model::Track& track);
+    // What the voice takes in a phrase. Throws AppError when the voice cannot sing.
+    [[nodiscard]] VoiceChoices choicesOf(const app::Voice& voice);
+    // The same, or nothing when the voice cannot sing.
+    [[nodiscard]] std::optional<VoiceChoices> tryChoicesOf(const app::Voice& voice);
     // Whether a phrase of the track still waits for its render.
     [[nodiscard]] bool rendering(const model::Track& track);
     // An audio track playing each phrase's render, the guide while it waits for one, and nothing for a phrase that
@@ -87,7 +98,7 @@ private:
     struct VoiceSinger {
         std::shared_ptr<Singer> singer;
         std::string version;
-        std::vector<std::string> languages;
+        VoiceChoices choices;
         std::string error;
     };
     struct Job {
@@ -98,6 +109,7 @@ private:
 
     // The singer of the track's voice, or null with the reason it has none in error.
     const VoiceSinger* singerOf(const model::Track& track, std::string& error);
+    const VoiceSinger& singerFor(const app::Voice& voice);
     [[nodiscard]] TrackStatus statusAt(const model::Track& track, const core::TempoMap& tempo);
     // We call it with mutex_ held.
     [[nodiscard]] PhraseState stateOf(const std::string& key);

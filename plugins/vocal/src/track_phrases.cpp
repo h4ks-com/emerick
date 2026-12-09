@@ -54,11 +54,21 @@ VocalSettings settingsOf(const model::Track& track) {
     if (!track.data.is_object()) {
         return {};
     }
-    return {.voice = track.data.value("voice", std::string{}), .language = track.data.value("language", std::string{})};
+    return {.voice = track.data.value("voice", std::string{}),
+            .language = track.data.value("language", std::string{}),
+            .speaker = track.data.value("speaker", std::string{}),
+            .expression = expressionFromJson(track.data.value("expression", app::Json::object()))};
 }
 
 app::Json settingsJson(const VocalSettings& settings) {
-    return {{"voice", settings.voice}, {"language", settings.language}};
+    app::Json json{{"voice", settings.voice}, {"language", settings.language}};
+    if (!settings.speaker.empty()) {
+        json["speaker"] = settings.speaker;
+    }
+    if (const app::Json expression = expressionJson(settings.expression, true); !expression.empty()) {
+        json["expression"] = expression;
+    }
+    return json;
 }
 
 std::vector<PitchPoint> pitchPointsOf(const model::MidiClip& clip) {
@@ -121,7 +131,7 @@ std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::Tem
                                                       .length = tempo.ticksToSeconds(midi.start + end) - start,
                                                       .pitch = note.pitch,
                                                       .lyric = note.lyric,
-                                                      .phonemes = {}});
+                                                      .phonemes = spelledPhonemes(note.lyric)});
                                  }
                                  if (std::vector<PitchPoint> points = pitchPointsOf(midi); !points.empty()) {
                                      curves.push_back(
@@ -134,6 +144,8 @@ std::vector<TrackPhrase> trackPhrases(const model::Track& track, const core::Tem
     return splitPhrases(std::move(notes)) | std::views::transform([&](TimedPhrase& timed) {
                timed.phrase.pitchOffset = curves.empty() ? std::vector<double>{} : pitchOffset(curves, timed, tempo);
                timed.phrase.language = settings.language;
+               timed.phrase.speaker = settings.speaker;
+               timed.phrase.expression = settings.expression;
                timed.phrase.sampleRate = sampleRate;
                const core::Ticks endTick = tempo.secondsToTicks(timed.start + timed.phrase.length);
                return TrackPhrase{.phrase = std::move(timed.phrase),

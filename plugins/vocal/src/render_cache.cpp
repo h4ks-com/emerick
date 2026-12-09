@@ -41,6 +41,8 @@ Json phraseJson(const Phrase& phrase) {
             {"length", phrase.length},
             {"pitchOffset", phrase.pitchOffset},
             {"language", phrase.language},
+            {"speaker", phrase.speaker},
+            {"expression", expressionJson(phrase.expression, false)},
             {"sampleRate", phrase.sampleRate}};
 }
 

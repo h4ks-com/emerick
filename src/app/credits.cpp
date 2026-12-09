@@ -44,6 +44,13 @@ Json grooveMidiCredit() {
             {"url", "https://magenta.tensorflow.org/datasets/groove"}};
 }
 
+Json cmuDictCredit() {
+    return {{"name", "CMU Pronouncing Dictionary"},
+            {"author", "Carnegie Mellon University"},
+            {"license", "BSD-style, CMU"},
+            {"url", "https://github.com/cmusphinx/cmudict"}};
+}
+
 Json stateJson(const model::PluginSlot& slot) {
     return Json::parse(slot.state.begin(), slot.state.end(), nullptr, false);
 }
@@ -211,8 +218,8 @@ void registerCreditActions(Registry& registry, ProjectController& controller, co
              "Writes every sound Emerick can play as JSON to path, or returns it without path: libraries as "
              "library.list lists them with their programs and General MIDI mappings, plugins as plugins.list lists "
              "them with the license of the ones Emerick ships, the DX7 cartridges Emerick ships with their credits, "
-             "the General MIDI soundFont's credit, and the credit of the Groove MIDI Dataset, whose patterns the "
-             "Drummer plays.",
+             "the General MIDI soundFont's credit, the credit of the Groove MIDI Dataset, whose patterns the "
+             "Drummer plays, and the credit of the CMU Pronouncing Dictionary, which singers read English words from.",
          .aliases = {"export credits", "export libraries", "sound list"},
          .category = "Export",
          .schema = {{"properties", {{"path", {{"type", "string"}, {"description", "the .json file to write"}}}}}},
@@ -222,7 +229,8 @@ void registerCreditActions(Registry& registry, ProjectController& controller, co
                                {"plugins", registry.run("plugins.list").at("plugins")},
                                {"cartridges", shippedCartridgeCredits()},
                                {"soundFont", generalUserCredit()},
-                               {"drumPatterns", grooveMidiCredit()}};
+                               {"drumPatterns", grooveMidiCredit()},
+                               {"pronunciations", cmuDictCredit()}};
                  const std::optional<std::string> path = optionalParam<std::string>(params, "path");
                  if (!path) {
                      return exported;

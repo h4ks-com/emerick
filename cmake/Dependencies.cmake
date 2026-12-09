@@ -269,6 +269,11 @@ FetchContent_Declare(dexed_cartridges
     URL https://raw.githubusercontent.com/asb2m10/dexed/v1.0.1/assets/builtin_pgm.zip
     URL_HASH SHA256=6ab2487b1e76f58ba748858ecf0867b7cc91708cfc46a0dcec6f2922bf9cbb8d)
 FetchContent_MakeAvailable(dexed_cartridges)
+# We keep CMU's BSD-style license beside the dictionary it covers.
+FetchContent_Declare(cmudict
+    GIT_REPOSITORY https://github.com/cmusphinx/cmudict.git
+    GIT_TAG 74790861f652b15e4ac49015a90074ad62a27690)
+FetchContent_MakeAvailable(cmudict)
 file(GLOB lua_sources ${lua_SOURCE_DIR}/*.c)
 list(REMOVE_ITEM lua_sources ${lua_SOURCE_DIR}/lua.c ${lua_SOURCE_DIR}/ltests.c ${lua_SOURCE_DIR}/onelua.c)
 add_library(lua54 STATIC ${lua_sources})

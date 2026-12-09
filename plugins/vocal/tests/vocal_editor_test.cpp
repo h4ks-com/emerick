@@ -70,6 +70,18 @@ TEST_CASE("lyrics split at spaces, and a hyphenated word sings whole on its firs
     CHECK(vocal::lyricsOf(" -- ").empty());
 }
 
+TEST_CASE("a bracketed group of phonemes stays one lyric, hyphens and spaces included") {
+    CHECK(vocal::lyricsOf("la [hh ow l d] hel-lo [en/aa-n]") ==
+          std::vector<std::string>{"la", "[hh ow l d]", "hello", "+", "[en/aa-n]"});
+}
+
+TEST_CASE("type lyrics writes a bracketed group of phonemes onto one note") {
+    EditorRig rig;
+    rig.addNotes({{0, 60, ""}, {kBeat, 62, ""}});
+    rig.run("vocal.setLyrics", {{"clip", rig.added.at("clip")}, {"text", "[hh ow l d] on"}});
+    CHECK(rig.lyrics() == std::vector<std::string>{"[hh ow l d]", "on"});
+}
+
 TEST_CASE("type lyrics writes the words onto the clip's notes in time order as one undo step") {
     EditorRig rig;
     rig.addNotes({{2 * kBeat, 60, ""}, {0, 64, ""}, {kBeat, 62, ""}});

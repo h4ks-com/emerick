@@ -3,10 +3,14 @@
 #include <atomic>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "emerick/core/words.hpp"
+#include "emerick/vocal/expression.hpp"
 
 namespace emerick::vocal {
 
@@ -30,6 +34,16 @@ struct SungNote {
 // A lyric that continues the word of the note before: "+" and its variants, or "-".
 [[nodiscard]] inline bool continuesWord(std::string_view lyric) { return lyric.starts_with('+') || lyric == "-"; }
 
+// The phonemes a lyric spells in brackets, such as "[hh ow l d]", or none for any other lyric.
+[[nodiscard]] inline std::vector<std::string> spelledPhonemes(std::string_view lyric) {
+    if (!lyric.starts_with('[') || !lyric.ends_with(']')) {
+        return {};
+    }
+    return core::words(lyric.substr(1, lyric.size() - 2)) |
+           std::views::transform([](std::string_view phoneme) { return std::string{phoneme}; }) |
+           std::ranges::to<std::vector>();
+}
+
 struct Phrase {
     // Sorted by start, and no two overlap.
     std::vector<SungNote> notes;
@@ -40,6 +54,9 @@ struct Phrase {
     std::vector<double> pitchOffset;
     // A language code such as "en" or "ja"; empty sings the voice's default.
     std::string language;
+    // The speaker of the voice that sings; empty sings its first.
+    std::string speaker;
+    Expression expression;
     int sampleRate = 44100;
 
     bool operator==(const Phrase&) const = default;
@@ -83,6 +100,10 @@ public:
     [[nodiscard]] virtual std::string version() const = 0;
     // The language codes a phrase may ask for, sorted; empty when the voice sings whatever its lyrics spell.
     [[nodiscard]] virtual std::vector<std::string> languages() const { return {}; }
+    // The speaker names a phrase may ask for; empty when the voice has one voice.
+    [[nodiscard]] virtual std::vector<std::string> speakers() const { return {}; }
+    // The names of the Expression fields the voice takes; a phrase's other fields change nothing.
+    [[nodiscard]] virtual std::vector<std::string> expressionFields() const { return {}; }
 };
 
 }  // namespace emerick::vocal

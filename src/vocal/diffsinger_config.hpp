@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -34,6 +36,10 @@ struct ModelConfig {
     std::string pitch;
     std::string variance;
     std::vector<std::string> speakers;
+    // The names of the Expression fields its use_*_embed flags turn on.
+    std::vector<std::string> expressionFields;
+    // The semitones its augmentation_args.random_pitch_shifting.range lists, lowest then highest.
+    std::array<double, 2> keyShiftRange{};
     int hiddenSize = 256;
     // Steps out of 1000, or from 0 to 1 for a model that takes sampling steps.
     double maxDepth = 0.0;
@@ -54,7 +60,22 @@ struct VocoderConfig {
 [[nodiscard]] PhonemeTokens readPhonemeTokens(const std::filesystem::path& file);
 // The ids of a languages.json, or none without a file.
 [[nodiscard]] PhonemeTokens readLanguageIds(const ModelConfig& config);
-// The embedding of the config's first speaker, hiddenSize floats, or nothing for a single speaker model.
-[[nodiscard]] std::optional<std::vector<float>> readSpeakerEmbedding(const ModelConfig& config);
+// The names of the config's speakers, the last part of each path it lists.
+[[nodiscard]] std::vector<std::string> speakerNames(const ModelConfig& config);
+// The dictionary file of a language in folder, or the one for every language when language is empty.
+[[nodiscard]] std::filesystem::path dictionaryFile(const std::filesystem::path& folder, const std::string& language);
+// The codes of the dsdict-<code>.yaml files in folder, sorted.
+[[nodiscard]] std::vector<std::string> dictionaryLanguages(const std::filesystem::path& folder);
+// The speaker a phrase sings as: asked, or for an empty name the first of the shared speakers, which every model
+// agrees on whatever order it lists its own in.
+[[nodiscard]] inline std::string resolvedSpeaker(const std::vector<std::string>& shared, const std::string& asked) {
+    return asked.empty() && !shared.empty() ? shared.front() : asked;
+}
+// The speaker names every config that lists speakers has, in the order of the first.
+[[nodiscard]] std::vector<std::string> sharedSpeakers(std::span<const ModelConfig* const> configs);
+// The embedding of the named speaker, or of the first one for an empty name, hiddenSize floats, or nothing for a
+// single speaker model. Throws SingError for a name the config lacks.
+[[nodiscard]] std::optional<std::vector<float>> readSpeakerEmbedding(const ModelConfig& config,
+                                                                     const std::string& speaker);
 
 }  // namespace emerick::vocal

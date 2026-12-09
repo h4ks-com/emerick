@@ -18,6 +18,22 @@
 
 namespace emerick::vocal {
 
+namespace {
+
+// A voice ignores the speaker and expression it does not take, so those must not change its render key.
+void limitToChoices(Phrase& phrase, const VoiceChoices& choices) {
+    if (choices.speakers.empty()) {
+        phrase.speaker.clear();
+    }
+    for (const ExpressionField& field : kExpressionFields) {
+        if (!std::ranges::contains(choices.expressionFields, field.name)) {
+            phrase.expression.*field.member = field.standard;
+        }
+    }
+}
+
+}  // namespace
+
 Renders::Renders(app::ProjectController& controller, const app::Voices& voices, SingerFactory factory,
                  std::filesystem::path folder)
     : controller_(controller),
@@ -52,27 +68,47 @@ const Renders::VoiceSinger* Renders::singerOf(const model::Track& track, std::st
         error = "Install the voice " + settings.voice + " or choose another voice for " + track.name;
         return nullptr;
     }
-    auto found = singers_.find(voice->id);
+    const VoiceSinger& made = singerFor(*voice);
+    if (!made.error.empty()) {
+        error = "Choose another voice for " + track.name + ", " + voice->name + " cannot sing: " + made.error;
+        return nullptr;
+    }
+    return &made;
+}
+
+const Renders::VoiceSinger& Renders::singerFor(const app::Voice& voice) {
+    auto found = singers_.find(voice.id);
     if (found == singers_.end()) {
         VoiceSinger made;
         try {
-            made.singer = factory_(*voice);
-            std::vector<std::filesystem::path> folders{voice->folder};
-            if (!voice->vocoder.empty()) {
-                folders.push_back(app::vocoderFolder(voices_.folder()) / voice->vocoder);
+            made.singer = factory_(voice);
+            std::vector<std::filesystem::path> folders{voice.folder};
+            if (!voice.vocoder.empty()) {
+                folders.push_back(app::vocoderFolder(voices_.folder()) / voice.vocoder);
             }
             made.version = made.singer->version() + "\n" + folderStamp(folders);
-            made.languages = made.singer->languages();
+            made.choices = {.languages = made.singer->languages(),
+                            .speakers = made.singer->speakers(),
+                            .expressionFields = made.singer->expressionFields()};
         } catch (const SingError& failed) {
             made.error = failed.what();
         }
-        found = singers_.emplace(voice->id, std::move(made)).first;
+        found = singers_.emplace(voice.id, std::move(made)).first;
     }
-    if (!found->second.error.empty()) {
-        error = "Choose another voice for " + track.name + ", " + voice->name + " cannot sing: " + found->second.error;
-        return nullptr;
+    return found->second;
+}
+
+VoiceChoices Renders::choicesOf(const app::Voice& voice) {
+    const VoiceSinger& made = singerFor(voice);
+    if (!made.error.empty()) {
+        throw app::AppError(voice.name + " cannot sing: " + made.error);
     }
-    return &found->second;
+    return made.choices;
+}
+
+std::optional<VoiceChoices> Renders::tryChoicesOf(const app::Voice& voice) {
+    const VoiceSinger& made = singerFor(voice);
+    return made.error.empty() ? std::optional{made.choices} : std::nullopt;
 }
 
 PhraseState Renders::stateOf(const std::string& key) {
@@ -101,6 +137,7 @@ void Renders::sync() {
         }
         const std::string voice = settingsOf(track).voice;
         for (TrackPhrase& phrase : trackPhrases(track, document.tempo, rate)) {
+            limitToChoices(phrase.phrase, singer->choices);
             const std::string key = renderKey(voice, singer->version, phrase.phrase);
             wanted.try_emplace(
                 key, Job{.phrase = std::move(phrase.phrase), .start = phrase.start, .singer = singer->singer});
@@ -135,12 +172,13 @@ TrackStatus Renders::statusAt(const model::Track& track, const core::TempoMap& t
     TrackStatus result;
     const VoiceSinger* singer = singerOf(track, result.voiceError);
     if (singer != nullptr) {
-        result.languages = singer->languages;
+        result.choices = singer->choices;
     }
     const std::string voice = settingsOf(track).voice;
     for (TrackPhrase& phrase : trackPhrases(track, tempo, static_cast<int>(controller_.sampleRate()))) {
         PhraseStatus status{.phrase = std::move(phrase), .key = {}, .state = PhraseState::guide, .error = {}};
         if (singer != nullptr) {
+            limitToChoices(status.phrase.phrase, singer->choices);
             status.key = renderKey(voice, singer->version, status.phrase.phrase);
             const std::scoped_lock lock(mutex_);
             status.state = stateOf(status.key);

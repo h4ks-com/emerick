@@ -1,11 +1,15 @@
 #include "emerick/vocal/diffsinger_phonemizer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <ranges>
+#include <string_view>
 #include <utility>
 
+#include "cmudict.hpp"
+#include "emerick/core/fuzzy.hpp"
 #include "kana.hpp"
 
 namespace emerick::vocal {
@@ -27,11 +31,40 @@ std::optional<std::string> knownPhoneme(const std::string& phoneme, const Lexico
     return std::nullopt;
 }
 
-std::string lowerCase(std::string text) {
-    std::ranges::transform(text, text.begin(), [](char letter) {
-        return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
-    });
-    return text;
+constexpr std::array<std::pair<std::string_view, std::string_view>, 3> kCloseEquivalents{{
+    {"ah", "ax"},
+    {"ax", "ah"},
+    {"dx", "d"},
+}};
+
+std::string dictionaryWord(const std::string& lyric) {
+    const auto inWord = [](char letter) { return letter >= 'a' && letter <= 'z'; };
+    const std::string lower = core::toLower(lyric);
+    const auto first = std::ranges::find_if(lower, inWord);
+    const auto last = std::ranges::find_if(lower | std::views::reverse, inWord).base();
+    return first < last ? std::string(first, last) : std::string{};
+}
+
+std::optional<std::vector<std::string>> cmudictPhonemes(const std::string& lyric, const Lexicon& lexicon) {
+    if (lexicon.cmudict == nullptr) {
+        return std::nullopt;
+    }
+    const std::optional<std::vector<std::string>> arpabet = lexicon.cmudict->find(dictionaryWord(lyric));
+    if (!arpabet) {
+        return std::nullopt;
+    }
+    return *arpabet | std::views::transform([&](const std::string& phoneme) {
+        std::optional<std::string> known = knownPhoneme(phoneme, lexicon);
+        for (const auto& [name, equivalent] : kCloseEquivalents) {
+            if (!known && name == phoneme) {
+                known = knownPhoneme(std::string{equivalent}, lexicon);
+            }
+        }
+        if (!known) {
+            throw SingError("the voice cannot sing the phoneme \"" + phoneme + "\" of the word \"" + lyric + "\"");
+        }
+        return *std::move(known);
+    }) | std::ranges::to<std::vector>();
 }
 
 std::string languageName(const Lexicon& lexicon) {
@@ -69,7 +102,7 @@ std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexic
     const auto& words = lexicon.dictionary->words;
     auto found = words.find(note.lyric);
     if (found == words.end()) {
-        found = words.find(lowerCase(note.lyric));
+        found = words.find(core::toLower(note.lyric));
     }
     if (found == words.end()) {
         if (const std::optional<std::string> romaji = romajiOf(note.lyric)) {
@@ -87,8 +120,11 @@ std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexic
     if (const std::optional<std::string> phoneme = knownPhoneme(note.lyric, lexicon)) {
         return {*phoneme};
     }
+    if (std::optional<std::vector<std::string>> phonemes = cmudictPhonemes(note.lyric, lexicon)) {
+        return *std::move(phonemes);
+    }
     throw SingError("the word \"" + note.lyric + "\" is not in " + languageName(lexicon) +
-                    " dictionary; spell its phonemes on the note");
+                    " dictionary; spell its phonemes in brackets on the note, such as [hh ow l d]");
 }
 
 std::vector<std::vector<std::string>> splitWord(const std::vector<std::string>& phonemes, std::size_t noteCount,

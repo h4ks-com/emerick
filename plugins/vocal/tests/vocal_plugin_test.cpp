@@ -1,5 +1,6 @@
 #include <QObject>
 #include <QTimer>
+#include <algorithm>
 #include <atomic>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -58,7 +59,8 @@ struct SingerLog {
 
 class FakeSinger final : public vocal::Singer {
 public:
-    explicit FakeSinger(std::shared_ptr<SingerLog> log) : log_(std::move(log)) {}
+    // A plain voice lists no languages and takes no expression.
+    FakeSinger(std::shared_ptr<SingerLog> log, bool plain) : log_(std::move(log)), plain_(plain) {}
 
     [[nodiscard]] std::optional<vocal::SungPhrase> sing(const vocal::Phrase& phrase,
                                                         const std::atomic<bool>& stop) override {
@@ -82,10 +84,17 @@ public:
     }
 
     [[nodiscard]] std::string version() const override { return "fake-1"; }
-    [[nodiscard]] std::vector<std::string> languages() const override { return {"en", "ja"}; }
+    [[nodiscard]] std::vector<std::string> languages() const override {
+        return plain_ ? std::vector<std::string>{} : std::vector<std::string>{"en", "ja"};
+    }
+    [[nodiscard]] std::vector<std::string> speakers() const override { return {"Root", "Nectar"}; }
+    [[nodiscard]] std::vector<std::string> expressionFields() const override {
+        return plain_ ? std::vector<std::string>{} : std::vector<std::string>{"gender", "velocity", "energy"};
+    }
 
 private:
     std::shared_ptr<SingerLog> log_;
+    bool plain_;
 };
 
 struct VocalRig : app::test::ProjectRig {
@@ -96,14 +105,16 @@ struct VocalRig : app::test::ProjectRig {
     explicit VocalRig(std::optional<std::filesystem::path> cache = std::nullopt) {
         std::filesystem::create_directories(path("voices") / "teto");
         std::ofstream(path("voices") / "teto" / "oto.ini") << "a.wav=a,0,0,0,0,0\n";
+        std::filesystem::create_directories(path("voices") / "zeta");
+        std::ofstream(path("voices") / "zeta" / "oto.ini") << "a.wav=a,0,0,0,0,0\n";
         voices = app::registerVoices(registry, nav, path("voices"));
         renders = vocal::registerWith(
             registry, *controller, nav, *voices,
-            [log = log](const app::Voice&) {
+            [log = log](const app::Voice& voice) {
                 if (!log->voiceFailure.empty()) {
                     throw vocal::SingError(log->voiceFailure);
                 }
-                return std::make_unique<FakeSinger>(log);
+                return std::make_unique<FakeSinger>(log, voice.id == "zeta");
             },
             cache.value_or(path("vocal")));
     }
@@ -375,4 +386,136 @@ TEST_CASE("project.waitReady and exports wait for every phrase to render") {
                                         [](model::Track& track) { track.data["voice"] = ""; });
     CHECK_THROWS_WITH(rig.run("export.mix", {{"path", rig.path("mix.wav").string()}}),
                       ContainsSubstring("Choose a voice"));
+}
+
+TEST_CASE("a lyric in brackets sings exactly the phonemes it spells") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    rig.addNotes(added.at("clip"), {{0, 60, "[hh ow  l d]"}, {2, 62, "hold"}});
+    REQUIRE(processUntil([&] { return rig.log->callCount() == 2; }));
+    const std::scoped_lock lock(rig.log->mutex);
+    const auto spelled = std::ranges::find_if(
+        rig.log->calls, [](const vocal::Phrase& phrase) { return phrase.notes.front().lyric == "[hh ow  l d]"; });
+    const auto plain = std::ranges::find_if(
+        rig.log->calls, [](const vocal::Phrase& phrase) { return phrase.notes.front().lyric == "hold"; });
+    REQUIRE(spelled != rig.log->calls.end());
+    REQUIRE(plain != rig.log->calls.end());
+    CHECK(spelled->notes.front().phonemes == std::vector<std::string>{"hh", "ow", "l", "d"});
+    CHECK(plain->notes.front().phonemes.empty());
+}
+
+TEST_CASE("a vocal track sings as the speaker and with the expression set on its voice") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    rig.addNotes(added.at("clip"), {{0, 60, "la"}});
+    const Json set = rig.run("vocal.setVoice", {{"track", added.at("track")},
+                                                {"voice", "teto"},
+                                                {"speaker", "Nectar"},
+                                                {"gender", 25},
+                                                {"energy", -30}})
+                         .at("tracks")
+                         .at(0);
+    CHECK(set.at("speaker") == "Nectar");
+    CHECK(set.at("speakers") == Json::array({"Root", "Nectar"}));
+    CHECK(set.at("expression") == Json{{"gender", 25.0}, {"energy", -30.0}});
+    CHECK(set.at("expressionFields") == Json::array({"gender", "velocity", "energy"}));
+    REQUIRE(processUntil([&] {
+        const std::scoped_lock lock(rig.log->mutex);
+        return std::ranges::any_of(rig.log->calls,
+                                   [](const vocal::Phrase& phrase) { return phrase.speaker == "Nectar"; });
+    }));
+    {
+        const std::scoped_lock lock(rig.log->mutex);
+        const vocal::Phrase& sung = rig.log->calls.back();
+        CHECK(sung.speaker == "Nectar");
+        CHECK(sung.expression.gender == 25.0);
+        CHECK(sung.expression.energy == -30.0);
+        CHECK(sung.expression.velocity == 100.0);
+    }
+}
+
+TEST_CASE("setting the voice names speakers and languages as the voice spells them, and refuses the others") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    const auto setVoice = [&](Json params) {
+        params["track"] = added.at("track");
+        params["voice"] = "teto";
+        return rig.run("vocal.setVoice", params).at("tracks").at(0);
+    };
+    const Json set = setVoice({{"speaker", "nectar"}, {"language", "EN"}});
+    CHECK(set.at("speaker") == "Nectar");
+    CHECK(set.at("language") == "en");
+    CHECK_THROWS_WITH(setVoice({{"speaker", "Zed"}}), ContainsSubstring("Root, Nectar"));
+    CHECK_THROWS_WITH(setVoice({{"language", "xx"}}), ContainsSubstring("en, ja"));
+    CHECK(rig.status(added.at("track")).at("speaker") == "Nectar");
+}
+
+TEST_CASE("setting another voice clears the speaker, and setting the same voice keeps it") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "teto"}, {"speaker", "Nectar"}});
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "teto"}, {"gender", 25}});
+    CHECK(rig.status(added.at("track")).at("speaker") == "Nectar");
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "zeta"}});
+    CHECK(rig.status(added.at("track")).at("speaker") == "");
+}
+
+TEST_CASE("setting an expression value out of its range, or one the voice does not take, is refused") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    const auto setVoice = [&](Json params) {
+        params["track"] = added.at("track");
+        params["voice"] = "teto";
+        return rig.run("vocal.setVoice", params);
+    };
+    CHECK_THROWS_WITH(setVoice({{"gender", 500}}), ContainsSubstring("gender") && ContainsSubstring("-100 to 100"));
+    CHECK_THROWS_WITH(setVoice({{"velocity", 201}}), ContainsSubstring("velocity"));
+    CHECK_THROWS_WITH(setVoice({{"voicing", -1}}), ContainsSubstring("voicing"));
+    CHECK_THROWS_WITH(setVoice({{"tension", 1}}),
+                      ContainsSubstring("does not take tension") && ContainsSubstring("gender, velocity, energy"));
+    CHECK(rig.track(added.at("track")).data.value("expression", Json::object()).empty());
+}
+
+TEST_CASE(
+    "a speaker or expression change renders again, an unchanged project keeps its render, and a value the voice "
+    "ignores changes nothing") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    rig.addNotes(added.at("clip"), {{0, 60, "la"}});
+    const auto key = [&] { return rig.renders->status(rig.track(added.at("track"))).phrases.at(0).key; };
+    const std::string original = key();
+    CHECK(key() == original);
+
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "teto"}, {"speaker", "Nectar"}});
+    const std::string nectar = key();
+    CHECK(nectar != original);
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "teto"}, {"energy", -30}});
+    const std::string quieter = key();
+    CHECK(quieter != nectar);
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "teto"}, {"energy", 0}});
+    CHECK(key() == nectar);
+
+    rig.controller->project().editTrack(model::TrackId{added.at("track").get<std::string>()}, "ignored value",
+                                        [](model::Track& track) { track.data["expression"] = {{"tension", 5.0}}; });
+    CHECK(key() == nectar);
+}
+
+TEST_CASE("setting another voice drops the language and expression it lacks, unless the call sets a language") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    const auto setVoice = [&](const std::string& voice, Json params) {
+        params["track"] = added.at("track");
+        params["voice"] = voice;
+        return rig.run("vocal.setVoice", params).at("tracks").at(0);
+    };
+    setVoice("teto", {{"language", "ja"}, {"gender", 25}, {"energy", -30}, {"speaker", "Nectar"}});
+
+    const Json plain = setVoice("zeta", Json::object());
+    CHECK(plain.at("language") == "");
+    CHECK(plain.at("speaker") == "");
+    CHECK(plain.at("expression").empty());
+
+    const Json rich = setVoice("teto", {{"language", "ja"}});
+    CHECK(rich.at("language") == "ja");
+    CHECK(rich.at("expression").empty());
 }

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <expected>
 #include <format>
 #include <optional>
 #include <ranges>
@@ -18,6 +19,7 @@
 #include "emerick/app/params.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/variant.hpp"
+#include "emerick/core/join.hpp"
 #include "emerick/vocal/pitch_line.hpp"
 #include "render_cache.hpp"
 
@@ -90,7 +92,11 @@ Json trackStatusJson(Renders& renders, const model::Track& track) {
                 {"name", track.name},
                 {"voice", settings.voice},
                 {"language", settings.language},
-                {"languages", status.languages},
+                {"languages", status.choices.languages},
+                {"speaker", settings.speaker},
+                {"speakers", status.choices.speakers},
+                {"expression", expressionJson(settings.expression, true)},
+                {"expressionFields", status.choices.expressionFields},
                 {"ready", count(PhraseState::ready)},
                 {"failed", count(PhraseState::failed)},
                 {"total", status.phrases.size()},
@@ -156,7 +162,9 @@ Json addVocal(const app::Registry& registry, app::ProjectController& controller,
     track.color = static_cast<int>(document.tracks.size() % app::kTrackColors);
     track.audioOut = app::newTrackOutput(registry, controller);
     const VocalSettings settings{.voice = voices.installed().empty() ? std::string{} : voices.installed().front().id,
-                                 .language = {}};
+                                 .language = {},
+                                 .speaker = {},
+                                 .expression = {}};
     track.data = settingsJson(settings);
     model::MidiClip clip;
     clip.start = barAtOrBefore(controller.positionTicks(), document.tempo);
@@ -175,16 +183,102 @@ Json addVocal(const app::Registry& registry, app::ProjectController& controller,
                                                : "Write notes with lyrics in the new clip"}};
 }
 
+std::string canonicalChoice(std::string_view kind, const std::string& text, const std::vector<std::string>& choices) {
+    const std::vector<std::string_view> names =
+        choices | std::views::transform([](const std::string& choice) { return std::string_view{choice}; }) |
+        std::ranges::to<std::vector>();
+    return choices.at(app::choiceIndex(kind, names, text, "use one of " + core::join(choices, ", ")));
+}
+
+bool asksForExpression(const Json& params) {
+    return std::ranges::any_of(kExpressionFields,
+                               [&](const ExpressionField& field) { return params.contains(std::string{field.name}); });
+}
+
+// The settings without the language the voice does not list and the expression values it does not take.
+VocalSettings withoutWhatVoiceLacks(VocalSettings settings, const VoiceChoices& choices) {
+    if (!std::ranges::contains(choices.languages, settings.language)) {
+        settings.language.clear();
+    }
+    for (const ExpressionField& field : kExpressionFields) {
+        if (!std::ranges::contains(choices.expressionFields, field.name)) {
+            settings.expression.*field.member = field.standard;
+        }
+    }
+    return settings;
+}
+
+// The settings of the track with the voice and what params change, checked against what the voice takes.
+VocalSettings requestedSettings(Renders& renders, const app::Voice& voice, VocalSettings settings, const Json& params) {
+    if (settings.voice != voice.id) {
+        settings.speaker.clear();
+        if (const std::optional<VoiceChoices> choices = renders.tryChoicesOf(voice)) {
+            settings = withoutWhatVoiceLacks(std::move(settings), *choices);
+        }
+    }
+    settings.voice = voice.id;
+    const std::optional<std::string> language = app::optionalParam<std::string>(params, "language");
+    const std::optional<std::string> speaker = app::optionalParam<std::string>(params, "speaker");
+    const std::expected<Expression, std::string> expression = expressionFromParams(params, settings.expression);
+    if (!expression) {
+        throw AppError(expression.error());
+    }
+    settings.expression = *expression;
+    if (!language && !speaker && !asksForExpression(params)) {
+        return settings;
+    }
+    const VoiceChoices choices = renders.choicesOf(voice);
+    settings.language = language.value_or(settings.language);
+    if (language && !language->empty() && !choices.languages.empty()) {
+        settings.language = canonicalChoice("language", *language, choices.languages);
+    }
+    if (speaker && !speaker->empty()) {
+        if (choices.speakers.empty()) {
+            throw AppError(voice.name + " has no speakers to choose");
+        }
+        settings.speaker = canonicalChoice("speaker", *speaker, choices.speakers);
+    } else if (speaker) {
+        settings.speaker.clear();
+    }
+    for (const ExpressionField& field : kExpressionFields) {
+        if (params.contains(std::string{field.name}) && !std::ranges::contains(choices.expressionFields, field.name)) {
+            throw AppError(voice.name + " does not take " + std::string{field.name} + ", it takes " +
+                           (choices.expressionFields.empty() ? std::string{"no expression"}
+                                                             : core::join(choices.expressionFields, ", ")));
+        }
+    }
+    return settings;
+}
+
 Json setVoice(app::ProjectController& controller, const app::Nav& nav, const app::Voices& voices, Renders& renders,
               const Json& params) {
     const model::TrackId id = vocalTrack(controller, nav, params);
     const app::Voice& voice = voices.find(app::param<std::string>(params, "voice"));
-    VocalSettings settings = settingsOf(*controller.project().track(id));
-    settings.voice = voice.id;
-    settings.language = app::optionalParam<std::string>(params, "language").value_or(settings.language);
+    const VocalSettings settings =
+        requestedSettings(renders, voice, settingsOf(*controller.project().track(id)), params);
     app::editTrack(controller, id, "set vocal voice",
                    [&](model::Track& track) { track.data = settingsJson(settings); });
     return statusResult(renders, controller, {id});
+}
+
+std::string setVoiceDescription() {
+    return "Sets the installed voice that sings the vocal track, and with language the language code it sings in, "
+           "such as en or ja; an empty language sings the voice's default. speaker names one of the voice's "
+           "speakers, which vocal.status lists; the first sings by default. " +
+           core::join(kExpressionFields | std::views::transform(&ExpressionField::name), ", ") +
+           " set constant expression values for the track, in the units and ranges of OpenUtau's expression curves; "
+           "vocal.status lists the ones the voice takes, and the voice refuses the others. A lyric in brackets, such "
+           "as [hh ow l d], sings "
+           "exactly those phonemes.";
+}
+
+Json setVoiceSchema(const Json& trackSchema) {
+    Json properties = expressionSchema();
+    properties["track"] = trackSchema;
+    properties["voice"] = {{"type", "string"}};
+    properties["language"] = {{"type", "string"}};
+    properties["speaker"] = {{"type", "string"}};
+    return {{"required", {"voice"}}, {"properties", std::move(properties)}};
 }
 
 // Waits while a phrase of an audible vocal track renders, so a render never plays the guide, and refuses a vocal track
@@ -284,18 +378,14 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
          .run = [&registry, &controller, &nav,
                  &voices](const Json& params) { return addVocal(registry, controller, nav, voices, params); },
          .menus = {app::kTrackMenu}});
-    registry.addAction(
-        {.id = "vocal.setVoice",
-         .title = "Set vocal voice",
-         .description = "Sets the installed voice that sings the vocal track, and with language the language code it "
-                        "sings in, such as en or ja; an empty language sings the voice's default.",
-         .category = "Vocal",
-         .schema = {{"required", {"voice"}},
-                    {"properties",
-                     {{"track", trackSchema}, {"voice", {{"type", "string"}}}, {"language", {{"type", "string"}}}}}},
-         .run = [&controller, &nav, &voices, &owned](const Json& params) {
-             return setVoice(controller, nav, voices, owned, params);
-         }});
+    registry.addAction({.id = "vocal.setVoice",
+                        .title = "Set vocal voice",
+                        .description = setVoiceDescription(),
+                        .category = "Vocal",
+                        .schema = setVoiceSchema(trackSchema),
+                        .run = [&controller, &nav, &voices, &owned](const Json& params) {
+                            return setVoice(controller, nav, voices, owned, params);
+                        }});
     registry.addAction({.id = "vocal.status",
                         .title = "Show vocal renders",
                         .description =

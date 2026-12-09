@@ -17,9 +17,13 @@ ColumnLayout {
     readonly property var failures: (track.phrases ?? []).filter(phrase => phrase.state === "failed")
     readonly property var languageNames: ({en: "English", ja: "Japanese", zh: "Chinese", ko: "Korean", es: "Spanish",
                                            fr: "French", de: "German", it: "Italian", pt: "Portuguese"})
-    readonly property var languages: [{id: "", name: "Default language"}].concat(
-        (track.languages ?? []).map(code => ({id: code, name: languageNames[code] ?? code})))
+    readonly property var languages: withDefault("Default language", track.languages, code => languageNames[code] ?? code)
+    readonly property var speakers: withDefault("Default speaker", track.speakers, name => name)
     spacing: Theme.space1
+
+    function withDefault(label, ids, nameOf) {
+        return [{id: "", name: label}].concat((ids ?? []).map(id => ({id: id, name: nameOf(id)})))
+    }
 
     function setVoice(params) {
         Registry.runAction("vocal.setVoice", Object.assign({track: trackId, voice: track.voice ?? ""}, params))
@@ -69,6 +73,17 @@ ColumnLayout {
         toolTip: "Choose the language the voice sings, or type its code"
         onPicked: entry => vocalInspector.setVoice({language: entry.id})
         onTyped: text => vocalInspector.setVoice({language: text})
+        Layout.fillWidth: true
+    }
+
+    FieldLabel { text: "Speaker"; visible: vocalInspector.speakers.length > 1 }
+    SearchCombo {
+        objectName: "vocal.setVoice:" + vocalInspector.trackId + ":speaker"
+        visible: vocalInspector.speakers.length > 1
+        model: vocalInspector.speakers
+        currentId: vocalInspector.track.speaker ?? ""
+        toolTip: "Choose the speaker the voice sings as"
+        onPicked: entry => vocalInspector.setVoice({speaker: entry.id})
         Layout.fillWidth: true
     }
 

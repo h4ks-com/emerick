@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "cmudict.hpp"
+
 using namespace emerick::vocal;
 using Catch::Matchers::ContainsSubstring;
 
@@ -132,4 +134,78 @@ TEST_CASE("notes become sentences of phoneme groups, with + for the next syllabl
 TEST_CASE("a first note that continues a word is refused") {
     const Voice voice;
     CHECK_THROWS_WITH(sentencesOf({note(0, 60, "+")}, voice.lexicon), ContainsSubstring("continues no word"));
+}
+
+TEST_CASE("an English word the dictionary lacks reads its CMUdict pronunciation, mapped onto the voice's phonemes") {
+    Voice voice;
+    const CmuDict english("hold HH OW1 L D\nmy M AY1\nrare R EH1 R\n");
+    voice.lexicon.cmudict = &english;
+    CHECK(wordPhonemes(note(0, 60, "Hold,"), voice.lexicon) ==
+          std::vector<std::string>{"en/hh", "en/ow", "en/l", "en/d"});
+    CHECK(wordPhonemes(note(0, 60, "rare"), voice.lexicon) == std::vector<std::string>{"en/r", "en/eh", "en/r"});
+
+    voice.tokens = {{"SP", 1}, {"hh", 2}, {"ow", 3}, {"l", 4}, {"d", 5}};
+    voice.dictionary = parseDictionary(
+        "symbols: [{symbol: hh, type: fricative}, {symbol: ow, type: vowel}, "
+        "{symbol: l, type: liquid}, {symbol: d, type: stop}]");
+    voice.lexicon.language = "en";
+    CHECK(wordPhonemes(note(0, 60, "hold"), voice.lexicon) == std::vector<std::string>{"hh", "ow", "l", "d"});
+}
+
+TEST_CASE("a CMUdict phoneme the voice names another way maps to its close equivalent, and one it lacks throws") {
+    const CmuDict english("what W AH1 T\nrare R EH1 R\n");
+    PhonemeDictionary dictionary = parseDictionary(
+        "symbols: [{symbol: w, type: semivowel}, {symbol: ax, type: vowel}, "
+        "{symbol: t, type: stop}, {symbol: r, type: liquid}]");
+    const PhonemeTokens tokens{{"SP", 1}, {"w", 2}, {"ax", 3}, {"t", 4}, {"r", 5}};
+    const Lexicon lexicon{.dictionary = &dictionary, .tokens = &tokens, .language = "en", .cmudict = &english};
+    CHECK(wordPhonemes(note(0, 60, "what"), lexicon) == std::vector<std::string>{"w", "ax", "t"});
+    CHECK_THROWS_WITH(wordPhonemes(note(0, 60, "rare"), lexicon), ContainsSubstring("\"eh\""));
+}
+
+TEST_CASE("the voice's own dictionary wins over CMUdict, and a word in neither says to spell it in brackets") {
+    Voice voice;
+    const CmuDict english("hello HH EH1 L OW1\n");
+    voice.lexicon.cmudict = &english;
+    CHECK(wordPhonemes(note(0, 60, "hello"), voice.lexicon) ==
+          std::vector<std::string>{"en/hh", "en/ax", "en/l", "en/ow"});
+    CHECK_THROWS_WITH(wordPhonemes(note(0, 60, "blorp"), voice.lexicon), ContainsSubstring("[hh ow l d]"));
+}
+
+TEST_CASE("the bundled CMUdict holds the common words with their stress removed") {
+    CHECK(bundledCmuDict().find("alright") == std::vector<std::string>{"ao", "l", "r", "ay", "t"});
+    CHECK_FALSE(bundledCmuDict().find("blorpzzx"));
+}
+
+TEST_CASE("a CMUdict entry keeps its first pronunciation, and comments, alternates and carriage returns add nothing") {
+    const CmuDict english(
+        ";;; a comment line\n"
+        "aalborg AO1 L B AO0 R G # place, danish\r\n"
+        "hold HH OW1 L D\n"
+        "hold(2) HH OW0 L D AH0\n"
+        "tab\tT\tAE1\tB\n");
+    CHECK(english.find("aalborg") == std::vector<std::string>{"ao", "l", "b", "ao", "r", "g"});
+    CHECK(english.find("hold") == std::vector<std::string>{"hh", "ow", "l", "d"});
+    CHECK_FALSE(english.find("hold(2)"));
+    CHECK(english.find("tab") == std::vector<std::string>{"t", "ae", "b"});
+    CHECK_FALSE(english.find(";;;"));
+}
+
+TEST_CASE("a lyric that is a phoneme of the voice sings that phoneme, whatever CMUdict says of the word") {
+    const CmuDict english("ah AA1\nthe DH AH0\n");
+    const PhonemeDictionary dictionary = parseDictionary(
+        "symbols: [{symbol: ah, type: vowel}, {symbol: aa, type: vowel}, {symbol: dh, type: fricative}]");
+    const PhonemeTokens tokens{{"SP", 1}, {"ah", 2}, {"aa", 3}, {"dh", 4}};
+    const Lexicon lexicon{.dictionary = &dictionary, .tokens = &tokens, .language = "en", .cmudict = &english};
+    CHECK(wordPhonemes(note(0, 60, "ah"), lexicon) == std::vector<std::string>{"ah"});
+    CHECK(wordPhonemes(note(0, 60, "the"), lexicon) == std::vector<std::string>{"dh", "ah"});
+}
+
+TEST_CASE("punctuation and quotes around a lyric do not hide it from CMUdict") {
+    Voice voice;
+    const CmuDict english("rare R EH1 R\n");
+    voice.lexicon.cmudict = &english;
+    const std::vector<std::string> rare{"en/r", "en/eh", "en/r"};
+    CHECK(wordPhonemes(note(0, 60, "'rare'"), voice.lexicon) == rare);
+    CHECK(wordPhonemes(note(0, 60, "\"Rare,\""), voice.lexicon) == rare);
 }

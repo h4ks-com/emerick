@@ -9,6 +9,7 @@
 #include <system_error>
 #include <utility>
 
+#include "cmudict.hpp"
 #include "diffsinger_models.hpp"
 #include "emerick/core/join.hpp"
 #include "emerick/vocal/diffsinger_timing.hpp"
@@ -65,12 +66,23 @@ public:
           vocoder_(std::move(vocoder)) {}
 
     [[nodiscard]] std::optional<SungPhrase> sing(const Phrase& phrase, const std::atomic<bool>& stop) override;
-    [[nodiscard]] std::string version() const override { return "diffsinger-1"; }
+    [[nodiscard]] std::string version() const override { return "diffsinger-2"; }
     [[nodiscard]] std::vector<std::string> languages() const override {
         std::vector<std::string> codes = readLanguageIds(duration_) | std::views::keys | std::ranges::to<std::vector>();
         std::ranges::sort(codes);
-        return codes;
+        return codes.empty() ? dictionaryLanguages(duration_.folder) : codes;
     }
+    [[nodiscard]] std::vector<std::string> speakers() const override {
+        std::vector<const ModelConfig*> configs{&root_, &duration_};
+        if (pitch_) {
+            configs.push_back(&*pitch_);
+        }
+        if (variance_) {
+            configs.push_back(&*variance_);
+        }
+        return sharedSpeakers(configs);
+    }
+    [[nodiscard]] std::vector<std::string> expressionFields() const override { return root_.expressionFields; }
 
 private:
     struct Models {
@@ -82,6 +94,7 @@ private:
     };
 
     Models& models();
+    void singAs(Models& loaded, const std::string& asked);
     const PhonemeDictionary& dictionaryFor(const std::string& language);
     [[nodiscard]] std::string languageOf(const Phrase& phrase, const PhonemeTokens& languages) const;
     [[nodiscard]] std::vector<float> pitchOf(const Phrase& phrase, const std::vector<Phone>& phones,
@@ -97,6 +110,7 @@ private:
     std::optional<ModelConfig> variance_;
     VocoderConfig vocoder_;
     std::unique_ptr<Models> models_;
+    std::optional<std::string> speaker_;
     std::map<std::filesystem::path, PhonemeDictionary> dictionaries_;
 };
 
@@ -115,16 +129,34 @@ DiffSinger::Models& DiffSinger::models() {
                    .variance = optionalPredictor(variance_, variance_ ? variance_->variance : "", "variance"),
                    .acoustic = {.phonemes = readModelPhonemes(root_, "acoustic"),
                                 .model = OnnxModel(root_.folder / root_.acoustic),
-                                .maxDepth = root_.maxDepth},
+                                .maxDepth = root_.maxDepth,
+                                .keyShiftRange = root_.keyShiftRange},
                    .vocoder = OnnxModel(vocoder_.model)});
     }
     return *models_;
 }
 
+void DiffSinger::singAs(Models& loaded, const std::string& asked) {
+    const std::string speaker = resolvedSpeaker(speakers(), asked);
+    if (speaker_ == speaker) {
+        return;
+    }
+    std::vector<SpeakerModel> speakerModels{{&loaded.duration.phonemes, &duration_},
+                                            {&loaded.acoustic.phonemes, &root_}};
+    if (loaded.pitch && pitch_) {
+        speakerModels.push_back({&loaded.pitch->phonemes, &*pitch_});
+    }
+    if (loaded.variance && variance_) {
+        speakerModels.push_back({&loaded.variance->phonemes, &*variance_});
+    }
+    useSpeaker(speakerModels, speaker);
+    speaker_ = speaker;
+}
+
 const PhonemeDictionary& DiffSinger::dictionaryFor(const std::string& language) {
-    std::filesystem::path file = duration_.folder / ("dsdict-" + language + ".yaml");
+    std::filesystem::path file = dictionaryFile(duration_.folder, language);
     if (language.empty() || !isFile(file)) {
-        file = duration_.folder / "dsdict.yaml";
+        file = dictionaryFile(duration_.folder, "");
     }
     if (const auto found = dictionaries_.find(file); found != dictionaries_.end()) {
         return found->second;
@@ -217,9 +249,12 @@ std::optional<SungPhrase> DiffSinger::sing(const Phrase& phrase, const std::atom
         return silent;
     }
     Models& loaded = models();
+    singAs(loaded, phrase.speaker);
     const std::string language = languageOf(phrase, loaded.duration.phonemes.languages);
-    const Lexicon lexicon{
-        .dictionary = &dictionaryFor(language), .tokens = &loaded.duration.phonemes.tokens, .language = language};
+    const Lexicon lexicon{.dictionary = &dictionaryFor(language),
+                          .tokens = &loaded.duration.phonemes.tokens,
+                          .language = language,
+                          .cmudict = cmudictFor(language)};
     const double frame = root_.mel.frameSeconds();
     std::vector<std::vector<Phone>> sentences;
     for (const Sentence& sentence : sentencesOf(phrase.notes, lexicon)) {
@@ -248,7 +283,7 @@ std::optional<SungPhrase> DiffSinger::sing(const Phrase& phrase, const std::atom
         if (stop) {
             return std::nullopt;
         }
-        variances = predictVariances(*loaded.variance, timeline, pitch);
+        variances = predictVariances(*loaded.variance, timeline, pitch, phrase.expression);
     }
     if (stop) {
         return std::nullopt;
@@ -256,7 +291,7 @@ std::optional<SungPhrase> DiffSinger::sing(const Phrase& phrase, const std::atom
     const std::vector<float> f0 = pitch |
                                   std::views::transform([](float note) { return static_cast<float>(hertzOf(note)); }) |
                                   std::ranges::to<std::vector>();
-    Ort::Value mel = renderMel(loaded.acoustic, timeline, f0, std::move(variances));
+    Ort::Value mel = renderMel(loaded.acoustic, timeline, f0, std::move(variances), phrase.expression);
     convertMelBase(mel, root_.mel.melBase, vocoder_.mel.melBase);
     if (stop) {
         return std::nullopt;

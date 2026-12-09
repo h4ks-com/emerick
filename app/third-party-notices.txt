@@ -17,6 +17,10 @@ into bars and fills and scored.
 https://magenta.tensorflow.org/datasets/groove
 https://creativecommons.org/licenses/by/4.0/
 
+Emerick's singers read English pronunciations from the CMU Pronouncing Dictionary, Copyright (C) 1993-2015 Carnegie
+Mellon University, under its BSD-style license, which Emerick ships beside the dictionary.
+https://github.com/cmusphinx/cmudict
+
 Emerick ships ONNX Runtime 1.23.2 unchanged, as Microsoft builds it for NuGet, under the MIT license below. The
 notices of the projects it builds in are in ThirdPartyNotices.txt inside its package at
 https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.23.2

@@ -41,3 +41,11 @@ TEST_CASE("a phrase lead-in stops at the song start, a tail stops at the next ph
     CHECK(close[0].start + close[0].phrase.length == Approx(close[1].start));
     CHECK(splitPhrases({}).empty());
 }
+
+TEST_CASE("a lyric in brackets spells its phonemes, and any other lyric spells none") {
+    CHECK(spelledPhonemes("[hh ow l d]") == std::vector<std::string>{"hh", "ow", "l", "d"});
+    CHECK(spelledPhonemes("[ en/aa  n ]") == std::vector<std::string>{"en/aa", "n"});
+    CHECK(spelledPhonemes("[]").empty());
+    CHECK(spelledPhonemes("hold").empty());
+    CHECK(spelledPhonemes("[hold").empty());
+}

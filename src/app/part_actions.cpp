@@ -20,8 +20,8 @@ namespace {
 std::string partKey(const Json& params) { return params.contains("part") ? "part" : "marker"; }
 
 const model::Marker& partParam(const ProjectController& controller, const Json& params, const std::string& key) {
-    const model::Marker& found =
-        findByIdOrName(controller.project().document().markers, param<std::string>(params, key), "part");
+    const auto idOrName = param<std::string>(params, key);
+    const model::Marker& found = findByIdOrName(controller.project().document().markers, idOrName, "part");
     if (found.length == 0) {
         throw AppError(found.name + " has no length, make it a part with marker.setLength");
     }
@@ -80,7 +80,8 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
                       {"via", partProperty()}}}},
          .run =
              [&controller](const Json& params) {
-                 const model::Marker& part = partParam(controller, params, partKey(params));
+                 const std::string key = partKey(params);
+                 const model::Marker& part = partParam(controller, params, key);
                  const model::Marker* via = params.contains("via") ? &partParam(controller, params, "via") : nullptr;
                  controller.playPart(part, syncParam(params), via);
                  return partsState(controller);

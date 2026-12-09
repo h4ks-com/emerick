@@ -226,6 +226,8 @@ target_include_directories(onnxruntime SYSTEM INTERFACE ${onnxruntime_SOURCE_DIR
 if(WIN32)
     # MinGW links straight against the DLL, since the package's import library is an MSVC one.
     set_target_properties(onnxruntime PROPERTIES IMPORTED_IMPLIB ${onnxruntime_library})
+    # The headers spell the calling convention _stdcall, which only MSVC knows, so we map it to GCC's spelling.
+    target_compile_definitions(onnxruntime INTERFACE _stdcall=__stdcall)
 endif()
 
 # Copies ONNX Runtime next to an executable, which finds it there once packaged.

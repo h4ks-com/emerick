@@ -13,10 +13,7 @@ std::optional<PartRole> partRoleFromId(std::string_view id) {
 
 namespace {
 
-const PartRoleName* partRoleName(PartRole role) {
-    const auto* const found = std::ranges::find(kPartRoles, role, &PartRoleName::role);
-    return found == kPartRoles.end() ? nullptr : found;
-}
+const PartRoleName* partRoleName(PartRole role) { return core::findEntry(kPartRoles, role, &PartRoleName::role); }
 
 }  // namespace
 

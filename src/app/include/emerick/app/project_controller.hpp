@@ -133,7 +133,7 @@ public:
     void record();
     void locate(core::Ticks ticks);
     // While playing, the change waits in the engine for its sync; while stopped, playback starts at the part.
-    void playPart(const model::Marker& part, engine::PartSync sync, const model::Marker* via = nullptr);
+    void playPart(const model::Marker& part, const engine::PartChange& change);
     [[nodiscard]] std::optional<model::MarkerId> queuedPart() const;
     // Sends every track type's panic messages, then the engine's panic. It works while stopped.
     void panic();

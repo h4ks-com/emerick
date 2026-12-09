@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/core/issue_severity.hpp"
 #include "meter_detail.hpp"
 
 namespace emerick::engine {
@@ -114,7 +115,7 @@ private:
         return {0, std::max<std::size_t>(windows(output).size(), 1) - 1};
     }
 
-    void add(IssueSeverity severity, IssueKind kind, std::size_t output, const Run& run, std::string detail,
+    void add(core::IssueSeverity severity, IssueKind kind, std::size_t output, const Run& run, std::string detail,
              std::vector<IssueEvidence> evidence) {
         issues_.push_back({.severity = severity,
                            .kind = kind,
@@ -135,8 +136,8 @@ private:
                 runMedian(all, run, [](const WindowLevels& window, std::size_t) { return window.tonalPeakHz; });
             const double tonality =
                 runMedian(all, run, [](const WindowLevels& window, std::size_t) { return window.tonality; });
-            add(tonality >= kWhineStrongTonality ? IssueSeverity::high : IssueSeverity::medium, IssueKind::whine,
-                output, run, std::format("a steady {:.0f} Hz tone over {} windows", hz, run.length()),
+            add(tonality >= kWhineStrongTonality ? core::IssueSeverity::high : core::IssueSeverity::medium,
+                IssueKind::whine, output, run, std::format("a steady {:.0f} Hz tone over {} windows", hz, run.length()),
                 {{"hz", hz}, {"tonality", tonality}, {"windows", static_cast<double>(run.length())}});
         }
     }
@@ -153,7 +154,7 @@ private:
                 runMedian(all, run, [](const WindowLevels& window, std::size_t) { return window.tonalPeakHz; });
             const double rate = runMedian(
                 all, run, [&](const WindowLevels& window, std::size_t index) { return window.onsets / beats_[index]; });
-            add(IssueSeverity::high, IssueKind::beep, output, run,
+            add(core::IssueSeverity::high, IssueKind::beep, output, run,
                 std::format("a {:.0f} Hz beep {:.2g} times a beat over {} windows", hz, rate, run.length()),
                 {{"hz", hz},
                  {"hitsPerBeat", rate},
@@ -173,7 +174,7 @@ private:
             const auto samples = std::ranges::fold_left(
                 std::span{all}.subspan(run.first, run.length()) | std::views::transform(&WindowLevels::clipped),
                 std::int64_t{0}, std::plus{});
-            add(outputs_[output].role == OutputRole::mix ? IssueSeverity::high : IssueSeverity::medium,
+            add(outputs_[output].role == OutputRole::mix ? core::IssueSeverity::high : core::IssueSeverity::medium,
                 IssueKind::clipping, output, run, std::format("{} samples at or above full scale", samples),
                 {{"clippedSamples", static_cast<double>(samples)},
                  {"peakDb", runMax(all, run, &WindowLevels::peakDb)}});
@@ -190,7 +191,7 @@ private:
         }
         const double offset = beats == 0 ? 0 : weighted / beats;
         if (std::abs(offset) > kDcOffset) {
-            add(IssueSeverity::medium, IssueKind::dc, output, whole(output),
+            add(core::IssueSeverity::medium, IssueKind::dc, output, whole(output),
                 std::format("a DC offset of {:.3f}", offset),
                 {{"offset", offset}, {"offsetDb", amplitudeDb(std::abs(offset))}});
         }
@@ -212,7 +213,7 @@ private:
         for (const Run& run : runsOf(all, harsher, any, kHarshMinWindows)) {
             const double share =
                 runMedian(all, run, [](const WindowLevels& window, std::size_t) { return highShare(window); });
-            add(IssueSeverity::low, IssueKind::harsh, output, run,
+            add(core::IssueSeverity::low, IssueKind::harsh, output, run,
                 std::format("{:.0f}% of the energy above {:g} kHz against {:.0f}% on average", share * 100,
                             kToneBands[kFirstHighBand].low / 1000, average * 100),
                 {{"highShare", share}, {"averageHighShare", average}});
@@ -220,9 +221,10 @@ private:
     }
 
     void silent(std::size_t output) {
-        constexpr std::array kSeverity{IssueSeverity::medium, IssueSeverity::low, IssueSeverity::high};
+        constexpr std::array kSeverity{core::IssueSeverity::medium, core::IssueSeverity::low,
+                                       core::IssueSeverity::high};
         const InspectedOutput& silent = outputs_[output];
-        add(silent.hasClips ? kSeverity.at(static_cast<std::size_t>(silent.role)) : IssueSeverity::low,
+        add(silent.hasClips ? kSeverity.at(static_cast<std::size_t>(silent.role)) : core::IssueSeverity::low,
             IssueKind::silent, output, whole(output),
             std::format("nothing above {:.0f} dBFS over the range", kActiveGateDb), {});
     }
@@ -245,7 +247,7 @@ private:
             const double level = outputs_[output].levels.tone.activeRmsDb;
             const double offset = level - middle;
             if (offset > kLoudOverMedianDb || offset < kQuietUnderMedianDb) {
-                add(IssueSeverity::medium, IssueKind::imbalance, output, whole(output),
+                add(core::IssueSeverity::medium, IssueKind::imbalance, output, whole(output),
                     std::format("{:.1f} dB active RMS, {:+.1f} dB from the median track", level, offset),
                     {{"activeRmsDb", level}, {"medianDb", middle}, {"offsetDb", offset}});
             }

@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "emerick/app/action_params.hpp"
 #include "emerick/app/audio_file.hpp"
+#include "emerick/app/position_range.hpp"
 #include "emerick/app/registry.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/engine.hpp"
@@ -169,6 +169,11 @@ private:
 std::vector<engine::RecordedTake> recordMidiOffline(const engine::Session& session, const Registry& registry,
                                                     const PlaybackContext& context,
                                                     const std::vector<std::string>& trackIds, double sampleRate);
+
+// Renders frames of the mix offline from the start of the part start, which plays as part.play starts it while stopped.
+void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
+                    const model::Marker& start, engine::Frames frames, OfflineRender::Cue cue,
+                    const OfflineRender::ChunkSink& sink);
 
 // Appends the first two channels of a render chunk to stereo, which holds two channels.
 void appendStereo(std::vector<std::vector<float>>& stereo, const std::vector<std::vector<float>>& chunk);

@@ -3,27 +3,15 @@
 #include <cstddef>
 #include <format>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <utility>
 
 #include "emerick/app/project_controller.hpp"
 #include "emerick/app/session_mapping.hpp"
+#include "emerick/app/stem_export.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 
 namespace emerick::app {
-
-void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
-                    const model::Marker& start, engine::Frames frames, OfflineRender::Cue cue,
-                    const OfflineRender::ChunkSink& sink) {
-    engine::Session session = mixSession(toSession(document, registry, controller.folder()), document);
-    session.partStarts = model::partStarts(document);
-    OfflineRender render(std::move(session), registry, playbackContext(controller, document), controller.sampleRate(),
-                         true, 0, start.at);
-    render.engine().changePart(partChange(start, core::PartSync::now));
-    render.setCue(std::move(cue));
-    render.process(frames, sink, [&render] { render.idleInstruments(); });
-}
 
 namespace {
 
@@ -40,9 +28,7 @@ struct Seam {
 };
 
 std::vector<Seam> seams(const model::Document& document) {
-    const auto parts = model::parts(document) |
-                       std::views::transform([](const model::Marker& marker) { return &marker; }) |
-                       std::ranges::to<std::vector>();
+    const std::vector<const model::Marker*> parts = model::parts(document);
     std::vector<Seam> found;
     for (const model::Marker* part : parts) {
         if (part->role == model::PartRole::loop) {
@@ -54,8 +40,9 @@ std::vector<Seam> seams(const model::Document& document) {
             const model::Marker* via = trigger.via ? model::findMarker(document, *trigger.via) : nullptr;
             const model::Marker& into = via != nullptr ? *via : *part;
             for (const model::Marker* from : parts) {
-                const bool leaves =
-                    trigger.from ? trigger.from == from->id : from->role == model::PartRole::loop && from != part;
+                // We check an any-part trigger from the loops only, which are the parts it interrupts.
+                const bool leaves = model::leavesFrom(trigger, from->id) &&
+                                    (trigger.from || (from->role == model::PartRole::loop && from != part));
                 if (leaves) {
                     found.push_back({.from = from,
                                      .change = partChange(*part, core::PartSync::end, via),
@@ -70,8 +57,7 @@ std::vector<Seam> seams(const model::Document& document) {
 std::optional<model::PartIssue> clickAt(ProjectController& controller, const Registry& registry,
                                         const model::Document& document, const Seam& seam) {
     const double rate = controller.sampleRate();
-    const engine::Frames end = document.tempo.ticksToFrames(seam.from->at + seam.from->length, rate) -
-                               document.tempo.ticksToFrames(seam.from->at, rate);
+    const engine::Frames end = document.tempo.framesBetween(seam.from->at, seam.from->at + seam.from->length, rate);
     registry.checkRenderSeconds(static_cast<double>(end + kSeamWindow) / rate);
     std::vector<std::vector<float>> stereo(2);
     renderFromPart(

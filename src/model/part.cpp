@@ -103,13 +103,18 @@ EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view even
     return {.move = move, .stays = move && playing != nullptr && move->to->id == playing->id && settled};
 }
 
+std::vector<const Marker*> parts(const Document& document) {
+    return document.markers | std::views::filter([](const Marker& marker) { return marker.length > 0; }) |
+           std::views::transform([](const Marker& marker) { return &marker; }) | std::ranges::to<std::vector>();
+}
+
 std::vector<Ticks> partStarts(const Document& document) {
     return parts(document) | std::views::transform(&Marker::at) | std::ranges::to<std::vector>();
 }
 
-namespace {
-
 bool leavesFrom(const PartTrigger& trigger, const MarkerId& part) { return !trigger.from || trigger.from == part; }
+
+namespace {
 
 std::vector<MarkerId> reachedFrom(const std::vector<const Marker*>& parts, const Marker& first) {
     std::vector<MarkerId> reached{first.id};
@@ -144,8 +149,7 @@ std::vector<MarkerId> reachedFrom(const std::vector<const Marker*>& parts, const
 }  // namespace
 
 std::vector<PartIssue> partIssues(const Document& document) {
-    const auto parts = model::parts(document) | std::views::transform([](const Marker& marker) { return &marker; }) |
-                       std::ranges::to<std::vector>();
+    const std::vector<const Marker*> parts = model::parts(document);
     std::vector<PartIssue> issues;
     if (parts.empty()) {
         return issues;

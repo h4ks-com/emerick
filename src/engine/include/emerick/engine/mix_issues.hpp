@@ -28,16 +28,13 @@ enum class IssueKind : std::uint8_t { whine, beep, clipping, dc, imbalance, sile
 inline constexpr std::array<std::string_view, 7> kIssueKindNames{"whine",     "beep",   "clipping", "dc",
                                                                  "imbalance", "silent", "harsh"};
 
-using core::IssueSeverity;
-using core::kIssueSeverityNames;
-
 struct IssueEvidence {
     std::string_view name;
     double value = 0;
 };
 
 struct MixIssue {
-    IssueSeverity severity = IssueSeverity::low;
+    core::IssueSeverity severity = core::IssueSeverity::low;
     IssueKind kind = IssueKind::whine;
     std::size_t output = 0;
     std::size_t firstWindow = 0;

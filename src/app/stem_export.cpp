@@ -39,12 +39,14 @@
 
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/project_controller.hpp"
+#include "emerick/app/session_mapping.hpp"
 #include "emerick/app/track_rows.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/engine.hpp"
 #include "emerick/engine/sound_file.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "emerick/model/document.hpp"
+#include "emerick/model/part.hpp"
 #include "sampler_params.hpp"
 
 namespace emerick::app {
@@ -626,8 +628,9 @@ engine::Frames framesToRender(const engine::Session& session, const model::Docum
     if (!range) {
         return renderFrames(session, document, registry, sampleRate);
     }
-    registry.checkRenderSeconds(document.tempo.ticksToSeconds(range->to - range->from));
-    return document.tempo.ticksToFrames(range->to, sampleRate) - document.tempo.ticksToFrames(range->from, sampleRate);
+    const engine::Frames frames = document.tempo.framesBetween(range->from, range->to, sampleRate);
+    registry.checkRenderSeconds(static_cast<double>(frames) / sampleRate);
+    return frames;
 }
 
 }  // namespace
@@ -638,6 +641,18 @@ engine::Session mixSession(const engine::Session& session, const model::Document
         track.audioOut = mixRoute(track, document);
     }
     return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain);
+}
+
+void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
+                    const model::Marker& start, engine::Frames frames, OfflineRender::Cue cue,
+                    const OfflineRender::ChunkSink& sink) {
+    engine::Session session = mixSession(toSession(document, registry, controller.folder()), document);
+    session.partStarts = model::partStarts(document);
+    OfflineRender render(std::move(session), registry, playbackContext(controller, document), controller.sampleRate(),
+                         true, 0, start.at);
+    render.engine().changePart(partChange(start, core::PartSync::now));
+    render.setCue(std::move(cue));
+    render.process(frames, sink, [&render] { render.idleInstruments(); });
 }
 
 SpilledAudio::SpilledAudio(std::size_t channels) : channels_(channels), file_(std::tmpfile()) {

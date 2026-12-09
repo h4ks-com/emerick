@@ -573,13 +573,13 @@ void ProjectController::locate(core::Ticks ticks) {
     });
 }
 
-void ProjectController::playPart(const model::Marker& part, engine::PartSync sync, const model::Marker* via) {
+void ProjectController::playPart(const model::Marker& part, const engine::PartChange& change) {
     if (recording_) {
         throw AppError("stop recording to change parts, a take runs straight on");
     }
     flush();
     const bool wasPlaying = engine_.playing();
-    engine_.changePart(partChange(part, sync, via));
+    engine_.changePart(change);
     queuedPart_ = part.id;
     emit transportChanged();
     waitForEngine([this] { return engine_.readAheadReady(); });

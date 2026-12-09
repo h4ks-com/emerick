@@ -51,6 +51,10 @@ Frames TempoMap::ticksToFrames(Ticks ticks, double sampleRate) const {
     return std::llround(ticksToSeconds(ticks) * sampleRate);
 }
 
+Frames TempoMap::framesBetween(Ticks from, Ticks to, double sampleRate) const {
+    return ticksToFrames(to, sampleRate) - ticksToFrames(from, sampleRate);
+}
+
 Ticks TempoMap::framesToTicks(Frames frames, double sampleRate) const {
     return secondsToTicks(static_cast<double>(frames) / sampleRate);
 }

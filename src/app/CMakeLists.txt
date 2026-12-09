@@ -105,6 +105,7 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/offscreen_view.hpp
     include/emerick/app/peak_cache.hpp
     include/emerick/app/plugin_actions.hpp
+    include/emerick/app/position_range.hpp
     include/emerick/app/plugin_catalog.hpp
     include/emerick/app/project_actions.hpp
     include/emerick/app/project_bundle.hpp

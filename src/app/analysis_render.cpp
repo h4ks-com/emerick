@@ -22,6 +22,7 @@
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/stem_export.hpp"
 #include "emerick/app/track_analysis.hpp"
+#include "emerick/core/issue_severity.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/mix_issues.hpp"
 #include "emerick/engine/window_meter.hpp"
@@ -372,7 +373,7 @@ Json issueJson(const AnalysisRange& range, const std::vector<std::string>& outpu
         evidence[std::string{entry.name}] = rounded(entry.value, 0.01);
     }
     return {
-        {"severity", engine::kIssueSeverityNames.at(static_cast<std::size_t>(issue.severity))},
+        {"severity", core::severityName(issue.severity)},
         {"kind", engine::kIssueKindNames.at(static_cast<std::size_t>(issue.kind))},
         {"track", outputIds.at(issue.output)},
         {"from", windowPosition(range, range.windows.empty() ? range.from : range.windows.at(issue.firstWindow).tick)},

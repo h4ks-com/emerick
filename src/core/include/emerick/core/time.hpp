@@ -39,6 +39,7 @@ struct TempoMap {
     [[nodiscard]] double ticksToSeconds(Ticks ticks) const;
     [[nodiscard]] Ticks secondsToTicks(double seconds) const;
     [[nodiscard]] Frames ticksToFrames(Ticks ticks, double sampleRate) const;
+    [[nodiscard]] Frames framesBetween(Ticks from, Ticks to, double sampleRate) const;
     [[nodiscard]] Ticks framesToTicks(Frames frames, double sampleRate) const;
     [[nodiscard]] BarBeatTick toBarBeatTick(Ticks ticks) const;
     [[nodiscard]] Ticks fromBarBeatTick(const BarBeatTick& position) const;

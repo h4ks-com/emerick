@@ -230,6 +230,11 @@ engine::PartChange partChange(const model::Marker& part, core::PartSync sync, co
             .sync = sync};
 }
 
+engine::PartChange partChange(const model::Document& document, const model::PartMove& move) {
+    const model::PartTrigger& trigger = *move.trigger;
+    return partChange(*move.to, trigger.when, trigger.via ? model::findMarker(document, *trigger.via) : nullptr);
+}
+
 std::vector<engine::SessionError> dropUnusableDevices(engine::Session& session,
                                                       std::span<const engine::AudioDeviceInfo> devices,
                                                       std::span<const engine::MidiPortInfo> ports, double sampleRate) {

@@ -60,8 +60,6 @@ struct TimelineEntry {
     const model::Marker* part = nullptr;
 };
 
-// Sends the events as part.event does when the output reaches them, and notes which part plays from when by where the
-// playhead stands after each block.
 class Playthrough {
 public:
     Playthrough(const model::Document& document, double sampleRate, std::vector<GameEvent> events)
@@ -104,9 +102,7 @@ private:
         const model::EventMove eventMove =
             model::moveForEvent(document_->markers, event, playing, !engine.pendingPartChange());
         if (const model::PartMove* move = eventMove.moves()) {
-            const model::PartTrigger& trigger = *move->trigger;
-            engine.changePart(partChange(*move->to, trigger.when,
-                                         trigger.via ? model::findMarker(*document_, *trigger.via) : nullptr));
+            engine.changePart(partChange(*document_, *move));
         }
     }
 
@@ -135,7 +131,7 @@ std::string timelineText(const std::vector<TimelineEntry>& timeline, double samp
     return text;
 }
 
-// The marker menu names its marker as marker.
+// We accept marker because the marker menu passes the part under that key.
 std::string startKey(const Json& params) { return params.contains("start") ? "start" : "marker"; }
 
 Json simulate(ProjectController& controller, const Registry& registry, const Json& params) {
@@ -165,11 +161,12 @@ Json simulate(ProjectController& controller, const Registry& registry, const Jso
     return {{"file", file.string()},
             {"seconds", seconds},
             {"timeline", timelineJson(playthrough.timeline(), rate)},
-            {"message", timelineText(playthrough.timeline(), rate)}};
+            {"message", std::format("Rendered {:.0f} s to {}: {}", seconds, file.filename().string(),
+                                    timelineText(playthrough.timeline(), rate))}};
 }
 
 std::string_view severityName(model::PartIssueKind kind) {
-    return core::kIssueSeverityNames.at(static_cast<std::size_t>(model::partIssueKind(kind).severity));
+    return core::severityName(model::partIssueKind(kind).severity);
 }
 
 bool aboveLow(const model::PartIssue& issue) {

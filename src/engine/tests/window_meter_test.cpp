@@ -178,10 +178,10 @@ TEST_CASE("inspecting a mix finds a whine, a beep, clipping, a DC offset, silenc
     CHECK(clipped.output == 2);
     CHECK(clipped.firstWindow == 3);
     CHECK(clipped.lastWindow == 3);
-    CHECK(clipped.severity == IssueSeverity::high);
+    CHECK(clipped.severity == emerick::core::IssueSeverity::high);
     CHECK(issue(IssueKind::dc).output == 3);
     CHECK(issue(IssueKind::silent).output == 4);
     CHECK(issue(IssueKind::imbalance).output == 5);
-    CHECK(issues.front().severity == IssueSeverity::high);
+    CHECK(issues.front().severity == emerick::core::IssueSeverity::high);
     CHECK_FALSE(std::ranges::contains(kinds(issues), IssueKind::harsh));
 }

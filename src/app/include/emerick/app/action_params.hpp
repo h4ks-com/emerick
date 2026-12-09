@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "emerick/app/params.hpp"
+#include "emerick/app/position_range.hpp"
 #include "emerick/engine/effects.hpp"
 #include "emerick/model/project.hpp"
 
@@ -38,10 +39,6 @@ model::ClipId clipParam(const model::Project& project, const Json& params, const
 // Accepts ticks or a "bar.beat.tick" string.
 std::optional<core::Ticks> optionalPosition(const Json& params, const std::string& key, const core::TempoMap& tempo);
 core::Ticks positionParam(const Json& params, const std::string& key, const core::TempoMap& tempo);
-struct PositionRange {
-    core::Ticks from = 0;
-    core::Ticks to = 0;
-};
 // The from and to params as positions, from the start and up to end by default, with to held at end. Throws AppError
 // unless from comes before to.
 PositionRange positionRange(const Json& params, const core::TempoMap& tempo, core::Ticks end);

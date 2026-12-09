@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,14 +54,15 @@ struct EventMove {
     [[nodiscard]] const PartMove* moves() const { return move && !stays ? &*move : nullptr; }
 };
 
+// A trigger without from leaves every part.
+bool leavesFrom(const PartTrigger& trigger, const MarkerId& part);
+
 // What a game event does: playing is the part under the playhead, and settled says the transport plays with no part
 // change waiting.
 EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view event, const Marker* playing, bool settled);
 
 // The markers with a length, which are the parts of a dynamic song.
-inline auto parts(const Document& document) {
-    return document.markers | std::views::filter([](const Marker& marker) { return marker.length > 0; });
-}
+std::vector<const Marker*> parts(const Document& document);
 bool isPart(const std::vector<Marker>& markers, const MarkerId& id);
 
 // Where a part change can jump.

@@ -67,8 +67,7 @@ QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& conte
         core::Overloaded{
             [&](const model::AudioClip& audio) {
                 const std::filesystem::path file{audio.file};
-                const core::Frames frames =
-                    tempo.ticksToFrames(end, context.sampleRate) - tempo.ticksToFrames(start, context.sampleRate);
+                const core::Frames frames = tempo.framesBetween(start, end, context.sampleRate);
                 entry.insert(QVariantMap{{"type", "audio"},
                                          {"fadeIn", QVariant::fromValue(audio.fadeIn)},
                                          {"fadeOut", QVariant::fromValue(audio.fadeOut)},

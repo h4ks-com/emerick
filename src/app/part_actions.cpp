@@ -8,6 +8,7 @@
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
+#include "emerick/app/session_mapping.hpp"
 #include "emerick/core/part_sync.hpp"
 #include "emerick/model/json.hpp"
 #include "emerick/model/part.hpp"
@@ -76,7 +77,7 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
                  const std::string key = partKey(params);
                  const model::Marker& part = partParam(controller, params, key);
                  const model::Marker* via = params.contains("via") ? &partParam(controller, params, "via") : nullptr;
-                 controller.playPart(part, syncParam(params), via);
+                 controller.playPart(part, partChange(part, syncParam(params), via));
                  return partsState(controller);
              },
          .menus = {kMarkerContextMenu}});
@@ -147,9 +148,7 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
                  message = (wasPlaying ? "Playing " + move->to->name + " next" : "Playing " + move->to->name);
              }
              if (const model::PartMove* moving = eventMove.moves()) {
-                 const model::Marker* via =
-                     moving->trigger->via ? model::findMarker(document, *moving->trigger->via) : nullptr;
-                 controller.playPart(*moving->to, moving->trigger->when, via);
+                 controller.playPart(*moving->to, partChange(document, *moving));
              }
              Json state = partsState(controller);
              state["moved"] = eventMove.moves() != nullptr;

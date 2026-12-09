@@ -15,6 +15,7 @@
 #include "emerick/engine/midi_backend.hpp"
 #include "emerick/engine/session.hpp"
 #include "emerick/model/document.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
@@ -62,6 +63,8 @@ engine::Session toSession(const model::Document& document, const Registry& regis
 
 // The engine change that plays part, as part.play and part.event ask for it.
 engine::PartChange partChange(const model::Marker& part, core::PartSync sync, const model::Marker* via = nullptr);
+// The engine change for a game event's move: its part, with the timing and via part of its trigger.
+engine::PartChange partChange(const model::Document& document, const model::PartMove& move);
 
 // A plugin insert needs a live plugin, so toSession leaves it out and this puts it in the track's chain in its place,
 // with the plugin the lookup finds, and adds the lanes of its params. An insert the lookup finds no plugin for stays

@@ -25,6 +25,7 @@ inline constexpr std::size_t kRetiredPreviewCapacity = 8;
 inline constexpr std::size_t kMaxTrackIdLength = 64;
 inline constexpr std::size_t kMetronomeVoices = 16;
 inline constexpr std::size_t kOutgoingMidiBytes = std::size_t{1} << 18;
+inline constexpr Frames kNoPartJump = -1;
 
 // A message the UI thread sends to an output port or a track's instrument, followed by the port or track id and the
 // message bytes.
@@ -35,7 +36,20 @@ struct OutgoingMidiHeader {
 };
 
 struct Command {
-    enum class Type : std::uint8_t { play, stop, locate, record, mute, solo, arm, gain, pan, panic, previewMetronome };
+    enum class Type : std::uint8_t {
+        play,
+        stop,
+        locate,
+        record,
+        mute,
+        solo,
+        arm,
+        gain,
+        pan,
+        panic,
+        previewMetronome,
+        changePart
+    };
     Type type = Type::play;
     std::array<char, kMaxTrackIdLength> trackId{};
     std::size_t trackIdLength = 0;
@@ -43,8 +57,22 @@ struct Command {
     float gain = 1.0F;
     float pan = 0.0F;
     bool on = false;
+    PartChange part = {};
 
     [[nodiscard]] std::string_view track() const { return {trackId.data(), trackIdLength}; }
+};
+
+// A part of a dynamic song. One that loops takes the cycle's place, and one that does not plays straight on.
+struct PlayingPart {
+    Frames start = 0;
+    Frames end = 0;
+    bool loops = false;
+};
+
+// When the timeline reaches at, it jumps to the part's start.
+struct PartJump {
+    Frames at = 0;
+    PlayingPart part;
 };
 
 // A metronome sound that is playing; position counts frames from its start and is negative before it.
@@ -78,6 +106,7 @@ struct RealtimeState {
     std::atomic<bool> previewSounding{false};
     // Set by the UI thread when it asks for a metronome preview and cleared once the preview ends.
     std::atomic<bool> metronomePreviewing{false};
+    std::atomic<Frames> publishedPartJump{kNoPartJump};
 
     // The audio thread owns everything below while the stream is open.
     Snapshot* current = nullptr;
@@ -93,6 +122,10 @@ struct RealtimeState {
     Frames metronomePreviewLeft = 0;
     // Counts frames while stopped, so the clock we send then keeps its pulse spacing.
     Frames stoppedClockFrame = 0;
+    std::optional<PlayingPart> part;
+    std::optional<PartJump> partJump;
+    // A change through a fill takes this jump at the fill's end.
+    std::optional<PartJump> partJumpAfter;
     std::array<MetronomeVoice, kMetronomeVoices> metronomeVoices{};
     const DrumSounds* voiceSounds = nullptr;
     PreviewSound* preview = nullptr;

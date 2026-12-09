@@ -515,8 +515,13 @@ std::shared_ptr<const DrumSounds> SnapshotBuilder::drumSounds(const Metronome& m
 void SnapshotBuilder::addClips(TrackState& state, const Track& track, const Session& session,
                                const StreamLayout& layout, std::vector<SessionError>& errors) {
     const core::TempoMap& tempo = session.tempo;
-    const bool cycling = session.cycle.end > session.cycle.start;
-    const Frames cycleStart = tempo.ticksToFrames(session.cycle.start, layout.sampleRate);
+    std::vector<Frames> jumpTargets;
+    if (session.cycle.end > session.cycle.start) {
+        jumpTargets.push_back(tempo.ticksToFrames(session.cycle.start, layout.sampleRate));
+    }
+    for (const Ticks start : session.partStarts) {
+        jumpTargets.push_back(tempo.ticksToFrames(start, layout.sampleRate));
+    }
     for (std::size_t index = 0; index < track.audioClips.size(); ++index) {
         const AudioClip& clip = track.audioClips[index];
         const Frames start = tempo.ticksToFrames(clip.start, layout.sampleRate);
@@ -544,19 +549,21 @@ void SnapshotBuilder::addClips(TrackState& state, const Track& track, const Sess
                               .fadeOut = tempo.ticksToFrames(clip.fadeOut, layout.sampleRate),
                               .fadeInCurve = clip.fadeInCurve,
                               .fadeOutCurve = clip.fadeOutCurve,
-                              .preload = nullptr};
-        if (cycling) {
-            playback.preload = preload(key, clip, playback, cycleStart, layout.sampleRate);
+                              .preloads = {}};
+        for (const Frames target : jumpTargets) {
+            if (auto loaded = preload(key, clip, playback, target, layout.sampleRate)) {
+                playback.preloads.push_back(std::move(loaded));
+            }
         }
         state.clips.push_back(std::move(playback));
     }
 }
 
 std::shared_ptr<const Preload> SnapshotBuilder::preload(const std::string& key, const AudioClip& clip,
-                                                        const ClipPlayback& playback, Frames cycleStart,
+                                                        const ClipPlayback& playback, Frames jumpTarget,
                                                         double sampleRate) {
-    const Frames from = std::max(cycleStart, playback.start);
-    const Frames to = std::min(cycleStart + static_cast<Frames>(std::llround(kPreloadSeconds * sampleRate)),
+    const Frames from = std::max(jumpTarget, playback.start);
+    const Frames to = std::min(jumpTarget + static_cast<Frames>(std::llround(kPreloadSeconds * sampleRate)),
                                playback.start + playback.length);
     if (from >= to) {
         return nullptr;

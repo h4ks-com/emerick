@@ -1,17 +1,33 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "emerick/app/params.hpp"
 #include "emerick/engine/effects.hpp"
 #include "emerick/model/project.hpp"
 
 namespace emerick::app {
+
+// The item whose id is idOrName, else the first one with that exact name.
+template <typename Item>
+const Item& findByIdOrName(const std::vector<Item>& items, const std::string& idOrName, std::string_view kind) {
+    if (const auto byId = std::ranges::find(items, idOrName, [](const Item& item) { return item.id.value; });
+        byId != items.end()) {
+        return *byId;
+    }
+    if (const auto byName = std::ranges::find(items, idOrName, &Item::name); byName != items.end()) {
+        return *byName;
+    }
+    throw AppError(std::format("no {} with id or name {}, read the project state for {} ids", kind, idOrName, kind));
+}
 
 model::TrackId findTrackByIdOrName(const model::Project& project, const std::string& idOrName);
 // Accepts a track id or an exact track name.

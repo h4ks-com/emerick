@@ -322,6 +322,7 @@ void registerProjectActions(Registry& registry, ProjectController& controller, N
     registerAutomationActions(registry, controller, nav);
     registerClipActions(registry, controller, nav);
     registerMarkerActions(registry, controller, nav);
+    registerPartActions(registry, controller);
     registerCycleActions(registry, controller, nav);
     registerExportActions(registry, controller, nav, views);
     registerSummaryActions(registry, controller);

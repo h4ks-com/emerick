@@ -570,6 +570,34 @@ void ProjectController::locate(core::Ticks ticks) {
     });
 }
 
+void ProjectController::playPart(const model::Marker& part, engine::PartSync sync, const model::Marker* via) {
+    if (recording_) {
+        throw AppError("stop recording to change parts, a take runs straight on");
+    }
+    const auto range = [](const model::Marker& marker) {
+        return engine::TimeRange{.start = marker.at, .end = marker.at + marker.length};
+    };
+    flush();
+    const bool wasPlaying = engine_.playing();
+    engine_.changePart({.part = range(part),
+                        .loops = part.role == model::PartRole::loop,
+                        .via = via == nullptr ? std::nullopt : std::optional{range(*via)},
+                        .sync = sync});
+    queuedPart_ = part.id;
+    waitForEngine([this] { return engine_.readAheadReady(); });
+    // We start right at the part, so a track's start alignment never moves the playhead off it.
+    if (!wasPlaying) {
+        chaseTrackTypes(part.at);
+        emit aboutToPlay();
+        startEngine();
+        waitForEngine([this] { return engine_.playing(); });
+    }
+}
+
+std::optional<model::MarkerId> ProjectController::queuedPart() const {
+    return engine_.pendingPartChange() ? std::optional{queuedPart_} : std::nullopt;
+}
+
 void ProjectController::panic() {
     flush();
     for (const model::Track& track : project_.document().tracks) {
@@ -666,6 +694,9 @@ void ProjectController::publish() {
     session.chaseMidi = chaseMidi_;
     session.clockWhileStopped = clockWhileStopped_;
     session.cycle = engineCycle();
+    session.partStarts = project_.document().markers |
+                         std::views::filter([](const model::Marker& marker) { return marker.length > 0; }) |
+                         std::views::transform(&model::Marker::at) | std::ranges::to<std::vector>();
     session.taps = taps_ | std::views::values | std::ranges::to<std::vector>();
     applyPasses(session);
     routeErrors_ = dropUnusableDevices(session, engine_.audioDevices(), engine_.midiPorts(), options_.sampleRate);

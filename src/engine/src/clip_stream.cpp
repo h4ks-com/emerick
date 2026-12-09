@@ -69,12 +69,17 @@ void ClipStream::seek(Frames local) {
     generation_.store(audioGeneration_, std::memory_order_release);
 }
 
-std::span<const float> ClipStream::read(Frames local, Frames count, const Preload* preload) {
+std::span<const float> ClipStream::read(Frames local, Frames count,
+                                        std::span<const std::shared_ptr<const Preload>> preloads) {
     Frames produced = 0;
-    if (preload != nullptr && local >= preload->start && local < preload->start + preload->frames &&
-        expected_ == preload->start + preload->frames) {
-        produced = std::min(count, preload->start + preload->frames - local);
-        std::copy_n(preload->samples.begin() + static_cast<std::ptrdiff_t>(samplesFor(local - preload->start)),
+    const auto waitingAtEnd = [&](const std::shared_ptr<const Preload>& preload) {
+        return local >= preload->start && local < preload->start + preload->frames &&
+               expected_ == preload->start + preload->frames;
+    };
+    if (const auto found = std::ranges::find_if(preloads, waitingAtEnd); found != preloads.end()) {
+        const Preload& preload = **found;
+        produced = std::min(count, preload.start + preload.frames - local);
+        std::copy_n(preload.samples.begin() + static_cast<std::ptrdiff_t>(samplesFor(local - preload.start)),
                     samplesFor(produced), scratch_.begin());
         local += produced;
     }

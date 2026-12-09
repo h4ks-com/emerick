@@ -40,15 +40,7 @@ model::TrackId trackParam(const model::Project& project, const Json& params, con
 }
 
 model::TrackId findTrackByIdOrName(const model::Project& project, const std::string& idOrName) {
-    const auto& tracks = project.document().tracks;
-    if (const auto byId = std::ranges::find(tracks, idOrName, [](const model::Track& t) { return t.id.value; });
-        byId != tracks.end()) {
-        return byId->id;
-    }
-    if (const auto byName = std::ranges::find(tracks, idOrName, &model::Track::name); byName != tracks.end()) {
-        return byName->id;
-    }
-    throw AppError("no track with id or name " + idOrName + ", read the project state for track ids");
+    return findByIdOrName(project.document().tracks, idOrName, "track").id;
 }
 
 model::ClipId clipParam(const model::Project& project, const Json& params, const std::string& key) {

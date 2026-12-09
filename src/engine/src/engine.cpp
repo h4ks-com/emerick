@@ -481,6 +481,19 @@ void Engine::locate(Ticks ticks) {
     ++impl_->locatesRequested;
 }
 
+void Engine::changePart(const PartChange& change) {
+    impl_->push({.type = Command::Type::changePart, .part = change});
+    ++impl_->locatesRequested;
+}
+
+std::optional<Ticks> Engine::pendingPartChange() const {
+    const Frames at = impl_->rt.publishedPartJump.load(std::memory_order_relaxed);
+    if (at == kNoPartJump) {
+        return std::nullopt;
+    }
+    return impl_->session.tempo.framesToTicks(at, impl_->layout.sampleRate);
+}
+
 void Engine::sendMidi(std::string_view portId, std::span<const std::uint8_t> bytes) {
     impl_->sendMidi(portId, bytes, false);
 }

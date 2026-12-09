@@ -35,8 +35,8 @@ struct ClipPlayback {
     Frames fadeOut = 0;
     core::FadeCurve fadeInCurve;
     core::FadeCurve fadeOutCurve;
-    // Set while a cycle starts inside the clip or just before it.
-    std::shared_ptr<const Preload> preload;
+    // One for each cycle or part start inside the clip or just before it.
+    std::vector<std::shared_ptr<const Preload>> preloads;
 };
 
 struct ScheduledMidi {

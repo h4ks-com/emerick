@@ -108,6 +108,7 @@ engine::Session renderSession(const engine::Session& session, std::vector<engine
             .takeFolder = {},
             .metronome = {},
             .panLaw = session.panLaw,
+            .partStarts = {},
             .taps = {}};
 }
 

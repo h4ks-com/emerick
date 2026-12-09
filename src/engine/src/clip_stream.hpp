@@ -7,6 +7,7 @@
 #include <expected>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -27,8 +28,8 @@ struct ClipFile {
 
 std::expected<ClipFile, std::string> openClipFile(const std::filesystem::path& path, double sampleRate);
 
-// Audio of a clip from start on, read while building a snapshot. A cycle jump plays it while the stream reads ahead
-// from its end.
+// Audio of a clip from start on, read while building a snapshot. A cycle or part jump plays it while the stream reads
+// ahead from its end.
 struct Preload {
     Frames start = 0;
     Frames frames = 0;
@@ -48,9 +49,10 @@ public:
     // True once the reader filled the ring after the last seek and after the last read that took data from it.
     [[nodiscard]] bool buffered() const;
 
-    // Data that arrives late reads as silence. Frames in preload come from it while the stream waits at its end, as
-    // after a cycle jump.
-    std::span<const float> read(Frames local, Frames count, const Preload* preload = nullptr);
+    // Data that arrives late reads as silence. Frames in a preload come from it while the stream waits at its end, as
+    // after a cycle or part jump.
+    std::span<const float> read(Frames local, Frames count,
+                                std::span<const std::shared_ptr<const Preload>> preloads = {});
     void seek(Frames local);
 
     void poll();

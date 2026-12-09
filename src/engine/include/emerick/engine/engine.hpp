@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -17,6 +19,22 @@ namespace emerick::engine {
 struct TransportPosition {
     Frames frames = 0;
     Ticks ticks = 0;
+};
+
+// When a part change waits for: right away, the next beat or bar line, or the end of the looping part.
+enum class PartSync : std::uint8_t { now, beat, bar, end };
+
+struct TimeRange {
+    Ticks start = 0;
+    Ticks end = 0;
+};
+
+// A part of a dynamic song to move to. A looping part repeats until the next change, and via plays once on the way.
+struct PartChange {
+    TimeRange part;
+    bool loops = true;
+    std::optional<TimeRange> via;
+    PartSync sync = PartSync::bar;
 };
 
 // Meters show at most this many channels; the last one also shows every channel beyond it.
@@ -85,6 +103,11 @@ public:
     void play();
     void stop();
     void locate(Ticks ticks);
+    // While playing, the change waits for its sync and replaces any change that still waits. While stopped, the
+    // playhead moves to the part now, so play starts it. A locate or stop ends the part loop.
+    void changePart(const PartChange& change);
+    // Where the waiting part change happens, if one waits.
+    [[nodiscard]] std::optional<Ticks> pendingPartChange() const;
     // Queues bytes on an output port the session uses, ahead of whatever the next play or locate sends, so a chase
     // reaches the device before Start. A port the session does not use drops them; a message over 64 KiB throws.
     void sendMidi(std::string_view portId, std::span<const std::uint8_t> bytes);

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <ranges>
@@ -96,10 +97,21 @@ void updateTake(RealtimeState& state, Snapshot& snapshot) {
     }
 }
 
-void locate(RealtimeState& state, Snapshot& snapshot, Ticks ticks, std::int64_t timestampNs) {
+void endParts(RealtimeState& state) {
+    state.part.reset();
+    state.partJump.reset();
+    state.partJumpAfter.reset();
+}
+
+const Preload* preloadStartingAt(const ClipPlayback& clip, Frames local) {
+    const auto found = std::ranges::find(clip.preloads, local, [](const auto& preload) { return preload->start; });
+    return found == clip.preloads.end() ? nullptr : found->get();
+}
+
+void locateFrame(RealtimeState& state, Snapshot& snapshot, Frames frame, std::int64_t timestampNs) {
     endTake(state, snapshot);
     releaseNotes(snapshot, timestampNs);
-    state.frame = snapshot.tempo.ticksToFrames(std::max<Ticks>(ticks, 0), snapshot.sampleRate);
+    state.frame = frame;
     for (TrackState& track : snapshot.tracks) {
         for (ClipPlayback& clip : track.clips) {
             clip.stream->seek(std::clamp<Frames>(state.frame - clip.start, 0, clip.length));
@@ -109,7 +121,119 @@ void locate(RealtimeState& state, Snapshot& snapshot, Ticks ticks, std::int64_t 
         chaseMidi(snapshot, state.frame, timestampNs);
     }
     updateTake(state, snapshot);
+}
+
+void locate(RealtimeState& state, Snapshot& snapshot, Ticks ticks, std::int64_t timestampNs) {
+    endParts(state);
+    locateFrame(state, snapshot, snapshot.tempo.ticksToFrames(std::max<Ticks>(ticks, 0), snapshot.sampleRate),
+                timestampNs);
     state.locatesApplied.fetch_add(1, std::memory_order_release);
+}
+
+struct LoopRange {
+    Frames start = 0;
+    Frames end = 0;
+    std::span<const RestartMessage> restart;
+
+    [[nodiscard]] bool active() const { return end > start; }
+};
+
+// A take runs straight on, so we loop neither the part nor the cycle while recording.
+LoopRange loopRange(const RealtimeState& state, const Snapshot& snapshot) {
+    if (state.recordEnabled) {
+        return {};
+    }
+    if (state.part) {
+        return state.part->loops ? LoopRange{.start = state.part->start, .end = state.part->end, .restart = {}}
+                                 : LoopRange{};
+    }
+    return {.start = snapshot.cycleStart, .end = snapshot.cycleEnd, .restart = snapshot.cycleRestart};
+}
+
+// A preloaded clip waits at the preload's end, so its stream reads ahead from there while the preload plays.
+void jumpTo(RealtimeState& state, Snapshot& snapshot, Frames frame, std::span<const RestartMessage> restart,
+            std::int64_t timestampNs) {
+    sendToClockPorts(snapshot, core::midi::kStop, timestampNs);
+    releaseNotes(snapshot, timestampNs);
+    for (const RestartMessage& message : restart) {
+        if (message.port) {
+            message.port->queue(message.bytes, timestampNs);
+        } else {
+            message.instrument->queueMidi(message.bytes, timestampNs);
+        }
+    }
+    state.frame = frame;
+    for (TrackState& track : snapshot.tracks) {
+        for (ClipPlayback& clip : track.clips) {
+            const Frames local = std::clamp<Frames>(state.frame - clip.start, 0, clip.length);
+            const Preload* preload = preloadStartingAt(clip, local);
+            clip.stream->seek(preload != nullptr ? local + preload->frames : local);
+        }
+    }
+    chaseMidi(snapshot, state.frame, timestampNs);
+    state.startPending = true;
+}
+
+void takePartJump(RealtimeState& state, Snapshot& snapshot, const PartJump& jump, std::int64_t timestampNs) {
+    state.partJump = std::exchange(state.partJumpAfter, std::nullopt);
+    state.part = jump.part;
+    jumpTo(state, snapshot, jump.part.start, {}, timestampNs);
+}
+
+// The first sync point at or after the playhead, and no later than the end of the part or cycle that plays, so a loop
+// that wraps first still takes the change.
+Frames syncFrame(const RealtimeState& state, const Snapshot& snapshot, PartSync sync) {
+    const auto grid = [&](Ticks ticks) {
+        const Frames step = std::max<Frames>(snapshot.tempo.ticksToFrames(ticks, snapshot.sampleRate), 1);
+        return (state.frame + step - 1) / step * step;
+    };
+    const LoopRange loop = loopRange(state, snapshot);
+    Frames playingEnd = loop.active() ? loop.end : 0;
+    if (state.part) {
+        playingEnd = state.part->end;
+    }
+    const Frames endAhead = state.frame < playingEnd ? playingEnd : std::numeric_limits<Frames>::max();
+    switch (sync) {
+        case PartSync::now:
+            return state.frame;
+        case PartSync::beat:
+            return std::min(grid(snapshot.tempo.ticksPerBeat()), endAhead);
+        case PartSync::bar:
+            return std::min(grid(snapshot.tempo.ticksPerBar()), endAhead);
+        case PartSync::end:
+            return endAhead == std::numeric_limits<Frames>::max() ? state.frame : endAhead;
+    }
+    return state.frame;
+}
+
+// A take runs straight on, so we leave the parts alone while recording.
+void changePart(RealtimeState& state, Snapshot& snapshot, const PartChange& change, std::int64_t timestampNs) {
+    state.locatesApplied.fetch_add(1, std::memory_order_release);
+    if (state.recordEnabled) {
+        return;
+    }
+    const auto partOf = [&](TimeRange range, bool loops) {
+        const Frames start = snapshot.tempo.ticksToFrames(range.start, snapshot.sampleRate);
+        return PlayingPart{.start = start,
+                           .end = std::max(snapshot.tempo.ticksToFrames(range.end, snapshot.sampleRate), start),
+                           .loops = loops};
+    };
+    const PlayingPart part = partOf(change.part, change.loops);
+    if (!state.transportPlaying) {
+        endParts(state);
+        state.part = part;
+        locateFrame(state, snapshot, part.start, timestampNs);
+        return;
+    }
+    const Frames at = syncFrame(state, snapshot, change.sync);
+    if (change.via) {
+        const PlayingPart via = partOf(*change.via, false);
+        state.partJump = PartJump{.at = at, .part = via};
+        state.partJumpAfter = PartJump{.at = via.end, .part = part};
+    } else {
+        state.partJump = PartJump{.at = at, .part = part};
+        state.partJumpAfter.reset();
+    }
 }
 
 void startTransport(RealtimeState& state, Snapshot& snapshot, std::int64_t timestampNs) {
@@ -145,6 +269,7 @@ void apply(RealtimeState& state, Snapshot& snapshot, const Command& command, con
         case Command::Type::stop:
             state.countInLeft = 0;
             state.metronomePreviewLeft = 0;
+            endParts(state);
             if (state.transportPlaying) {
                 state.transportPlaying = false;
                 state.startPending = false;
@@ -157,8 +282,14 @@ void apply(RealtimeState& state, Snapshot& snapshot, const Command& command, con
         case Command::Type::locate:
             locate(state, snapshot, command.ticks, block.hostTimeNs);
             break;
+        case Command::Type::changePart:
+            changePart(state, snapshot, command.part, block.hostTimeNs);
+            break;
         case Command::Type::record:
             state.recordEnabled = command.on;
+            if (command.on) {
+                endParts(state);
+            }
             updateTake(state, snapshot);
             break;
         case Command::Type::mute:
@@ -231,7 +362,7 @@ void playAudioClips(Snapshot& snapshot, Frames frame, Frames offset, Frames fram
             const bool overlapped = anyCovers(later, from, to);
             const Frames local = from - clip.start;
             const Frames count = to - from;
-            const std::span<const float> samples = clip.stream->read(local, count, clip.preload.get());
+            const std::span<const float> samples = clip.stream->read(local, count, clip.preloads);
             const auto channels = static_cast<std::size_t>(clip.stream->channels());
             const auto first = static_cast<std::size_t>(offset + (from - frame));
             for (Frames at = 0; at < count; ++at) {
@@ -443,14 +574,14 @@ double quarters(const Snapshot& snapshot, Frames frame) {
 
 // A count-in that ends inside the block starts the transport for the instruments with the next block.
 InstrumentTransport instrumentTransport(const RealtimeState& state, const Snapshot& snapshot, const BlockTime& time) {
-    const bool looping = snapshot.cycleEnd > snapshot.cycleStart && !state.recordEnabled;
+    const LoopRange loop = loopRange(state, snapshot);
     return {.playing = time.playing && time.rollFrom == 0,
             .beats = quarters(snapshot, time.frame),
             .bpm = snapshot.tempo.bpm,
             .meter = snapshot.tempo.meter,
-            .looping = looping,
-            .loopStartBeats = looping ? quarters(snapshot, snapshot.cycleStart) : 0.0,
-            .loopEndBeats = looping ? quarters(snapshot, snapshot.cycleEnd) : 0.0};
+            .looping = loop.active(),
+            .loopStartBeats = loop.active() ? quarters(snapshot, loop.start) : 0.0,
+            .loopEndBeats = loop.active() ? quarters(snapshot, loop.end) : 0.0};
 }
 
 // Each instrument plays into its track's mix after the track it takes MIDI from, so that MIDI reaches it in this block.
@@ -594,45 +725,32 @@ void playPart(RealtimeState& state, Snapshot& snapshot, const AudioBlock& block,
     playMetronome(state, snapshot, upTo, offset, state.frame);
 }
 
-// A preloaded clip waits at the preload's end, so its stream reads ahead from there while the preload plays.
-void jumpToCycleStart(RealtimeState& state, Snapshot& snapshot, std::int64_t timestampNs) {
-    sendToClockPorts(snapshot, core::midi::kStop, timestampNs);
-    releaseNotes(snapshot, timestampNs);
-    for (const RestartMessage& message : snapshot.cycleRestart) {
-        if (message.port) {
-            message.port->queue(message.bytes, timestampNs);
-        } else {
-            message.instrument->queueMidi(message.bytes, timestampNs);
-        }
-    }
-    state.frame = snapshot.cycleStart;
-    for (TrackState& track : snapshot.tracks) {
-        for (ClipPlayback& clip : track.clips) {
-            const Frames local = std::clamp<Frames>(state.frame - clip.start, 0, clip.length);
-            clip.stream->seek(clip.preload && clip.preload->start == local ? local + clip.preload->frames : local);
-        }
-    }
-    chaseMidi(snapshot, state.frame, timestampNs);
-    state.startPending = true;
-}
-
-// Plays the rolling part of the block from offset on and jumps back at each cycle end it crosses, unless we record,
-// since a take runs straight on. Returns where the last jump left the timeline in the block, if it jumped.
+// Plays the rolling part of the block from offset on, takes each part jump the timeline reaches and jumps back at each
+// loop end it crosses. Returns where the last jump left the timeline in the block, if it jumped.
 BlockTime playTransport(RealtimeState& state, Snapshot& snapshot, const AudioBlock& block, Frames offset) {
     BlockTime time{.frame = state.frame, .rollFrom = offset, .playing = true};
-    const bool cycling = snapshot.cycleEnd > snapshot.cycleStart && !state.recordEnabled;
     while (offset < block.frames) {
+        const LoopRange loop = loopRange(state, snapshot);
         const Frames left = block.frames - offset;
-        const bool jumps = cycling && state.frame < snapshot.cycleEnd && snapshot.cycleEnd - state.frame <= left;
-        const Frames frames = jumps ? snapshot.cycleEnd - state.frame : left;
-        playPart(state, snapshot, block, offset, frames);
+        const Frames toLoopEnd = loop.active() && state.frame < loop.end ? loop.end - state.frame : left + 1;
+        const std::optional<PartJump> jump = state.recordEnabled ? std::nullopt : state.partJump;
+        const Frames toPartJump = jump ? std::max<Frames>(jump->at - state.frame, 0) : left + 1;
+        const Frames frames = std::min({toLoopEnd, toPartJump, left});
+        if (frames > 0) {
+            playPart(state, snapshot, block, offset, frames);
+        }
         offset += frames;
         state.frame += frames;
-        if (jumps) {
-            jumpToCycleStart(state, snapshot, block.hostTimeNs + framesToNs(offset, snapshot.sampleRate));
-            time.jumpOffset = offset;
-            time.jumpFrame = state.frame;
+        const std::int64_t timestampNs = block.hostTimeNs + framesToNs(offset, snapshot.sampleRate);
+        if (jump && frames == toPartJump) {
+            takePartJump(state, snapshot, *jump, timestampNs);
+        } else if (frames == toLoopEnd) {
+            jumpTo(state, snapshot, loop.start, loop.restart, timestampNs);
+        } else {
+            continue;
         }
+        time.jumpOffset = offset;
+        time.jumpFrame = state.frame;
     }
     return time;
 }
@@ -746,6 +864,7 @@ void publish(RealtimeState& state, const AudioBlock& block) {
         }
     }
     state.publishedFrame.store(state.frame, std::memory_order_relaxed);
+    state.publishedPartJump.store(state.partJump ? state.partJump->at : kNoPartJump, std::memory_order_relaxed);
     state.publishedPlaying.store(state.transportPlaying || state.countInLeft > 0, std::memory_order_relaxed);
 }
 

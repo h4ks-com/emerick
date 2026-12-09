@@ -53,7 +53,7 @@ private:
     void addClips(TrackState& state, const Track& track, const Session& session, const StreamLayout& layout,
                   std::vector<SessionError>& errors);
     std::shared_ptr<const Preload> preload(const std::string& key, const AudioClip& clip, const ClipPlayback& playback,
-                                           Frames cycleStart, double sampleRate);
+                                           Frames jumpTarget, double sampleRate);
     std::shared_ptr<const MidiSchedule> midiSchedule(const Track& track, const core::TempoMap& tempo,
                                                      double sampleRate);
     void addRecorder(TrackState& state, const Track& track, const Session& session, const StreamLayout& layout,

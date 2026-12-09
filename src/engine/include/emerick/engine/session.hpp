@@ -206,6 +206,8 @@ struct Session {
     bool sendStart = true;
     // An end at or before start plays straight on.
     Cycle cycle = {};
+    // Where a part change can jump, so audio clips there play from memory while their streams catch up.
+    std::vector<Ticks> partStarts;
     // The app owns the taps; a snapshot shares them until it retires on the UI thread.
     std::vector<std::shared_ptr<SignalTap>> taps;
 };

@@ -131,6 +131,9 @@ public:
     void stop();
     void record();
     void locate(core::Ticks ticks);
+    // While playing, the change waits in the engine for its sync; while stopped, playback starts at the part.
+    void playPart(const model::Marker& part, engine::PartSync sync, const model::Marker* via = nullptr);
+    [[nodiscard]] std::optional<model::MarkerId> queuedPart() const;
     // Sends every track type's panic messages, then the engine's panic. It works while stopped.
     void panic();
     // A plugin reports under its own source name; the transport shows each status, and an empty label removes it.
@@ -331,6 +334,8 @@ private:
     std::map<std::string, SyncStatus> syncStatus_;
     QString startReason_;
     QString cycleReason_;
+    // The part of the change the engine holds, which counts only while the engine still waits to take it.
+    model::MarkerId queuedPart_;
     bool recording_ = false;
     bool flushPending_ = false;
     core::Ticks stopTicks_ = 0;

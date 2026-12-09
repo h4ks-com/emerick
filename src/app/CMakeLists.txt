@@ -140,6 +140,7 @@ qt_add_library(emerick_app STATIC
     lua_text.cpp
     cycle_actions.cpp
     marker_actions.cpp
+    part_actions.cpp
     mcp_server.cpp
     mcp_tools.cpp
     monitor_actions.cpp
@@ -233,6 +234,7 @@ if(EMERICK_BUILD_TESTS)
         tests/libraries_test.cpp
         tests/lua_host_test.cpp
         tests/marker_test.cpp
+        tests/part_test.cpp
         tests/mcp_server_test.cpp
         tests/note_test.cpp
         tests/metronome_test.cpp

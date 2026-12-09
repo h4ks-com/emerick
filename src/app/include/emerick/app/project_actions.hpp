@@ -87,6 +87,9 @@ std::vector<model::ClipId> selectedClips(const ProjectController& controller, co
 
 // Add, rename, move, color, delete, select and go to markers. They act on the selected marker without a marker param.
 void registerMarkerActions(Registry& registry, ProjectController& controller, Nav& nav);
+
+// Play parts of a dynamic song, and read which part plays and which one waits.
+void registerPartActions(Registry& registry, ProjectController& controller);
 // The selected marker when it still exists.
 std::optional<model::MarkerId> selectedMarker(const ProjectController& controller, const Nav& nav);
 void deleteMarker(ProjectController& controller, const model::MarkerId& id);

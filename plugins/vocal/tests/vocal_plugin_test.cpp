@@ -304,6 +304,21 @@ TEST_CASE("a render of a voice whose files changed on disk renders again") {
     CHECK(second.log->callCount() == 1);
 }
 
+TEST_CASE("resetting the language and speaker of a voice that cannot open still saves") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    rig.run("vocal.setVoice",
+            {{"track", added.at("track")}, {"voice", "teto"}, {"speaker", "Nectar"}, {"language", "en"}});
+    rig.log->voiceFailure = "its vocoder is not installed";
+    rig.voices->rescan();
+    const Json set =
+        rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "teto"}, {"speaker", ""}, {"language", ""}})
+            .at("tracks")
+            .at(0);
+    CHECK(set.at("language") == "");
+    CHECK(set.at("speaker") == "");
+}
+
 TEST_CASE("a voice that could not sing sings once the installed voices change") {
     VocalRig rig;
     rig.log->voiceFailure = "its vocoder is not installed";

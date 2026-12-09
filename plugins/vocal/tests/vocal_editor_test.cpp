@@ -75,6 +75,13 @@ TEST_CASE("a bracketed group of phonemes stays one lyric, hyphens and spaces inc
           std::vector<std::string>{"la", "[hh ow l d]", "hello", "+", "[en/aa-n]"});
 }
 
+TEST_CASE("an unclosed bracket keeps the words after it apart") {
+    const std::vector<std::string> lyrics = vocal::lyricsOf("[hold on there");
+    REQUIRE(lyrics.size() == 3);
+    CHECK(lyrics[1] == "on");
+    CHECK(lyrics[2] == "there");
+}
+
 TEST_CASE("type lyrics writes a bracketed group of phonemes onto one note") {
     EditorRig rig;
     rig.addNotes({{0, 60, ""}, {kBeat, 62, ""}});

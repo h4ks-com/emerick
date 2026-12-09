@@ -224,21 +224,24 @@ VocalSettings requestedSettings(Renders& renders, const app::Voice& voice, Vocal
         throw AppError(expression.error());
     }
     settings.expression = *expression;
-    if (!language && !speaker && !asksForExpression(params)) {
+    settings.language = language.value_or(settings.language);
+    if (speaker && speaker->empty()) {
+        settings.speaker.clear();
+    }
+    const bool choosesLanguage = language && !language->empty();
+    const bool choosesSpeaker = speaker && !speaker->empty();
+    if (!choosesLanguage && !choosesSpeaker && !asksForExpression(params)) {
         return settings;
     }
     const VoiceChoices choices = renders.choicesOf(voice);
-    settings.language = language.value_or(settings.language);
-    if (language && !language->empty() && !choices.languages.empty()) {
+    if (choosesLanguage && !choices.languages.empty()) {
         settings.language = canonicalChoice("language", *language, choices.languages);
     }
-    if (speaker && !speaker->empty()) {
+    if (choosesSpeaker) {
         if (choices.speakers.empty()) {
             throw AppError(voice.name + " has no speakers to choose");
         }
         settings.speaker = canonicalChoice("speaker", *speaker, choices.speakers);
-    } else if (speaker) {
-        settings.speaker.clear();
     }
     for (const ExpressionField& field : kExpressionFields) {
         if (params.contains(std::string{field.name}) && !std::ranges::contains(choices.expressionFields, field.name)) {

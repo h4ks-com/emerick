@@ -209,3 +209,10 @@ TEST_CASE("punctuation and quotes around a lyric do not hide it from CMUdict") {
     CHECK(wordPhonemes(note(0, 60, "'rare'"), voice.lexicon) == rare);
     CHECK(wordPhonemes(note(0, 60, "\"Rare,\""), voice.lexicon) == rare);
 }
+
+TEST_CASE("a CMUdict word that holds punctuation matches as written") {
+    Voice voice;
+    const CmuDict english("a.m. EH1 M\n");
+    voice.lexicon.cmudict = &english;
+    CHECK(wordPhonemes(note(0, 60, "A.M."), voice.lexicon) == std::vector<std::string>{"en/eh", "en/m"});
+}

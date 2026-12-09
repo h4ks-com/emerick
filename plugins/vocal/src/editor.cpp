@@ -11,6 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/core/join.hpp"
+#include "emerick/core/words.hpp"
+
 namespace emerick::vocal {
 
 namespace {
@@ -78,16 +81,18 @@ namespace {
 
 // The words of text, each parted by whitespace except a bracketed group of phonemes, which stays whole.
 std::vector<std::string> wordsOf(std::string_view text) {
+    const auto words = core::words(text) | std::ranges::to<std::vector<std::string_view>>();
+    const auto closes = [](std::string_view word) { return word.contains(']'); };
     std::vector<std::string> found;
-    bool inGroup = false;
-    for (const std::string_view word : core::words(text)) {
-        if (inGroup) {
-            found.back() += ' ';
-            found.back() += word;
-        } else {
-            found.emplace_back(word);
+    for (auto word = words.begin(); word != words.end();) {
+        auto last = word;
+        if (word->starts_with('[') && !closes(*word)) {
+            if (const auto closing = std::find_if(word + 1, words.end(), closes); closing != words.end()) {
+                last = closing;
+            }
         }
-        inGroup = (inGroup || word.starts_with('[')) && !word.contains(']');
+        found.push_back(core::join(std::ranges::subrange(word, last + 1), " "));
+        word = last + 1;
     }
     return found;
 }

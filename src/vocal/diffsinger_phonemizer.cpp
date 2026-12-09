@@ -49,7 +49,10 @@ std::optional<std::vector<std::string>> cmudictPhonemes(const std::string& lyric
     if (lexicon.cmudict == nullptr) {
         return std::nullopt;
     }
-    const std::optional<std::vector<std::string>> arpabet = lexicon.cmudict->find(dictionaryWord(lyric));
+    std::optional<std::vector<std::string>> arpabet = lexicon.cmudict->find(core::toLower(lyric));
+    if (!arpabet) {
+        arpabet = lexicon.cmudict->find(dictionaryWord(lyric));
+    }
     if (!arpabet) {
         return std::nullopt;
     }

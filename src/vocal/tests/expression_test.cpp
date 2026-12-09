@@ -17,6 +17,11 @@ TEST_CASE("expression values read back from the json they were written to, and o
     CHECK(expressionFromJson(Json(nullptr)) == Expression{});
 }
 
+TEST_CASE("expression json keeps each value inside its field's range") {
+    CHECK(expressionFromJson(Json{{"velocity", 300}}).velocity == 200);
+    CHECK(expressionFromJson(Json{{"gender", -1e9}}).gender == -100);
+}
+
 TEST_CASE("expression params change only the fields they name and refuse a value out of its range") {
     const Expression base{.velocity = 150.0};
     CHECK(expressionFromParams(Json{{"gender", 25}}, base).value() == Expression{.gender = 25.0, .velocity = 150.0});

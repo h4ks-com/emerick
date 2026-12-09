@@ -262,9 +262,7 @@ std::map<std::string, std::vector<float>> predictVariances(Predictor& variance, 
     std::map<std::string, std::vector<float>> predicted;
     for (const VarianceCurve& curve : kVarianceCurves) {
         if (auto found = outputs.find(std::string{curve.name} + "_pred"); found != outputs.end()) {
-            predicted.emplace(curve.name, floatsOf(found->second) | std::views::transform([&](float value) {
-                                              return std::clamp(value, curve.lowest, curve.highest);
-                                          }) | std::ranges::to<std::vector>());
+            predicted.emplace(curve.name, floatsOf(found->second));
         }
     }
     offsetVariances(predicted, expression);

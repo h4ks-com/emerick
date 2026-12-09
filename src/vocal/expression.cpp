@@ -30,8 +30,8 @@ Expression expressionFromJson(const Json& object) {
     Expression expression;
     for (const ExpressionField& field : kExpressionFields) {
         const Json value = object.is_object() ? object.value(std::string{field.name}, Json{}) : Json{};
-        if (value.is_number()) {
-            expression.*field.member = value.get<double>();
+        if (value.is_number() && std::isfinite(value.get<double>())) {
+            expression.*field.member = std::clamp(value.get<double>(), field.minimum, field.maximum);
         }
     }
     return expression;

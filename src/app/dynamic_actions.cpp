@@ -74,8 +74,8 @@ std::vector<Cue> cuesParam(const Json& params, const model::Document& document, 
                         .what = SendEvent{param<std::string>(entry, "event")}});
     }
     for (const Json& entry : entriesParam(params, "paramChanges", "{at, param, value}")) {
-        const model::GameParam& game =
-            findByIdOrName(document.gameParams, param<std::string>(entry, "param"), "game parameter");
+        const auto idOrName = param<std::string>(entry, "param");
+        const model::GameParam& game = findByIdOrName(document.gameParams, idOrName, "game parameter");
         cues.push_back({.at = atFrames(entry, "{at, param, value}", document.tempo, sampleRate),
                         .what = SetParam{.id = game.id.value,
                                          .value = static_cast<float>(

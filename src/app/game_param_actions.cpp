@@ -33,8 +33,7 @@ Json gameParamsJson(const ProjectController& controller) {
            std::ranges::to<Json::array_t>();
 }
 
-const model::GameParam& gameParamNamed(const ProjectController& controller, const Json& params,
-                                       const std::string& key) {
+model::GameParam gameParamNamed(const ProjectController& controller, const Json& params, const std::string& key) {
     return findByIdOrName(controller.project().document().gameParams, param<std::string>(params, key),
                           "game parameter");
 }
@@ -199,7 +198,7 @@ void registerGameParams(Registry& registry, ProjectController& controller) {
                      {{"param", {{"type", "string"}, {"description", "a game parameter's id or name"}}},
                       {"value", {{"type", "number"}}}}}},
          .run = [&controller](const Json& params) {
-             const model::GameParam& game = gameParamNamed(controller, params, "param");
+             const model::GameParam game = gameParamNamed(controller, params, "param");
              controller.setGameValue(game, checkedGameValue(game, "value", param<double>(params, "value")));
              return gameParamJson(controller, game);
          }});
@@ -225,7 +224,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
          .run =
              [&registry, &controller, &nav](const Json& params) {
                  const LaneRef target = targetLane(registry, controller, nav, params);
-                 const model::GameParam& game = gameParamNamed(controller, params, "gameParam");
+                 const model::GameParam game = gameParamNamed(controller, params, "gameParam");
                  if (model::findParamLane(*controller.project().track(target.track), game.id, target.param.id) !=
                      nullptr) {
                      throw AppError("the track has a param lane for " + game.name + " and " + target.param.id);
@@ -257,7 +256,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
          .run =
              [&controller, &nav](const Json& params) {
                  const model::TrackId track = targetTrack(controller, nav, params);
-                 const model::GameParam& game = gameParamNamed(controller, params, "gameParam");
+                 const model::GameParam game = gameParamNamed(controller, params, "gameParam");
                  const auto target = param<std::string>(params, "param");
                  if (model::findParamLane(*controller.project().track(track), game.id, target) == nullptr) {
                      throw AppError("the track has no param lane for " + game.name + " and " + target);
@@ -289,7 +288,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
          .run =
              [&registry, &controller, &nav](const Json& params) {
                  const LaneRef target = targetLane(registry, controller, nav, params);
-                 const model::GameParam& game = gameParamNamed(controller, params, "gameParam");
+                 const model::GameParam game = gameParamNamed(controller, params, "gameParam");
                  const model::ParamLanePoint point = pointOf(game, target.param, params);
                  editTrack(controller, target.track, "add param lane point", [&](model::Track& edited) {
                      if (model::findParamLane(edited, game.id, target.param.id) == nullptr) {

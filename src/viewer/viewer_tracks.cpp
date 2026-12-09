@@ -269,12 +269,16 @@ QVariant ViewerTracks::data(const QModelIndex& index, int role) const {
             return app::laneList(track);
         case Role::automationParams:
             return app::paramList(laneParams(document, track));
+        case Role::paramLanes:
+            return app::paramLaneList(track, document);
+        case Role::paramLaneChoices:
+            return QVariantList{};
     }
     return {};
 }
 
 QHash<int, QByteArray> ViewerTracks::roleNames() const {
-    static constexpr std::array<std::pair<Role, const char*>, 34> kNames{{{Role::id, "trackId"},
+    static constexpr std::array<std::pair<Role, const char*>, 36> kNames{{{Role::id, "trackId"},
                                                                           {Role::name, "name"},
                                                                           {Role::icon, "icon"},
                                                                           {Role::colorIndex, "colorIndex"},
@@ -306,6 +310,8 @@ QHash<int, QByteArray> ViewerTracks::roleNames() const {
                                                                           {Role::automationMode, "automationMode"},
                                                                           {Role::automation, "automation"},
                                                                           {Role::automationParams, "automationParams"},
+                                                                          {Role::paramLanes, "paramLanes"},
+                                                                          {Role::paramLaneChoices, "paramLaneChoices"},
                                                                           {Role::takePreview, "takePreview"},
                                                                           {Role::takeFrozen, "takeFrozen"}}};
     QHash<int, QByteArray> names;

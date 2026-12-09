@@ -206,6 +206,11 @@ struct Engine::Impl {
                 throw std::invalid_argument("track ids must be unique and 1 to 64 characters: " + track.id);
             }
         }
+        for (const GameValue& param : next.gameParams) {
+            if (param.id.empty() || param.id.size() > kMaxTrackIdLength) {
+                throw std::invalid_argument("game parameter ids must be 1 to 64 characters: " + param.id);
+            }
+        }
         for (Track& track : next.tracks) {
             if (!listensToAudioInput(track)) {
                 track.audioIn = {};
@@ -541,6 +546,18 @@ void Engine::setGain(std::string_view trackId, float gain) {
 
 void Engine::setPan(std::string_view trackId, float pan) {
     impl_->pushTrack({.type = Command::Type::pan, .pan = pan}, trackId).pan = pan;
+}
+
+void Engine::setGameParam(std::string_view id, float value) {
+    const auto param = std::ranges::find(impl_->session.gameParams, id, &GameValue::id);
+    if (param == impl_->session.gameParams.end()) {
+        throw std::invalid_argument("unknown game parameter " + std::string(id));
+    }
+    param->value = value;
+    Command command{.type = Command::Type::gameParam, .value = value};
+    std::ranges::copy(id, command.gameId.begin());
+    command.gameIdLength = id.size();
+    impl_->push(command);
 }
 
 TransportPosition Engine::position() const {

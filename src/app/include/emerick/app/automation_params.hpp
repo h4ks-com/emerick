@@ -24,11 +24,15 @@ std::optional<AutomationParam> automationParam(const Registry& registry, const m
                                                const model::Track& track, const PluginLookup& plugins,
                                                std::string_view id);
 
+struct EngineLanes {
+    std::vector<engine::AutomationLane> time;
+    std::vector<engine::GameLane> game;
+};
+
 // The lanes the engine plays for the track's own params and built-in inserts: none in Off, and in every other mode
-// the lanes with points whose parameter still resolves.
-std::vector<engine::AutomationLane> engineLanes(const Registry& registry, const model::Document& document,
-                                                const model::Track& track);
+// the automation lanes and the param lanes with points whose parameter still resolves.
+EngineLanes engineLanes(const Registry& registry, const model::Document& document, const model::Track& track);
 // The same for the params of the track's plugin inserts, with each value as the plugin's process call takes it.
-std::vector<engine::AutomationLane> pluginLanes(const model::Track& track, const PluginLookup& plugins);
+EngineLanes pluginLanes(const model::Track& track, const PluginLookup& plugins);
 
 }  // namespace emerick::app

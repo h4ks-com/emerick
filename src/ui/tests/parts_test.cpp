@@ -176,3 +176,31 @@ TEST_CASE("the add follow form adds a follow action to its part, and its line's 
     CHECK(markerOf(main, song.calm).follows.empty());
     MainWindow::settle();
 }
+
+TEST_CASE("the parts view has a slider for each game parameter that sets its live value") {
+    MainWindow& main = MainWindow::instance();
+    openParts(main);
+    main.click(inParts(main, "gameParam.add"));
+    const auto& params = main.rig.controller->project().document().gameParams;
+    REQUIRE(params.size() == 1);
+    CHECK(params.front().name == "Parameter 1");
+    const std::string danger = params.front().id.value;
+    main.rig.run("gameParam.edit", {{"param", danger}, {"max", 2.0}});
+    QQuickItem* slider = inParts(main, "dynamic.setParam:" + qid(danger));
+    QQuickItem* handle = slider->property("handle").value<QQuickItem*>();
+    REQUIRE(handle != nullptr);
+
+    CHECK(params.front().defaultValue == 0.0);
+    QQuickItem* defaultField = inParts(main, "gameParam.edit:" + qid(danger) + ":default");
+    main.drag(defaultField, {defaultField->width(), 0});
+    CHECK(params.front().defaultValue > 0.0);
+
+    main.drag(handle, {slider->width() / 2, 0});
+    CHECK(main.rig.controller->gameValue(params.front()) > 0.5);
+    CHECK(processUntil(
+        [&] { return slider->property("value").toDouble() == main.rig.controller->gameValue(params.front()); }));
+    main.click(inParts(main, "gameParam.remove:" + qid(danger)));
+    CHECK(params.empty());
+    CHECK(processUntil(
+        [&] { return MainWindow::find(main.window->contentItem(), "dynamic.setParam:" + qid(danger)) == nullptr; }));
+}

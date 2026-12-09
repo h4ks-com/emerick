@@ -9,6 +9,7 @@
 #include <ranges>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "emerick/app/action_params.hpp"
@@ -20,6 +21,7 @@
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/stem_export.hpp"
 #include "emerick/core/join.hpp"
+#include "emerick/core/overloaded.hpp"
 #include "emerick/model/part.hpp"
 
 namespace emerick::app {
@@ -28,32 +30,59 @@ namespace {
 
 constexpr double kDefaultSeconds = 30;
 
-struct GameEvent {
-    engine::Frames at = 0;
+struct SendEvent {
     std::string event;
 };
 
-std::vector<GameEvent> eventsParam(const Json& params, const core::TempoMap& tempo, double sampleRate) {
-    const Json events = params.value("events", Json::array());
-    if (!events.is_array()) {
-        throw AppError("give events as a list of {at, event}");
+struct SetParam {
+    std::string id;
+    float value = 0.0F;
+};
+
+// What the simulation does when the output reaches at.
+struct Cue {
+    engine::Frames at = 0;
+    std::variant<SendEvent, SetParam> what;
+};
+
+std::vector<Json> entriesParam(const Json& params, const std::string& key, const std::string& shape) {
+    const Json entries = params.value(key, Json::array());
+    if (!entries.is_array()) {
+        throw AppError("give " + key + " as a list of " + shape);
     }
-    std::vector<GameEvent> parsed;
-    for (const Json& entry : events) {
-        if (!entry.is_object()) {
-            throw AppError("give each event as {at, event}, not " + entry.dump());
-        }
-        const auto at = entry.find("at");
-        const double seconds = at != entry.end() && at->is_number()
-                                   ? at->get<double>()
-                                   : tempo.ticksToSeconds(positionParam(entry, "at", tempo));
-        if (seconds < 0) {
-            throw AppError("give each event's at from 0 on");
-        }
-        parsed.push_back({.at = std::llround(seconds * sampleRate), .event = param<std::string>(entry, "event")});
+    return entries.get<std::vector<Json>>();
+}
+
+engine::Frames atFrames(const Json& entry, const std::string& shape, const core::TempoMap& tempo, double sampleRate) {
+    if (!entry.is_object()) {
+        throw AppError("give each entry as " + shape + ", not " + entry.dump());
     }
-    std::ranges::stable_sort(parsed, {}, &GameEvent::at);
-    return parsed;
+    const auto at = entry.find("at");
+    const double seconds = at != entry.end() && at->is_number()
+                               ? at->get<double>()
+                               : tempo.ticksToSeconds(positionParam(entry, "at", tempo));
+    if (seconds < 0) {
+        throw AppError("give each at from 0 on");
+    }
+    return std::llround(seconds * sampleRate);
+}
+
+std::vector<Cue> cuesParam(const Json& params, const model::Document& document, double sampleRate) {
+    std::vector<Cue> cues;
+    for (const Json& entry : entriesParam(params, "events", "{at, event}")) {
+        cues.push_back({.at = atFrames(entry, "{at, event}", document.tempo, sampleRate),
+                        .what = SendEvent{param<std::string>(entry, "event")}});
+    }
+    for (const Json& entry : entriesParam(params, "paramChanges", "{at, param, value}")) {
+        const model::GameParam& game =
+            findByIdOrName(document.gameParams, param<std::string>(entry, "param"), "game parameter");
+        cues.push_back({.at = atFrames(entry, "{at, param, value}", document.tempo, sampleRate),
+                        .what = SetParam{.id = game.id.value,
+                                         .value = static_cast<float>(
+                                             checkedGameValue(game, "value", param<double>(entry, "value")))}});
+    }
+    std::ranges::stable_sort(cues, {}, &Cue::at);
+    return cues;
 }
 
 struct TimelineEntry {
@@ -61,18 +90,22 @@ struct TimelineEntry {
     const model::Marker* part = nullptr;
 };
 
+// Sends the events as part.event does and sets the game parameters when the output reaches them, and notes which part
+// plays from when by where the playhead stands after each block.
 class Playthrough {
 public:
-    Playthrough(const model::Document& document, double sampleRate, std::vector<GameEvent> events)
-        : document_(&document), sampleRate_(sampleRate), events_(std::move(events)) {}
+    Playthrough(const model::Document& document, double sampleRate, std::vector<Cue> cues)
+        : document_(&document), sampleRate_(sampleRate), cues_(std::move(cues)) {}
 
     engine::Frames cue(engine::Engine& engine, engine::Frames at) {
         note(engine, at);
-        if (next_ < events_.size() && events_[next_].at <= at) {
-            send(events_[next_++].event, engine);
+        if (next_ < cues_.size() && cues_[next_].at <= at) {
+            std::visit(core::Overloaded{[&](const SendEvent& event) { send(event.event, engine); },
+                                        [&](const SetParam& set) { engine.setGameParam(set.id, set.value); }},
+                       cues_[next_++].what);
         }
-        // We send one event per block, so the engine has taken a change before the next event reads what waits.
-        return next_ < events_.size() ? std::max(events_[next_].at, at + 1) : OfflineRender::kNoCue;
+        // We run one cue per block, so the engine has taken a change before the next event reads what waits.
+        return next_ < cues_.size() ? std::max(cues_[next_].at, at + 1) : OfflineRender::kNoCue;
     }
 
     [[nodiscard]] const std::vector<TimelineEntry>& timeline() const { return timeline_; }
@@ -109,7 +142,7 @@ private:
 
     const model::Document* document_;
     double sampleRate_;
-    std::vector<GameEvent> events_;
+    std::vector<Cue> cues_;
     std::size_t next_ = 0;
     std::vector<TimelineEntry> timeline_;
 };
@@ -146,7 +179,7 @@ Json simulate(ProjectController& controller, const Registry& registry, const Jso
     }
     registry.checkRenderSeconds(seconds);
     const double rate = controller.sampleRate();
-    Playthrough playthrough(document, rate, eventsParam(params, document.tempo, rate));
+    Playthrough playthrough(document, rate, cuesParam(params, document, rate));
     if (!file.parent_path().empty()) {
         std::filesystem::create_directories(file.parent_path());
     }
@@ -226,10 +259,12 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
              "Render one playthrough of the dynamic song to path, offline and faster than realtime. It starts the part "
              "start and sends each of events, {at, event} with at in seconds of the output or as bar.beat.tick of "
              "output time, as part.event does once the output reaches it, so each change waits for its timing and "
-             "plays its via part as it does live. seconds (default 30) sets the length, and format and quality work "
-             "as in export.mix. A part with follow actions plays one of them at its end, drawn with the seed, so the "
-             "same seed gives the same playthrough. timeline lists which part played from which second of the file, "
-             "read from the playhead of the render.",
+             "plays its via part as it does live. Each of paramChanges, {at, param, value}, sets a game parameter at "
+             "its time as dynamic.setParam does, so a list of them sweeps a parameter; game parameters start at their "
+             "defaults. A part with follow actions plays one of them at its end, drawn with the seed, so the same seed "
+             "gives the same playthrough. seconds (default 30) sets the length, and format and quality work as in "
+             "export.mix. timeline lists which part played from which second of the file, read from the playhead of "
+             "the render.",
          .aliases = {"playthrough", "game session"},
          .keywords = {"parts", "events", "triggers", "render"},
          .category = "Parts",
@@ -243,6 +278,7 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
                      {{"path", {{"type", "string"}}},
                       {"start", partSchema},
                       {"events", {{"type", "array"}}},
+                      {"paramChanges", {{"type", "array"}}},
                       {"seconds", {{"type", "number"}, {"exclusiveMinimum", 0}}},
                       {"seed", {{"type", "integer"}, {"minimum", 0}}},
                       {"format",

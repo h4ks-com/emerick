@@ -261,3 +261,25 @@ TEST_CASE("dragging a track header lands on the row under the pointer below a tr
     lanes.main.rig.run("automation.hideLane", {{"track", lanes.track}, {"param", "pan"}});
     MainWindow::settle();
 }
+
+TEST_CASE("a param lane shows in its own row with its game parameter on the x axis, and a click adds a point there") {
+    Lanes lanes;
+    const std::string game = lanes.main.rig.run("gameParam.add", {{"name", "danger"}}).at("id");
+    lanes.main.rig.run("paramLane.add", {{"track", lanes.track}, {"gameParam", game}, {"param", "gain"}});
+    MainWindow::settle();
+    const QString key = qid(lanes.track) + ":" + qid(game) + ":gain";
+    QQuickItem* lane = lanes.main.item("paramLane.lane:" + key);
+    CHECK(lanes.main.item("paramLane.axis:" + key)->property("text") == "danger 0 to 1");
+
+    lanes.click(lane->mapToScene({lane->width() * 3 / 4, lane->height() / 2}));
+    const auto* added = model::findParamLane(*lanes.main.rig.controller->project().track(model::TrackId{lanes.track}),
+                                             model::GameParamId{game}, "gain");
+    REQUIRE(added != nullptr);
+    REQUIRE(added->points.size() == 1);
+    CHECK(added->points.front().at == Approx(0.75).margin(0.01));
+
+    lanes.main.click(lanes.main.item("paramLane.remove:" + key));
+    CHECK(lanes.main.rig.controller->project().track(model::TrackId{lanes.track})->paramLanes.empty());
+    lanes.main.rig.run("gameParam.remove", {{"param", game}});
+    MainWindow::settle();
+}

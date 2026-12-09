@@ -29,6 +29,11 @@ QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& conte
 QVariantList clipList(const model::Track& track, const RowContext& context);
 QVariantList laneList(const model::Track& track);
 QVariantList paramList(std::span<const AutomationParam> params);
+// The track's param lanes with their game parameter's name and range, each point at its game value in tick.
+QVariantList paramLaneList(const model::Track& track, const model::Document& document);
+// A choice to add for each game parameter and parameter the track has no param lane for yet.
+QVariantList paramLaneChoices(const model::Track& track, const model::Document& document,
+                              std::span<const AutomationParam> params);
 
 QVariantMap audioRouteEntry(const model::AudioRoute& route);
 QVariantMap midiRouteEntry(const model::MidiRoute& route);

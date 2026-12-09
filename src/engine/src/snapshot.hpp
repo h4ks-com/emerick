@@ -22,6 +22,10 @@
 
 namespace emerick::engine {
 
+// An automated track mixes in parts this long, each ramping to the lanes' values at its end.
+inline constexpr Frames kAutomationStep = 32;
+// A game lane eases toward its game value with this time constant, so a jump of the game value never clicks.
+inline constexpr double kGameSmoothingSeconds = 0.01;
 inline constexpr std::size_t kMaxIncomingMessage = std::size_t{1} << 16;
 inline constexpr std::size_t kMidiChannels = 16;
 inline constexpr std::size_t kMidiNotes = 128;
@@ -91,6 +95,18 @@ struct LaneState {
     std::vector<LanePoint> points;
 };
 
+// The game value at this index in the snapshot's gameValues sets the target. The lane's smoothed value eases toward it
+// every automation step.
+struct GameLaneState {
+    AutomationTarget target = AutomationTarget::gain;
+    std::size_t send = 0;
+    std::size_t insert = 0;
+    std::size_t param = 0;
+    std::size_t gameParam = 0;
+    std::vector<GamePoint> points;
+    float smoothed = 0.0F;
+};
+
 struct TrackState {
     std::string id;
     TrackKind kind = TrackKind::audio;
@@ -145,6 +161,7 @@ struct TrackState {
     std::vector<float> outputGains;
     std::vector<SendState> sends;
     std::vector<LaneState> lanes;
+    std::vector<GameLaneState> gameLanes;
     // The index of the bus the track plays into in place of its outputs.
     std::optional<std::size_t> outputBus;
     // While any track is soloed, a track stays audible when it is soloed, a soloed track plays into it, it plays
@@ -181,6 +198,7 @@ struct Snapshot {
     // Track indices with an instrument, each after the track it takes MIDI from, so that MIDI reaches it in the same
     // block.
     std::vector<std::size_t> instrumentOrder;
+    std::vector<GameValue> gameValues;
     std::vector<std::shared_ptr<MidiOutputPort>> clockPorts;
     // Every output port the tracks, the clock and the metronome use, once each.
     std::vector<std::shared_ptr<MidiOutputPort>> outputs;

@@ -57,6 +57,9 @@ const engine::EffectParam& effectParamNamed(const engine::EffectSpec& spec, cons
 // Toggles store 0 or 1 and choices a whole index; a choice also accepts its name, such as "1/8".
 double effectParamValue(const engine::EffectParam& described, const Json& value);
 
+// The curve param, which must name linear, hold or smooth, or nothing when params has none.
+std::optional<core::AutomationCurve> curveParam(const Json& params);
+
 inline double rounded(double value, double step) { return std::round(value / step) * step; }
 // A level in dB to a tenth, or null for silence.
 inline Json levelDb(double value) { return std::isfinite(value) ? Json(rounded(value, 0.1)) : Json(nullptr); }

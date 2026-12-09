@@ -45,4 +45,24 @@ std::optional<double> automationValueAt(const AutomationLane& lane, Ticks tick) 
 
 void sortPoints(AutomationLane& lane) { std::ranges::stable_sort(lane.points, {}, &AutomationPoint::tick); }
 
+namespace {
+
+auto laneFinder(const GameParamId& gameParam, std::string_view param) {
+    return [&gameParam, param](const ParamLane& lane) { return lane.gameParam == gameParam && lane.param == param; };
+}
+
+}  // namespace
+
+ParamLane* findParamLane(Track& track, const GameParamId& gameParam, std::string_view param) {
+    const auto found = std::ranges::find_if(track.paramLanes, laneFinder(gameParam, param));
+    return found == track.paramLanes.end() ? nullptr : &*found;
+}
+
+const ParamLane* findParamLane(const Track& track, const GameParamId& gameParam, std::string_view param) {
+    const auto found = std::ranges::find_if(track.paramLanes, laneFinder(gameParam, param));
+    return found == track.paramLanes.end() ? nullptr : &*found;
+}
+
+void sortPoints(ParamLane& lane) { std::ranges::stable_sort(lane.points, {}, &ParamLanePoint::at); }
+
 }  // namespace emerick::model

@@ -100,14 +100,13 @@ float bandParam(const EffectParams& params, EqBand band, EqBandParam param) {
 
 float gainToDb(float gain) { return gain > 0.0F ? 20.0F * std::log10(gain) : kSilenceDb; }
 
-// A coefficient that moves a value most of the way to its target over seconds, applied once per chunk of frames.
-double glideCoefficient(double seconds, Frames frames, double sampleRate) {
-    return 1.0 - std::exp(-static_cast<double>(frames) / (seconds * sampleRate));
-}
-
 // NOLINTEND(readability-magic-numbers)
 
 }  // namespace
+
+double glideCoefficient(double seconds, Frames frames, double sampleRate) {
+    return 1.0 - std::exp(-static_cast<double>(frames) / (seconds * sampleRate));
+}
 
 EqFilters eqFilters(const EffectParams& params, double sampleRate) {
     EqFilters result;

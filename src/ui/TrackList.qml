@@ -347,6 +347,8 @@ Rectangle {
             required property string automationMode
             required property var automation
             required property var automationParams
+            required property var paramLanes
+            required property var paramLaneChoices
             required property var takePreview
             required property var takeFrozen
             readonly property var shownLanes: Nav.automationLanes[trackId] ?? ["gain"]
@@ -355,10 +357,14 @@ Rectangle {
             readonly property var extraLanes: Nav.automationOpen
                 ? shownLanes.slice(1).map(id => automationParams.find(param => param.id === id)).filter(param => param)
                 : []
+            readonly property var paramRows: Nav.automationOpen
+                ? paramLanes.map(lane => ({game: lane, param: automationParams.find(param => param.id === lane.param)}))
+                            .filter(entry => entry.param)
+                : []
             readonly property bool dropTarget: area.dragRows !== 0 && index === area.dragFrom + area.dragRows
             readonly property color trackColor: Theme.trackColors[colorIndex % Project.trackColorCount]
             width: ListView.view.width
-            height: Nav.trackHeight * (1 + extraLanes.length)
+            height: Nav.trackHeight * (1 + extraLanes.length + paramRows.length)
 
             Item {
                 objectName: "lane:" + row.trackId
@@ -482,6 +488,7 @@ Rectangle {
                 automationParams: row.automationParams
                 automationParam: row.automationParam
                 shownLanes: row.shownLanes
+                paramLaneChoices: row.paramLaneChoices
                 trackList: area
                 onDropIndexChanged: area.dropIndex = dropIndex
                 onContextRequested: area.menuAtCursor = true
@@ -504,6 +511,27 @@ Rectangle {
                     reads: row.automationMode !== "off"
                     scrollTicks: area.scrollTicks
                     pixelsPerTick: area.pixelsPerTick
+                }
+            }
+
+            // We count the rows, so a point edit keeps the row of its lane.
+            Repeater {
+                model: row.paramRows.length
+                delegate: ParamLaneRow {
+                    required property int index
+                    readonly property var entry: row.paramRows[index] ?? {
+                        game: {gameParam: "", gameName: "", min: 0, max: 1, points: []},
+                        param: {id: "", title: "", minimum: 0, maximum: 1, value: 0, toggle: false}
+                    }
+                    y: Nav.trackHeight * (row.extraLanes.length + index + 1)
+                    width: row.width
+                    height: Nav.trackHeight
+                    headerWidth: area.headerWidth
+                    trackId: row.trackId
+                    trackColor: row.trackColor
+                    game: entry.game
+                    param: entry.param
+                    reads: row.automationMode !== "off"
                 }
             }
 

@@ -325,6 +325,12 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
         case Role::automationParams:
             return paramList(
                 automationParams(registry_, project_.document(), track, controller_.instruments().insertPlugins()));
+        case Role::paramLanes:
+            return paramLaneList(track, project_.document());
+        case Role::paramLaneChoices:
+            return paramLaneChoices(
+                track, project_.document(),
+                automationParams(registry_, project_.document(), track, controller_.instruments().insertPlugins()));
         case Role::recordDelayMs:
             return track.recordDelayMs;
         case Role::takePreview:
@@ -347,7 +353,7 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> TrackListModel::roleNames() const {
-    static constexpr std::array<std::pair<Role, const char*>, 40> kNames{
+    static constexpr std::array<std::pair<Role, const char*>, 42> kNames{
         {{Role::id, "trackId"},
          {Role::name, "name"},
          {Role::kind, "kind"},
@@ -382,6 +388,8 @@ QHash<int, QByteArray> TrackListModel::roleNames() const {
          {Role::automationMode, "automationMode"},
          {Role::automation, "automation"},
          {Role::automationParams, "automationParams"},
+         {Role::paramLanes, "paramLanes"},
+         {Role::paramLaneChoices, "paramLaneChoices"},
          {Role::recordDelayMs, "recordDelayMs"},
          {Role::takePreview, "takePreview"},
          {Role::takeFrozen, "takeFrozen"},

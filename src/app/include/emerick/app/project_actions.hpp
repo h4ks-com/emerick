@@ -9,6 +9,7 @@
 #include "emerick/app/nav.hpp"
 #include "emerick/app/project_controller.hpp"
 #include "emerick/app/registry.hpp"
+#include "emerick/app/track_params.hpp"
 
 namespace emerick::app {
 
@@ -34,6 +35,19 @@ void registerSendActions(Registry& registry, ProjectController& controller, Nav&
 void registerInsertActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Points, lanes and modes of track automation, and the automation view. Point edits find their points in any lane.
 void registerAutomationActions(Registry& registry, ProjectController& controller, Nav& nav);
+// The track and the parameter an automation action names, which params give as track and param, or an AppError naming
+// the parameters the track can automate. Without a param it names the lane the track shows.
+struct LaneRef {
+    model::TrackId track;
+    AutomationParam param;
+};
+LaneRef targetLane(const Registry& registry, const ProjectController& controller, const Nav& nav, const Json& params);
+// The value when it lies within the parameter's range, rounded for a toggle, else an AppError.
+double checkedValue(const AutomationParam& param, double value);
+// The value when it lies within the game parameter's range, else an AppError naming what the value is.
+double checkedGameValue(const model::GameParam& game, const std::string& what, double value);
+// Game parameters and `dynamic.setParam`, and the param lanes that set a track's parameter from a game parameter.
+void registerGameParamActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Deletes the track with every send and output bus that names it as one undo step.
 void removeTrack(ProjectController& controller, const model::TrackId& id);
 // The track named by params, or the selected track when params names none.

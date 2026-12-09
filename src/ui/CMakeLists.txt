@@ -31,6 +31,7 @@ qt_add_qml_module(emerick_ui
         FlagButton.qml
         GainReadout.qml
         GainSlider.qml
+        GameParamSlider.qml
         GlassMenu.qml
         GlassMenuItem.qml
         GlassPanel.qml
@@ -41,6 +42,8 @@ qt_add_qml_module(emerick_ui
         Inspector.qml
         KeyCommands.qml
         LibrariesPanel.qml
+        LaneCurve.qml
+        LaneRowFrame.qml
         LevelMeter.qml
         Main.qml
         MarkerLane.qml
@@ -51,6 +54,8 @@ qt_add_qml_module(emerick_ui
         PanNumber.qml
         ParamChoice.qml
         ParamField.qml
+        ParamLane.qml
+        ParamLaneRow.qml
         ParamToggle.qml
         PartForm.qml
         PartFormChoice.qml

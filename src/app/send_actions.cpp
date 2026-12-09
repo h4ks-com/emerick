@@ -163,6 +163,8 @@ void removeTrack(ProjectController& controller, const model::TrackId& id) {
                 std::erase_if(edited.sends, [&](const model::Send& send) { return send.bus == id; });
                 std::erase_if(edited.automation,
                               [&](const model::AutomationLane& lane) { return lane.param == sendParamId(id); });
+                std::erase_if(edited.paramLanes,
+                              [&](const model::ParamLane& lane) { return lane.param == sendParamId(id); });
                 if (edited.outputBus == id) {
                     edited.outputBus = {};
                 }

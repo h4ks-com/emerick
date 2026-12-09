@@ -134,6 +134,7 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
     connect(&registry_, &Registry::settingsChanged, this, [this] { engineTracks_ = {}; });
     connect(this, &ProjectController::transportChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::partsChanged);
+    connect(this, &ProjectController::projectChanged, this, &ProjectController::gameParamsChanged);
     autosaveTimer_.setSingleShot(true);
     autosaveTimer_.setInterval(kAutosaveDelay);
     connect(&autosaveTimer_, &QTimer::timeout, this, &ProjectController::autosave);
@@ -174,6 +175,7 @@ void ProjectController::moveTo(const std::filesystem::path& folder, model::Docum
     folder_ = folder;
     untitled_ = false;
     takeErrors_.clear();
+    gameValues_.clear();
     project_.reset(std::move(document));
     emit projectReplaced();
     rememberDiskTime();
@@ -694,7 +696,8 @@ void ProjectController::setTap(const std::string& owner, std::shared_ptr<engine:
 
 void ProjectController::publish() {
     instruments_.sync(project_.document());
-    engine::Session session = toSession(project_.document(), registry_, folder_, engineTracks_);
+    engine::Session session = toSession(project_.document(), registry_, folder_, engineTracks_,
+                                        [this](const model::GameParam& param) { return gameValue(param); });
     instruments_.attach(session, project_.document());
     session.metronome = metronome_;
     session.chaseMidi = chaseMidi_;
@@ -932,6 +935,32 @@ QVariantList ProjectController::markers() const { return toVariant(markersState(
 QVariantMap ProjectController::parts() const {
     return toVariant(partsView(project_.document(), partsNow(*this), positionTicks(), ticksPerBeat(), playing()))
         .toMap();
+}
+
+QVariantList ProjectController::gameParams() const {
+    return project_.document().gameParams | std::views::transform([this](const model::GameParam& param) {
+               return QVariant{QVariantMap{{"id", qs(param.id.value)},
+                                           {"name", qs(param.name)},
+                                           {"min", param.min},
+                                           {"max", param.max},
+                                           {"default", param.defaultValue},
+                                           {"value", gameValue(param)}}};
+           }) |
+           std::ranges::to<QVariantList>();
+}
+
+double ProjectController::gameValue(const model::GameParam& param) const {
+    const auto live = gameValues_.find(param.id.value);
+    return live == gameValues_.end() ? param.defaultValue : std::clamp(live->second, param.min, param.max);
+}
+
+void ProjectController::setGameValue(const model::GameParam& param, double value) {
+    flush();
+    gameValues_[param.id.value] = value;
+    if (sessionError_.empty()) {
+        engine_.setGameParam(param.id.value, static_cast<float>(value));
+    }
+    emit gameParamsChanged();
 }
 
 QVariantMap ProjectController::instrumentsInfo() const {

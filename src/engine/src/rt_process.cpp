@@ -362,6 +362,12 @@ void apply(RealtimeState& state, Snapshot& snapshot, const Command& command, con
         case Command::Type::panic:
             sendPanic(snapshot, block.hostTimeNs);
             break;
+        case Command::Type::gameParam:
+            if (const auto value = std::ranges::find(snapshot.gameValues, command.game(), &GameValue::id);
+                value != snapshot.gameValues.end()) {
+                value->value = command.value;
+            }
+            break;
     }
 }
 
@@ -487,47 +493,63 @@ void playSends(Snapshot& snapshot, TrackState& track, bool pre, Frames offset, F
     }
 }
 
-float laneValue(const LaneState& lane, Frames frame) {
-    const auto& points = lane.points;
-    const auto next = std::ranges::upper_bound(points, frame, {}, &LanePoint::frame);
+// The value of points, sorted by their position, at position: the first point's before it, the last point's after it
+// and the segment's curve between them.
+template <class Point, class Position>
+float curveAt(const std::vector<Point>& points, Position position, Position Point::* at) {
+    const auto next = std::ranges::upper_bound(points, position, {}, at);
     if (next == points.begin()) {
         return points.front().value;
     }
     if (next == points.end()) {
         return points.back().value;
     }
-    const LanePoint& from = *std::prev(next);
-    const double t = static_cast<double>(frame - from.frame) / static_cast<double>(next->frame - from.frame);
+    const Point& from = *std::prev(next);
+    const double t = static_cast<double>(position - from.*at) / static_cast<double>((*next).*at - from.*at);
     return static_cast<float>(core::automationBetween(from.value, next->value, t, from.curve));
 }
 
 float gainOfDb(float db) { return std::pow(10.0F, db / 20.0F); }
 
+// Both lane kinds name their target the same way.
+template <class Lane>
+void applyValue(TrackState& track, const Lane& lane, float value, bool blockStart) {
+    switch (lane.target) {
+        case AutomationTarget::gain:
+            track.gain = gainOfDb(value);
+            break;
+        case AutomationTarget::pan:
+            track.pan = value;
+            break;
+        case AutomationTarget::mute:
+            track.muteGain = value >= 0.5F ? 0.0F : 1.0F;
+            break;
+        case AutomationTarget::send:
+            track.sends[lane.send].gain = gainOfDb(value);
+            break;
+        case AutomationTarget::insert:
+            if (InsertState& insert = track.inserts[lane.insert]; !insert.plugin) {
+                insert.params.at(lane.param) = value;
+            } else if (blockStart) {
+                insert.plugin->queueParam(static_cast<std::uint32_t>(lane.param), value);
+            }
+            break;
+    }
+}
+
 // A plugin takes one value per lane at the start of each block, so later parts of the block leave its params alone.
-void applyLanes(TrackState& track, Frames frame, bool blockStart) {
+// The game lanes ease toward their game values by the frames of the part they play, and play after the other lanes.
+void applyLanes(const Snapshot& snapshot, TrackState& track, Frames frame, bool blockStart, Frames partFrames) {
     for (const LaneState& lane : track.lanes) {
-        const float value = laneValue(lane, frame);
-        switch (lane.target) {
-            case AutomationTarget::gain:
-                track.gain = gainOfDb(value);
-                break;
-            case AutomationTarget::pan:
-                track.pan = value;
-                break;
-            case AutomationTarget::mute:
-                track.muteGain = value >= 0.5F ? 0.0F : 1.0F;
-                break;
-            case AutomationTarget::send:
-                track.sends[lane.send].gain = gainOfDb(value);
-                break;
-            case AutomationTarget::insert:
-                if (InsertState& insert = track.inserts[lane.insert]; !insert.plugin) {
-                    insert.params.at(lane.param) = value;
-                } else if (blockStart) {
-                    insert.plugin->queueParam(static_cast<std::uint32_t>(lane.param), value);
-                }
-                break;
-        }
+        applyValue(track, lane, curveAt(lane.points, frame, &LanePoint::frame), blockStart);
+    }
+    if (track.gameLanes.empty()) {
+        return;
+    }
+    const auto share = static_cast<float>(glideCoefficient(kGameSmoothingSeconds, partFrames, snapshot.sampleRate));
+    for (GameLaneState& lane : track.gameLanes) {
+        lane.smoothed += (snapshot.gameValues[lane.gameParam].value - lane.smoothed) * share;
+        applyValue(track, lane, curveAt(lane.points, static_cast<double>(lane.smoothed), &GamePoint::at), blockStart);
     }
 }
 
@@ -539,9 +561,6 @@ void mixPart(Snapshot& snapshot, TrackState& track, Frames offset, Frames frames
     }
     playSends(snapshot, track, false, offset, frames);
 }
-
-// An automated track mixes in parts this long, each ramping to the lanes' values at its end.
-constexpr Frames kAutomationStep = 32;
 
 // In mix order, so each bus has every source in its mix before its turn: trims each track, runs its inserts, applies
 // its fader and pan, feeds its sends, meters it, adds it to its outputs or its output bus and clears it for the next
@@ -555,8 +574,9 @@ void mixTracks(Snapshot& snapshot, const AudioBlock& block, const BlockTime& tim
     for (const std::size_t index : std::span{snapshot.mixOrder}.subspan(from, to - from)) {
         TrackState& track = snapshot.tracks[index];
         if (!track.mix.empty() && audible(track, soloActive)) {
-            if (!track.lanes.empty()) {
-                applyLanes(track, time.at(block.frames), true);
+            const bool automated = !track.lanes.empty() || !track.gameLanes.empty();
+            if (automated) {
+                applyLanes(snapshot, track, time.at(block.frames), true, 0);
             }
             applyTrim(track, block.frames);
             for (InsertState& insert : track.inserts) {
@@ -576,10 +596,12 @@ void mixTracks(Snapshot& snapshot, const AudioBlock& block, const BlockTime& tim
                 float* destination = block.outputs[static_cast<std::size_t>(track.chainCaptures[channel])];
                 std::transform(chain, chain + block.frames, destination, destination, std::plus{});
             }
-            const Frames step = track.lanes.empty() ? block.frames : kAutomationStep;
+            const Frames step = automated ? kAutomationStep : block.frames;
             for (Frames offset = 0; offset < block.frames; offset += step) {
                 const Frames frames = std::min(step, block.frames - offset);
-                applyLanes(track, time.at(offset + frames), false);
+                if (automated) {
+                    applyLanes(snapshot, track, time.at(offset + frames), false, frames);
+                }
                 mixPart(snapshot, track, offset, frames);
             }
             for (std::size_t channel = 0; channel < track.mix.size(); ++channel) {

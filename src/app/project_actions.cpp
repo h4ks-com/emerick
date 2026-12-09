@@ -324,6 +324,7 @@ void registerProjectActions(Registry& registry, ProjectController& controller, N
     registerMarkerActions(registry, controller, nav);
     registerPartActions(registry, controller);
     registerDynamicActions(registry, controller);
+    registerGameParamActions(registry, controller, nav);
     registerCycleActions(registry, controller, nav);
     registerExportActions(registry, controller, nav, views);
     registerSummaryActions(registry, controller);

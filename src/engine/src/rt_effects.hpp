@@ -23,6 +23,9 @@ inline constexpr double kButterworthQ = std::numbers::sqrt2 / 2.0;
 
 inline float param(const EffectParams& params, auto index) { return params.at(static_cast<std::size_t>(index)); }
 
+// A coefficient that moves a value most of the way to its target over seconds, applied once per chunk of frames.
+double glideCoefficient(double seconds, Frames frames, double sampleRate);
+
 // NOLINTBEGIN(readability-magic-numbers): the decibel and millisecond scales.
 inline float dbToGain(float db) { return std::pow(10.0F, db / 20.0F); }
 

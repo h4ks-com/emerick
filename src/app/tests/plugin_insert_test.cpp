@@ -149,7 +149,7 @@ TEST_CASE("a VST3 insert param is an automation param whose lane moves the plugi
     const auto [guitar, amp] = rig.guitarWithGain();
     rig.run("automation.addPoint", {{"track", guitar}, {"param", amp + ".Gain"}, {"tick", 0}, {"value", 0.5}});
     const model::Track& track = *rig.controller->project().track(model::TrackId{guitar});
-    const auto lanes = pluginLanes(track, rig.controller->instruments().insertPlugins());
+    const auto lanes = pluginLanes(track, rig.controller->instruments().insertPlugins()).time;
     REQUIRE(lanes.size() == 1);
     CHECK(lanes.front().param == 1);
     CHECK(lanes.front().points.front().value == 0.25F);

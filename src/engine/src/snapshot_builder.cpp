@@ -179,41 +179,73 @@ std::optional<std::size_t> sendIndex(const Session& session, const TrackState& s
                                      : std::optional{static_cast<std::size_t>(send - state.sends.begin())};
 }
 
+struct ResolvedTarget {
+    std::size_t send = 0;
+    std::size_t insert = 0;
+    std::size_t param = 0;
+};
+
+// Where a lane's target sits in the track's sends and inserts, or nothing when it no longer plays.
+std::optional<ResolvedTarget> resolveTarget(const Session& session, const Track& track, const TrackState& state,
+                                            AutomationTarget target, const std::string& bus,
+                                            const std::string& insertId, std::size_t param) {
+    ResolvedTarget resolved;
+    if (target == AutomationTarget::send) {
+        const auto send = sendIndex(session, state, bus);
+        if (!send) {
+            return std::nullopt;
+        }
+        resolved.send = *send;
+    }
+    if (target == AutomationTarget::insert) {
+        const auto insert = std::ranges::find(track.inserts, insertId, &Insert::id);
+        if (insert == track.inserts.end() || (!insert->plugin && param >= kMaxEffectParams)) {
+            return std::nullopt;
+        }
+        resolved.insert = static_cast<std::size_t>(insert - track.inserts.begin());
+        resolved.param = param;
+    }
+    return resolved;
+}
+
 // Runs after connectBuses, so a send lane finds its send, and a lane whose send went silent plays nothing.
 void addLanes(Snapshot& snapshot, const Session& session) {
     for (std::size_t index = 0; index < session.tracks.size(); ++index) {
         TrackState& state = snapshot.tracks[index];
+        const Track& track = session.tracks[index];
         if (state.mix.empty()) {
             continue;
         }
-        for (const AutomationLane& lane : session.tracks[index].automation) {
-            if (lane.points.empty()) {
+        for (const AutomationLane& lane : track.automation) {
+            const auto resolved = resolveTarget(session, track, state, lane.target, lane.bus, lane.insert, lane.param);
+            if (lane.points.empty() || !resolved) {
                 continue;
             }
-            LaneState added{.target = lane.target, .send = 0, .insert = 0, .param = 0, .points = {}};
-            if (lane.target == AutomationTarget::send) {
-                const auto send = sendIndex(session, state, lane.bus);
-                if (!send) {
-                    continue;
-                }
-                added.send = *send;
-            }
-            if (lane.target == AutomationTarget::insert) {
-                const auto& inserts = session.tracks[index].inserts;
-                const auto insert = std::ranges::find(inserts, lane.insert, &Insert::id);
-                if (insert == inserts.end() || (!insert->plugin && lane.param >= kMaxEffectParams)) {
-                    continue;
-                }
-                added.insert = static_cast<std::size_t>(insert - inserts.begin());
-                added.param = lane.param;
-            }
-            added.points = lane.points | std::views::transform([&](const AutomationPoint& point) {
+            state.lanes.push_back(
+                {.target = lane.target,
+                 .send = resolved->send,
+                 .insert = resolved->insert,
+                 .param = resolved->param,
+                 .points = lane.points | std::views::transform([&](const AutomationPoint& point) {
                                return LanePoint{.frame = session.tempo.ticksToFrames(point.tick, snapshot.sampleRate),
                                                 .value = point.value,
                                                 .curve = point.curve};
                            }) |
-                           std::ranges::to<std::vector>();
-            state.lanes.push_back(std::move(added));
+                           std::ranges::to<std::vector>()});
+        }
+        for (const GameLane& lane : track.gameLanes) {
+            const auto resolved = resolveTarget(session, track, state, lane.target, lane.bus, lane.insert, lane.param);
+            const auto game = std::ranges::find(snapshot.gameValues, lane.gameParam, &GameValue::id);
+            if (lane.points.empty() || !resolved || game == snapshot.gameValues.end()) {
+                continue;
+            }
+            state.gameLanes.push_back({.target = lane.target,
+                                       .send = resolved->send,
+                                       .insert = resolved->insert,
+                                       .param = resolved->param,
+                                       .gameParam = static_cast<std::size_t>(game - snapshot.gameValues.begin()),
+                                       .points = lane.points,
+                                       .smoothed = game->value});
         }
     }
 }
@@ -313,6 +345,7 @@ BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout&
     snapshot.masterGain = session.masterGain;
     snapshot.sendStart = session.sendStart;
     snapshot.parts = session.parts;
+    snapshot.gameValues = session.gameParams;
     for (const std::string& id : session.clockPorts) {
         if (auto port = outputPort(id)) {
             snapshot.clockPorts.push_back(std::move(port));

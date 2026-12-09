@@ -89,6 +89,13 @@ struct AutomationPoint {
     core::AutomationCurve curve = core::AutomationCurve::linear;
 };
 
+// A point of a param lane: the value the target takes at a game value.
+struct GamePoint {
+    double at = 0.0;
+    float value = 0.0F;
+    core::AutomationCurve curve = core::AutomationCurve::linear;
+};
+
 // A send lane names the bus of the send it moves. While a lane plays, it overrides the track's gain, pan, mute or
 // send level.
 struct AutomationLane {
@@ -99,6 +106,22 @@ struct AutomationLane {
     // the plugin's param id, with values from Plugin::processValue.
     std::string insert;
     std::size_t param = 0;
+};
+
+// A game lane sets the same targets as an automation lane, from the value of the game parameter it names, and plays
+// after the track's automation lanes.
+struct GameLane {
+    AutomationTarget target = AutomationTarget::gain;
+    std::string bus;
+    std::string insert;
+    std::size_t param = 0;
+    std::string gameParam;
+    std::vector<GamePoint> points;  // sorted by game value
+};
+
+struct GameValue {
+    std::string id;
+    float value = 0.0F;
 };
 
 struct Track {
@@ -134,6 +157,7 @@ struct Track {
     // Sessions share the clips, so the snapshot builder reuses a track's schedule while its clips stay the same.
     core::SharedVector<MidiClip> midiClips;
     std::vector<AutomationLane> automation;
+    std::vector<GameLane> gameLanes;
     // A MIDI track with an instrument plays its MIDI through it, and its audio mixes like an audio track's. The app
     // owns the instrument; a snapshot shares it until it retires on the UI thread.
     std::shared_ptr<Plugin> instrument;
@@ -210,6 +234,8 @@ struct Session {
     // The parts of a dynamic song. A part change can jump to the start of each, so audio clips there play from memory
     // while their streams catch up.
     std::vector<SessionPart> parts;
+    // The game parameters with the values they start at.
+    std::vector<GameValue> gameParams;
     // The app owns the taps; a snapshot shares them until it retires on the UI thread.
     std::vector<std::shared_ptr<SignalTap>> taps;
 };

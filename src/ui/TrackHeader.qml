@@ -30,6 +30,7 @@ Rectangle {
     property var automationParams: []
     property string automationParam
     property var shownLanes: [automationParam]
+    property var paramLaneChoices: []
     readonly property bool showsAutomation: Nav.automationOpen && automationParams.length > 0
     readonly property var automationModes: Registry.actionInfo("automation.setMode").choices
 
@@ -297,6 +298,17 @@ Rectangle {
                 implicitWidth: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
                 ToolTip.text: "Add automation lane"
+            }
+            AutomationPicker {
+                actionId: "paramLane.add"
+                trackId: header.trackId
+                choices: header.paramLaneChoices
+                visible: choices.length > 0
+                iconName: "sliders"
+                iconColor: Theme.inkDim
+                implicitWidth: Theme.headerButton
+                Layout.preferredWidth: Theme.headerButton
+                ToolTip.text: "Add param lane"
             }
         }
 

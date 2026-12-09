@@ -118,6 +118,12 @@ void Project::setMasterGain(double db) {
     }
 }
 
+void Project::setGameParams(std::vector<GameParam> params, std::string name) {
+    if (params != document_.gameParams) {
+        execute({std::move(name), SetGameParams{document_.gameParams, std::move(params)}});
+    }
+}
+
 void Project::group(std::string name, const std::function<void()>& edits) {
     leaveGesture();
     const std::size_t first = next_;

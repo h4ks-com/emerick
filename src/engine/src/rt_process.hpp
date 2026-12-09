@@ -49,7 +49,8 @@ struct Command {
         panic,
         previewMetronome,
         changePart,
-        setFollowSeed
+        setFollowSeed,
+        gameParam
     };
     Type type = Type::play;
     std::array<char, kMaxTrackIdLength> trackId{};
@@ -57,10 +58,14 @@ struct Command {
     Ticks ticks = 0;
     float gain = 1.0F;
     float pan = 0.0F;
+    std::array<char, kMaxTrackIdLength> gameId{};
+    std::size_t gameIdLength = 0;
+    float value = 0.0F;
     bool on = false;
     PartChange part = {};
     std::uint64_t seed = 0;
 
+    [[nodiscard]] std::string_view game() const { return {gameId.data(), gameIdLength}; }
     [[nodiscard]] std::string_view track() const { return {trackId.data(), trackIdLength}; }
 };
 

@@ -68,6 +68,7 @@ engine::Track commonFields(const model::Track& track, engine::TrackKind kind) {
             .audioClips = {},
             .midiClips = {},
             .automation = {},
+            .gameLanes = {},
             .instrument = {}};
 }
 
@@ -152,17 +153,24 @@ engine::Track midiEngineTrack(const model::Track& track) {
     return result;
 }
 
+double defaultGameValue(const model::GameParam& param) { return param.defaultValue; }
+
 engine::Session toSession(const model::Document& document, const Registry& registry,
-                          const std::filesystem::path& folder, EngineTrackCache& cache) {
-    engine::Session session{.tempo = document.tempo,
-                            .tracks = {},
-                            .clockPorts = document.clockPorts,
-                            .takeFolder = folder / "audio",
-                            .metronome = {},
-                            .panLaw = panLawFromSettings(registry),
-                            .masterGain = gainFromDb(document.masterGainDb),
-                            .parts = {},
-                            .taps = {}};
+                          const std::filesystem::path& folder, EngineTrackCache& cache, const GameValueOf& gameValue) {
+    engine::Session session{
+        .tempo = document.tempo,
+        .tracks = {},
+        .clockPorts = document.clockPorts,
+        .takeFolder = folder / "audio",
+        .metronome = {},
+        .panLaw = panLawFromSettings(registry),
+        .masterGain = gainFromDb(document.masterGainDb),
+        .parts = {},
+        .gameParams = document.gameParams | std::views::transform([&](const model::GameParam& param) {
+                          return engine::GameValue{.id = param.id.value, .value = static_cast<float>(gameValue(param))};
+                      }) |
+                      std::ranges::to<std::vector>(),
+        .taps = {}};
     if (cache.tempo != document.tempo || cache.folder != folder) {
         cache = {.tempo = document.tempo, .folder = folder, .tracks = {}};
     }
@@ -184,7 +192,9 @@ engine::Session toSession(const model::Document& document, const Registry& regis
             kept.insert(std::move(entry));
         }
         session.tracks.push_back(kept.at(track.id.value).converted);
-        session.tracks.back().automation = engineLanes(registry, document, track);
+        EngineLanes lanes = engineLanes(registry, document, track);
+        session.tracks.back().automation = std::move(lanes.time);
+        session.tracks.back().gameLanes = std::move(lanes.game);
     }
     session.sendStart = std::ranges::none_of(document.tracks, [&](const model::Track& track) {
         const TrackType* type = registry.trackType(track.kind);
@@ -211,7 +221,9 @@ void attachPluginInserts(engine::Track& track, const model::Track& source, const
         }
     }
     track.inserts = std::move(chain);
-    std::ranges::move(pluginLanes(source, plugins), std::back_inserter(track.automation));
+    EngineLanes lanes = pluginLanes(source, plugins);
+    std::ranges::move(lanes.time, std::back_inserter(track.automation));
+    std::ranges::move(lanes.game, std::back_inserter(track.gameLanes));
 }
 
 engine::Session toSession(const model::Document& document, const Registry& registry,

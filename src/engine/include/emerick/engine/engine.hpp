@@ -121,6 +121,9 @@ public:
     void setArmed(std::string_view trackId, bool armed);
     void setGain(std::string_view trackId, float gain);
     void setPan(std::string_view trackId, float pan);
+    // Sets a game parameter of the session, which the game lanes over it follow with a short ease. Throws for an
+    // unknown id.
+    void setGameParam(std::string_view id, float value);
 
     [[nodiscard]] TransportPosition position() const;
     [[nodiscard]] bool playing() const;

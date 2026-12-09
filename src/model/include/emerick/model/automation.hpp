@@ -30,4 +30,8 @@ std::optional<double> automationValueAt(const AutomationLane& lane, Ticks tick);
 // Points on the same tick keep their order.
 void sortPoints(AutomationLane& lane);
 
+ParamLane* findParamLane(Track& track, const GameParamId& gameParam, std::string_view param);
+const ParamLane* findParamLane(const Track& track, const GameParamId& gameParam, std::string_view param);
+void sortPoints(ParamLane& lane);
+
 }  // namespace emerick::model

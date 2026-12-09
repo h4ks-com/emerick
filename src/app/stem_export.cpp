@@ -111,6 +111,7 @@ engine::Session renderSession(const engine::Session& session, std::vector<engine
             .metronome = {},
             .panLaw = session.panLaw,
             .parts = {},
+            .gameParams = session.gameParams,
             .taps = {}};
 }
 
@@ -254,6 +255,8 @@ engine::Track frozen(engine::Track track, std::optional<int> input) {
     track.trim = 1.0F;
     std::erase_if(track.automation,
                   [](const engine::AutomationLane& lane) { return lane.target == engine::AutomationTarget::insert; });
+    std::erase_if(track.gameLanes,
+                  [](const engine::GameLane& lane) { return lane.target == engine::AutomationTarget::insert; });
     track.audioClips.clear();
     track.audioIn = input ? engine::AudioRoute{kRenderDevice, {*input, *input + 1}} : engine::AudioRoute{};
     track.audioOut = {};

@@ -16,6 +16,7 @@
 #include "emerick/core/fade.hpp"
 #include "emerick/core/overloaded.hpp"
 #include "emerick/core/plugin_format.hpp"
+#include "emerick/model/automation.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "emerick/model/controls.hpp"
 #include "emerick/model/midi_notes.hpp"
@@ -103,6 +104,47 @@ QVariantList laneList(const model::Track& track) {
                    {"points", lane.points | std::views::transform(pointEntry) | std::ranges::to<QVariantList>()}}};
            }) |
            std::ranges::to<QVariantList>();
+}
+
+QVariantList paramLaneList(const model::Track& track, const model::Document& document) {
+    const auto gameOf = [&](const model::ParamLane& lane) {
+        return std::ranges::find(document.gameParams, lane.gameParam, &model::GameParam::id);
+    };
+    return track.paramLanes |
+           std::views::filter([&](const model::ParamLane& lane) { return gameOf(lane) != document.gameParams.end(); }) |
+           std::views::transform([&](const model::ParamLane& lane) {
+               const model::GameParam& game = *gameOf(lane);
+               return QVariant{
+                   QVariantMap{{"gameParam", qs(game.id.value)},
+                               {"gameName", qs(game.name)},
+                               {"min", game.min},
+                               {"max", game.max},
+                               {"param", qs(lane.param)},
+                               {"points", lane.points | std::views::transform([](const model::ParamLanePoint& point) {
+                                              return QVariant{QVariantMap{
+                                                  {"id", qs(point.id.value)},
+                                                  {"tick", point.at},
+                                                  {"value", point.value},
+                                                  {"curve", qs(std::string{core::automationCurveId(point.curve)})}}};
+                                          }) | std::ranges::to<QVariantList>()}}};
+           }) |
+           std::ranges::to<QVariantList>();
+}
+
+QVariantList paramLaneChoices(const model::Track& track, const model::Document& document,
+                              std::span<const AutomationParam> params) {
+    QVariantList choices;
+    for (const model::GameParam& game : document.gameParams) {
+        for (const AutomationParam& param : params) {
+            if (model::findParamLane(track, game.id, param.id) == nullptr) {
+                choices.append(
+                    QVariantMap{{"id", qs(game.id.value + ":" + param.id)},
+                                {"title", qs(param.title + " by " + game.name)},
+                                {"params", QVariantMap{{"gameParam", qs(game.id.value)}, {"param", qs(param.id)}}}});
+            }
+        }
+    }
+    return choices;
 }
 
 QVariantMap audioRouteEntry(const model::AudioRoute& route) {

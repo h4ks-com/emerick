@@ -2,6 +2,7 @@
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <span>
 #include <string>
@@ -55,9 +56,13 @@ struct EngineTrackCache {
 
 // Each track plays through its TrackType; a kind without one stays silent. Relative clip files resolve against the
 // project folder, and takes go to <folder>/audio. With a cache, only the tracks that changed since the last call
-// convert again.
+// convert again. The game parameters start at the values gameValue gives, and the overload without it starts them at
+// their defaults.
+using GameValueOf = std::function<double(const model::GameParam&)>;
+double defaultGameValue(const model::GameParam& param);
 engine::Session toSession(const model::Document& document, const Registry& registry,
-                          const std::filesystem::path& folder, EngineTrackCache& cache);
+                          const std::filesystem::path& folder, EngineTrackCache& cache,
+                          const GameValueOf& gameValue = defaultGameValue);
 engine::Session toSession(const model::Document& document, const Registry& registry,
                           const std::filesystem::path& folder);
 

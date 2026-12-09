@@ -284,3 +284,100 @@ TEST_CASE("dynamic.check renders the seam of a follow action with a chance and n
     CHECK(clicks("by follow") == 1);
     CHECK(clicks("where it loops") == 0);
 }
+
+TEST_CASE("game parameter and param lane actions edit the project as undo steps and refuse bad values") {
+    ProjectRig rig;
+    const std::string music = rig.run("track.addAudio", {{"name", "Music"}}).at("id");
+    const Json danger = rig.run("gameParam.add", {{"name", "danger"}, {"default", 0.25}});
+    CHECK(danger.at("min") == 0.0);
+    CHECK(danger.at("max") == 1.0);
+    CHECK(danger.at("value") == 0.25);
+    CHECK_THROWS_AS(rig.run("gameParam.add", {{"name", "danger"}}), AppError);
+    CHECK_THROWS_AS(rig.run("gameParam.add", {{"name", "wide"}, {"min", 2}, {"max", 1}}), AppError);
+    CHECK_THROWS_AS(rig.run("gameParam.add", {{"name", "off"}, {"default", 5}}), AppError);
+    rig.run("gameParam.edit", {{"param", "danger"}, {"name", "threat"}, {"max", 2.0}});
+    CHECK(rig.run("gameParam.edit", {{"param", danger.at("id")}, {"default", 1.0}}).at("name") == "threat");
+    CHECK(rig.registry.state("gameParams").at("gameParams").at(0).at("max") == 2.0);
+
+    const Json lane = rig.run("paramLane.addPoint", {{"track", music},
+                                                     {"gameParam", "threat"},
+                                                     {"param", "gain"},
+                                                     {"at", 2.0},
+                                                     {"value", -12.0},
+                                                     {"curve", "smooth"}});
+    const std::string first = lane.at("point");
+    const Json both =
+        rig.run("paramLane.addPoint",
+                {{"track", music}, {"gameParam", "threat"}, {"param", "gain"}, {"at", 0.0}, {"value", 0.0}});
+    CHECK(both.at("points").at(0).at("at") == 0.0);
+    CHECK(both.at("points").at(1).at("id") == first);
+    CHECK_THROWS_AS(
+        rig.run("paramLane.addPoint",
+                {{"track", music}, {"gameParam", "threat"}, {"param", "gain"}, {"at", 3.0}, {"value", 0.0}}),
+        AppError);
+    CHECK_THROWS_AS(
+        rig.run("paramLane.addPoint",
+                {{"track", music}, {"gameParam", "threat"}, {"param", "gain"}, {"at", 1.0}, {"value", 100.0}}),
+        AppError);
+    CHECK_THROWS_AS(rig.run("paramLane.add", {{"track", music}, {"gameParam", "threat"}, {"param", "gain"}}), AppError);
+    CHECK_THROWS_AS(rig.run("paramLane.add", {{"track", music}, {"gameParam", "threat"}, {"param", "nothing"}}),
+                    AppError);
+
+    const Json moved =
+        rig.run("paramLane.setPoint", {{"point", first}, {"at", 0.5}, {"value", -6.0}, {"curve", "hold"}});
+    CHECK(moved.at("points").at(1).at("at") == 0.5);
+    CHECK(moved.at("points").at(1).at("value") == -6.0);
+    CHECK(moved.at("points").at(1).at("curve") == "hold");
+    CHECK(rig.run("paramLane.removePoint", {{"point", first}}).at("points").size() == 1);
+    rig.run("project.undo");
+    CHECK(rig.controller->project().track(model::TrackId{music})->paramLanes.at(0).points.size() == 2);
+
+    rig.run("paramLane.remove", {{"track", music}, {"gameParam", "threat"}, {"param", "gain"}});
+    CHECK(rig.controller->project().track(model::TrackId{music})->paramLanes.empty());
+    rig.run("project.undo");
+    rig.run("gameParam.remove", {{"param", "threat"}});
+    CHECK(rig.controller->project().document().gameParams.empty());
+    CHECK(rig.controller->project().track(model::TrackId{music})->paramLanes.empty());
+    rig.run("project.undo");
+    CHECK(rig.controller->project().document().gameParams.size() == 1);
+    CHECK(rig.controller->project().track(model::TrackId{music})->paramLanes.size() == 1);
+}
+
+TEST_CASE("dynamic.setParam sets the live value within the range, and the session starts from it") {
+    ProjectRig rig;
+    rig.run("gameParam.add", {{"name", "danger"}, {"default", 0.25}});
+    CHECK(rig.run("dynamic.setParam", {{"param", "danger"}, {"value", 0.75}}).at("value") == 0.75);
+    CHECK(rig.registry.state("gameParams").at("gameParams").at(0).at("value") == 0.75);
+    CHECK_THROWS_AS(rig.run("dynamic.setParam", {{"param", "danger"}, {"value", 1.5}}), AppError);
+    CHECK_THROWS_AS(rig.run("dynamic.setParam", {{"param", "calm"}, {"value", 0.5}}), AppError);
+    CHECK(rig.controller->gameValue(rig.controller->project().document().gameParams.at(0)) == 0.75);
+    rig.run("gameParam.edit", {{"param", "danger"}, {"max", 0.5}});
+    CHECK(rig.controller->gameValue(rig.controller->project().document().gameParams.at(0)) == 0.5);
+}
+
+TEST_CASE("dynamic.simulate sweeps a game parameter through its param lane") {
+    ProjectRig rig;
+    addSong(rig);
+    rig.run("gameParam.add", {{"name", "danger"}});
+    rig.run("paramLane.add", {{"track", "Music"},
+                              {"gameParam", "danger"},
+                              {"param", "gain"},
+                              {"points", {{{"at", 0.0}, {"value", 0.0}}, {{"at", 1.0}, {"value", -20.0}}}}});
+    const std::filesystem::path file = rig.path("sweep.wav");
+    rig.run("dynamic.simulate", {{"path", file.string()},
+                                 {"start", "Calm"},
+                                 {"seconds", 4},
+                                 {"paramChanges", {{{"at", 1.0}, {"param", "danger"}, {"value", 1.0}}}}});
+    const std::vector<float> mix = leftChannel(file);
+    REQUIRE(mix.size() == 4 * static_cast<std::size_t>(kRate));
+    const float calm = sampleAt(mix, 0.5);
+    REQUIRE(calm > 0.0F);
+    CHECK(sampleAt(mix, 0.9) == Approx(calm));
+    CHECK(sampleAt(mix, 3.5) == Approx(0.1F * calm).margin(0.001));
+
+    CHECK_THROWS_AS(
+        rig.run("dynamic.simulate", {{"path", file.string()},
+                                     {"start", "Calm"},
+                                     {"paramChanges", {{{"at", 1.0}, {"param", "danger"}, {"value", 2.0}}}}}),
+        AppError);
+}

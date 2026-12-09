@@ -52,6 +52,8 @@ public:
         automationMode,
         automation,
         automationParams,
+        paramLanes,
+        paramLaneChoices,
         takePreview,
         takeFrozen,
     };

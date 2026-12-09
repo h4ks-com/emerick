@@ -76,6 +76,45 @@ AutomationLane laneFromJson(const nlohmann::json& json) {
     return lane;
 }
 
+nlohmann::json paramLaneToJson(const ParamLane& lane) {
+    return {{"gameParam", lane.gameParam.value},
+            {"param", lane.param},
+            {"points", lane.points | std::views::transform([](const ParamLanePoint& point) {
+                           return nlohmann::json{{"id", point.id.value},
+                                                 {"at", point.at},
+                                                 {"value", point.value},
+                                                 {"curve", core::automationCurveId(point.curve)}};
+                       }) | std::ranges::to<nlohmann::json::array_t>()}};
+}
+
+ParamLanePoint paramLanePointFromJson(const nlohmann::json& json) {
+    const auto& id = json.at("curve").get_ref<const std::string&>();
+    const auto curve = core::automationCurveFromId(id);
+    if (!curve) {
+        throw std::runtime_error("unknown automation curve: " + id);
+    }
+    return {AutomationPointId{json.at("id")}, json.at("at"), json.at("value"), *curve};
+}
+
+ParamLane paramLaneFromJson(const nlohmann::json& json) {
+    ParamLane lane{GameParamId{json.at("gameParam")}, json.at("param"),
+                   json.at("points") | std::views::transform(paramLanePointFromJson) | std::ranges::to<std::vector>()};
+    sortPoints(lane);
+    return lane;
+}
+
+nlohmann::json gameParamToJson(const GameParam& param) {
+    return {{"id", param.id.value},
+            {"name", param.name},
+            {"min", param.min},
+            {"max", param.max},
+            {"default", param.defaultValue}};
+}
+
+GameParam gameParamFromJson(const nlohmann::json& json) {
+    return {GameParamId{json.at("id")}, json.at("name"), json.at("min"), json.at("max"), json.at("default")};
+}
+
 AutomationMode automationModeFromJson(const nlohmann::json& json) {
     const std::string id = json.value("automationMode", std::string{automationModeId(AutomationMode::read)});
     const auto mode = automationModeFromId(id);
@@ -286,7 +325,9 @@ nlohmann::json trackToJson(const Track& track) {
         {"recordDelayMs", track.recordDelayMs},
         {"data", track.data},
         {"instrument", slotToJson(track.instrument)},
-        {"preset", track.preset}};
+        {"preset", track.preset},
+        {"paramLanes",
+         track.paramLanes | std::views::transform(paramLaneToJson) | std::ranges::to<nlohmann::json::array_t>()}};
 }
 
 // Format 10 saved a MIDI track with an instrument as its own instrument kind.
@@ -324,7 +365,9 @@ Track trackFromJson(const nlohmann::json& json) {
                 json.value("recordDelayMs", 0.0),
                 json.at("data"),
                 slotFromJson(json.value("instrument", nlohmann::json{})),
-                json.value("preset", std::string{})};
+                json.value("preset", std::string{}),
+                json.value("paramLanes", nlohmann::json::array()) | std::views::transform(paramLaneFromJson) |
+                    std::ranges::to<std::vector>()};
     for (const auto& clip : json.at("clips")) {
         track.clips.push_back(clipFromJson(clip));
     }
@@ -444,7 +487,9 @@ nlohmann::json toJson(const Document& document) {
         {"cycle", {{"enabled", document.cycle.enabled}, {"start", document.cycle.start}, {"end", document.cycle.end}}},
         {"selfContained", document.selfContained},
         {"view", document.view},
-        {"masterGainDb", document.masterGainDb}};
+        {"masterGainDb", document.masterGainDb},
+        {"gameParams",
+         document.gameParams | std::views::transform(gameParamToJson) | std::ranges::to<nlohmann::json::array_t>()}};
 }
 
 Document documentFromJson(const nlohmann::json& json) {
@@ -461,8 +506,10 @@ Document documentFromJson(const nlohmann::json& json) {
                       json.value("pluginData", nlohmann::json::object()),
                       cycleFromJson(json.value("cycle", nlohmann::json::object())),
                       json.value("selfContained", false),
-                      json.value("view", nlohmann::json::object())};
-    document.masterGainDb = json.value("masterGainDb", 0.0);
+                      json.value("view", nlohmann::json::object()),
+                      json.value("masterGainDb", 0.0),
+                      json.value("gameParams", nlohmann::json::array()) | std::views::transform(gameParamFromJson) |
+                          std::ranges::to<std::vector>()};
     keepTriggersOnParts(document.markers);
     for (const auto& track : json.at("tracks")) {
         document.tracks.push_back(trackFromJson(track));

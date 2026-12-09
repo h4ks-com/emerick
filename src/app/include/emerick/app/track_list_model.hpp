@@ -59,6 +59,8 @@ public:
         automationMode,
         automation,
         automationParams,
+        paramLanes,
+        paramLaneChoices,
         recordDelayMs,
         takePreview,
         takeFrozen,

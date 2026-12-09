@@ -22,12 +22,8 @@ namespace {
 
 constexpr const char* kCategory = "Automation";
 
-struct LaneRef {
-    model::TrackId track;
-    AutomationParam param;
-};
+}  // namespace
 
-// The param names the lane, or the lane the track shows when params names none.
 LaneRef targetLane(const Registry& registry, const ProjectController& controller, const Nav& nav, const Json& params) {
     const model::TrackId track = targetTrack(controller, nav, params);
     const model::Track& found = *controller.project().track(track);
@@ -53,6 +49,8 @@ double checkedValue(const AutomationParam& param, double value) {
     }
     return param.toggle ? std::round(value) : value;
 }
+
+namespace {
 
 double clampedValue(const AutomationParam& param, double value) {
     const double clamped = std::clamp(value, param.minimum, param.maximum);
@@ -227,10 +225,9 @@ void registerPointEdits(Registry& registry, ProjectController& controller, Nav& 
          .run =
              [&registry, &controller, &nav](const Json& params) {
                  const auto ids = targetPoints(controller, nav, params);
-                 const auto id = param<std::string>(params, "curve");
-                 const auto curve = core::automationCurveFromId(id);
+                 const auto curve = curveParam(params);
                  if (!curve) {
-                     throw AppError("curve must be linear, hold or smooth, not " + id);
+                     throw AppError("give curve as linear, hold or smooth");
                  }
                  return editPoints(registry, controller, ids, "set automation curve",
                                    [&](model::AutomationLane& lane, const AutomationParam&) {
@@ -285,13 +282,10 @@ void registerLaneActions(Registry& registry, ProjectController& controller, Nav&
              const LaneRef lane = targetLane(registry, controller, nav, params);
              const core::Ticks tick = positionParam(params, "tick", controller.project().document().tempo);
              const double value = checkedValue(lane.param, param<double>(params, "value"));
-             const std::string curveId = optionalParam<std::string>(params, "curve").value_or("linear");
-             const auto curve = core::automationCurveFromId(curveId);
-             if (!curve) {
-                 throw AppError("curve must be linear, hold or smooth, not " + curveId);
-             }
-             const model::AutomationPoint point{
-                 .id = model::AutomationPointId::make(), .tick = tick, .value = value, .curve = *curve};
+             const model::AutomationPoint point{.id = model::AutomationPointId::make(),
+                                                .tick = tick,
+                                                .value = value,
+                                                .curve = curveParam(params).value_or(core::AutomationCurve::linear)};
              editTrack(controller, lane.track, "add automation point", [&](model::Track& edited) {
                  model::AutomationLane& edit = laneOf(edited, lane.param.id);
                  edit.points.push_back(point);

@@ -161,4 +161,16 @@ double effectParamValue(const engine::EffectParam& described, const Json& value)
     return std::clamp(number, static_cast<double>(described.minimum), static_cast<double>(described.maximum));
 }
 
+std::optional<core::AutomationCurve> curveParam(const Json& params) {
+    const auto id = optionalParam<std::string>(params, "curve");
+    if (!id) {
+        return std::nullopt;
+    }
+    const auto curve = core::automationCurveFromId(*id);
+    if (!curve) {
+        throw AppError("curve must be linear, hold or smooth, not " + *id);
+    }
+    return curve;
+}
+
 }  // namespace emerick::app

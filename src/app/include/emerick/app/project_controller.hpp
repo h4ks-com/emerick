@@ -75,6 +75,7 @@ class ProjectController : public QObject {
     Q_PROPERTY(qint64 endTicks READ endTicks NOTIFY projectChanged)
     Q_PROPERTY(QVariantList markers READ markers NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap parts READ parts NOTIFY partsChanged)
+    Q_PROPERTY(QVariantList gameParams READ gameParams NOTIFY gameParamsChanged)
     Q_PROPERTY(QVariantMap cycle READ cycle NOTIFY projectChanged)
     Q_PROPERTY(double masterGainDb READ masterGainDb NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap instruments READ instrumentsInfo NOTIFY projectChanged)
@@ -213,6 +214,12 @@ public:
     // Each marker's state in position order.
     [[nodiscard]] QVariantList markers() const;
     [[nodiscard]] QVariantMap parts() const;
+    // Each game parameter with its range and its live value, in the order the project holds them.
+    [[nodiscard]] QVariantList gameParams() const;
+    // The live value of a game parameter: the one set last, kept within its range, else its default.
+    [[nodiscard]] double gameValue(const model::GameParam& param) const;
+    // Sets the live value, which the param lanes over it follow with a short ease, and which later sessions keep.
+    void setGameValue(const model::GameParam& param, double value);
     // Each live instrument as Instruments::describe lists it, by track id.
     [[nodiscard]] QVariantMap instrumentsInfo() const;
     // The cycle's enabled flag and locators in ticks.
@@ -248,6 +255,8 @@ signals:
     void projectChanged();
     // The playing or queued part, or the parts themselves, may have changed.
     void partsChanged();
+    // A game parameter or its live value changed.
+    void gameParamsChanged();
     void projectReplaced();
     void devicesChanged();
     void trackErrorsChanged();
@@ -340,6 +349,7 @@ private:
     std::map<std::string, SyncStatus> syncStatus_;
     QString startReason_;
     QString cycleReason_;
+    std::map<std::string, double> gameValues_;
     bool recording_ = false;
     bool flushPending_ = false;
     core::Ticks stopTicks_ = 0;

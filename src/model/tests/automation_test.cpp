@@ -69,3 +69,37 @@ TEST_CASE("a format 5 project loads every track in Read with no lanes, and an un
     json["tracks"][0]["automation"][0]["points"][0]["curve"] = "wobbly";
     CHECK_THROWS_AS(documentFromJson(json), std::runtime_error);
 }
+
+TEST_CASE("game parameters and param lanes round trip through json, with the points sorted by game value") {
+    Document document;
+    document.gameParams = {{.name = "danger", .min = 0.0, .max = 1.0, .defaultValue = 0.25},
+                           {.name = "speed", .min = -10.0, .max = 10.0, .defaultValue = 0.0}};
+    Track track;
+    ParamLane lane{
+        .gameParam = document.gameParams[0].id,
+        .param = "gain",
+        .points = {{.at = 1.0, .value = 0.0}, {.at = 0.0, .value = -12.0, .curve = AutomationCurve::smooth}}};
+    track.paramLanes = {lane};
+    document.tracks.push_back(track);
+
+    const Document loaded = documentFromJson(toJson(document));
+    CHECK(loaded.gameParams == document.gameParams);
+    REQUIRE(loaded.tracks[0].paramLanes.size() == 1);
+    sortPoints(lane);
+    CHECK(loaded.tracks[0].paramLanes[0] == lane);
+    CHECK(findParamLane(loaded.tracks[0], document.gameParams[0].id, "gain") != nullptr);
+    CHECK(findParamLane(loaded.tracks[0], document.gameParams[1].id, "gain") == nullptr);
+}
+
+TEST_CASE("a format 13 project loads with no game parameters and no param lanes") {
+    Document document;
+    document.tracks.emplace_back();
+    auto json = toJson(document);
+    CHECK(json["format"] == kFormatVersion);
+    json["format"] = 13;
+    json.erase("gameParams");
+    json["tracks"][0].erase("paramLanes");
+    const Document loaded = documentFromJson(json);
+    CHECK(loaded.gameParams.empty());
+    CHECK(loaded.tracks[0].paramLanes.empty());
+}

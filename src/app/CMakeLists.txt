@@ -62,6 +62,7 @@ qt_add_library(emerick_app STATIC
     dexed.cpp
     dexed_actions.cpp
     dynamic_actions.cpp
+    game_param_actions.cpp
     effect_catalog.cpp
     fade_actions.cpp
     export_actions.cpp

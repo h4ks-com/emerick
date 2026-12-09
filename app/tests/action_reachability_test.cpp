@@ -127,8 +127,8 @@ TEST_CASE("every action has a menu entry, a shortcut or a control") {
 TEST_CASE("the palette lists equal matches in menu order, so add lists Add audio track and Add MIDI track first") {
     withEveryAction([](const Registry& registry) {
         const auto ids =
-            registry.search("add", 20) | std::views::transform(&SearchHit::id) | std::ranges::to<std::vector>();
-        REQUIRE(ids.size() == 20);
+            registry.search("add", 30) | std::views::transform(&SearchHit::id) | std::ranges::to<std::vector>();
+        REQUIRE(ids.size() == 30);
         CHECK(ids[0] == "track.addAudio");
         CHECK(ids[1] == "track.addMidi");
         const auto position = [&](const std::string& id) { return std::ranges::find(ids, id) - ids.begin(); };

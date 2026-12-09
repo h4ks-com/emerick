@@ -13,6 +13,14 @@ Rectangle {
     property string via: ""
     property string eventResult
 
+    function nextGameParamName() {
+        let number = 1
+        while (Project.gameParams.some(game => game.name === "Parameter " + number)) {
+            ++number
+        }
+        return "Parameter " + number
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.space3
@@ -37,6 +45,90 @@ Rectangle {
             }
             ChromeButton {
                 objectName: "dynamic.check"
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.space3
+            ChromeButton {
+                objectName: "gameParam.add"
+                iconName: "plus"
+                params: ({name: view.nextGameParamName()})
+            }
+            Repeater {
+                model: Project.gameParams.length
+                delegate: RowLayout {
+                    id: paramSlider
+                    required property int index
+                    readonly property var game: Project.gameParams[index] ?? {id: "", name: "", min: 0, max: 1, default: 0, value: 0}
+                    spacing: Theme.space2
+                    TextField {
+                        objectName: "gameParam.edit:" + paramSlider.game.id + ":name"
+                        text: paramSlider.game.name
+                        placeholderText: "Name the game parameter"
+                        placeholderTextColor: Theme.inkDim
+                        ToolTip.text: "Rename the game parameter"
+                        ToolTip.visible: hovered && !activeFocus
+                        ToolTip.delay: Theme.tooltipDelay
+                        color: Theme.ink
+                        font.pixelSize: Theme.textLabel
+                        implicitWidth: Theme.channelPickerWidth
+                        background: Rectangle {
+                            color: Theme.graphite
+                            radius: Theme.radiusClip
+                            border.color: Theme.rule
+                        }
+                        onEditingFinished: {
+                            if (text !== paramSlider.game.name) {
+                                Registry.runAction("gameParam.edit", {param: paramSlider.game.id, name: text})
+                            }
+                        }
+                    }
+                    DragNumber {
+                        objectName: "gameParam.edit:" + paramSlider.game.id + ":min"
+                        actionId: "gameParam.edit"
+                        toolTip: "Set the lowest value"
+                        step: 0.1
+                        decimals: 2
+                        value: paramSlider.game.min
+                        implicitWidth: Theme.channelPickerWidth
+                        actionsFor: number => [{id: "gameParam.edit", params: {param: paramSlider.game.id, min: number}}]
+                    }
+                    DragNumber {
+                        objectName: "gameParam.edit:" + paramSlider.game.id + ":default"
+                        actionId: "gameParam.edit"
+                        toolTip: "Set the starting value"
+                        step: 0.1
+                        decimals: 2
+                        value: paramSlider.game.default
+                        implicitWidth: Theme.channelPickerWidth
+                        actionsFor: number => [{id: "gameParam.edit", params: {param: paramSlider.game.id, default: number}}]
+                    }
+                    GameParamSlider {
+                        game: paramSlider.game
+                        Layout.preferredWidth: Theme.labelWidth
+                    }
+                    DragNumber {
+                        objectName: "gameParam.edit:" + paramSlider.game.id + ":max"
+                        actionId: "gameParam.edit"
+                        toolTip: "Set the highest value"
+                        step: 0.1
+                        decimals: 2
+                        value: paramSlider.game.max
+                        implicitWidth: Theme.channelPickerWidth
+                        actionsFor: number => [{id: "gameParam.edit", params: {param: paramSlider.game.id, max: number}}]
+                    }
+                    ChromeButton {
+                        objectName: "gameParam.remove:" + paramSlider.game.id
+                        actionId: "gameParam.remove"
+                        params: ({param: paramSlider.game.id})
+                        iconName: "x"
+                        iconColor: Theme.inkDim
+                        implicitWidth: Theme.headerButton
+                        implicitHeight: Theme.headerButton
+                    }
+                }
             }
         }
 

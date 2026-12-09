@@ -31,6 +31,8 @@ using MarkerId = core::Id<MarkerTag>;
 using NoteId = core::Id<NoteTag>;
 using InsertId = core::Id<InsertTag>;
 using AutomationPointId = core::Id<AutomationPointTag>;
+struct GameParamTag {};
+using GameParamId = core::Id<GameParamTag>;
 
 // Channels are 1-based.
 struct AudioRoute {
@@ -172,6 +174,37 @@ struct AutomationLane {
     bool operator==(const AutomationLane&) const = default;
 };
 
+// A value the game sets, such as "danger". Param lanes read it.
+struct GameParam {
+    GameParamId id = GameParamId::make();
+    std::string name;
+    double min = 0.0;
+    double max = 1.0;
+    double defaultValue = 0.0;
+
+    bool operator==(const GameParam&) const = default;
+};
+
+struct ParamLanePoint {
+    AutomationPointId id = AutomationPointId::make();
+    double at = 0.0;  // the game value
+    double value = 0.0;
+    core::AutomationCurve curve = core::AutomationCurve::linear;
+
+    bool operator==(const ParamLanePoint&) const = default;
+};
+
+// A param lane sets the target parameter of its track, named as an automation lane names it, along a curve over the
+// game parameter's value. Points stay sorted by game value, and a track has one lane for each pair of game parameter
+// and target.
+struct ParamLane {
+    GameParamId gameParam;
+    std::string param;
+    std::vector<ParamLanePoint> points;
+
+    bool operator==(const ParamLane&) const = default;
+};
+
 // As in Logic: Off ignores the lanes, Read plays them, Touch writes while a control is held and Latch keeps writing
 // its last value until the transport stops.
 enum class AutomationMode : std::uint8_t { off, read, touch, latch };
@@ -208,6 +241,7 @@ struct Track {
     std::optional<PluginSlot> instrument;
     // The name of the channel strip preset the track loaded or saved last.
     std::string preset;
+    std::vector<ParamLane> paramLanes;
 
     bool operator==(const Track&) const = default;
 };
@@ -275,6 +309,7 @@ struct Document {
     // open project keeps it empty.
     nlohmann::json view = nlohmann::json::object();
     double masterGainDb = 0.0;
+    std::vector<GameParam> gameParams;
 
     bool operator==(const Document&) const = default;
 };

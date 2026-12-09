@@ -4,6 +4,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "emerick/app/variant.hpp"
@@ -24,6 +25,23 @@ double fadeCurveThroughMidpoint(const QString& shape, double gain);
 // Number counts the markers from 1 in position order, as the go to marker keys do.
 Json markerState(const model::Marker& marker, int number, const core::TempoMap& tempo);
 Json markersState(const model::Document& document);
+// The part the playhead is in; a part that starts later wins, so a fill inside a longer part reads as the fill.
+const model::Marker* partAt(const model::Document& document, core::Ticks at);
+
+struct QueuedPart {
+    model::MarkerId part;
+    core::Ticks at = 0;
+};
+
+struct PartsNow {
+    const model::Marker* playing = nullptr;
+    std::optional<QueuedPart> queued;
+};
+
+// What the Parts view draws: a pad per part with its triggers in words and, while its part plays, its progress, the
+// fills, the events and the timings to pick from.
+Json partsView(const model::Document& document, const PartsNow& now, core::Ticks position, core::Ticks ticksPerBeat,
+               bool transportPlaying);
 // The insert with its effect's title and every param by id; automation names a param as "<insert id>.<param id>".
 Json insertState(const model::Insert& insert);
 

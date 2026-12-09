@@ -1,5 +1,5 @@
 #include <algorithm>
-#include <array>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -8,20 +8,13 @@
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
-#include "emerick/core/lookup.hpp"
+#include "emerick/core/part_sync.hpp"
+#include "emerick/model/json.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
 namespace {
-
-struct PartSyncName {
-    engine::PartSync sync;
-    std::string_view id;
-};
-
-constexpr std::array kPartSyncs{PartSyncName{engine::PartSync::now, "now"},
-                                PartSyncName{engine::PartSync::beat, "beat"},
-                                PartSyncName{engine::PartSync::bar, "bar"}, PartSyncName{engine::PartSync::end, "end"}};
 
 // The marker menu names its marker as marker.
 std::string partKey(const Json& params) { return params.contains("part") ? "part" : "marker"; }
@@ -35,37 +28,32 @@ const model::Marker& partParam(const ProjectController& controller, const Json& 
     return found;
 }
 
-std::vector<std::string_view> syncIds() {
-    return kPartSyncs | std::views::transform(&PartSyncName::id) | std::ranges::to<std::vector>();
+std::optional<model::MarkerId> optionalPartParam(const ProjectController& controller, const Json& params,
+                                                 const std::string& key) {
+    if (!params.contains(key) || params.at(key).is_null()) {
+        return std::nullopt;
+    }
+    return partParam(controller, params, key).id;
 }
 
-engine::PartSync syncParam(const Json& params) {
-    const auto id = optionalParam<std::string>(params, "when").value_or("bar");
-    const auto* found = core::findEntry(kPartSyncs, id, &PartSyncName::id);
-    if (found == nullptr) {
+std::vector<std::string_view> syncIds() {
+    return core::kPartSyncs | std::views::transform(&core::PartSyncName::id) | std::ranges::to<std::vector>();
+}
+
+core::PartSync syncParam(const Json& params) {
+    const auto sync = model::partSyncFromId(optionalParam<std::string>(params, "when").value_or("bar"));
+    if (!sync) {
         throw AppError("when must be one of " + Json(syncIds()).dump());
     }
-    return found->sync;
+    return *sync;
 }
 
-// The part the playhead is in; a part that starts later wins, so a fill inside a longer part reads as the fill.
-const model::Marker* partAt(const model::Document& document, core::Ticks at) {
-    const auto holds = [&](const model::Marker& marker) {
-        return marker.length > 0 && marker.at <= at && at < marker.at + marker.length;
-    };
-    const auto found = std::ranges::find_if(document.markers | std::views::reverse, holds);
-    return found == std::ranges::rend(document.markers) ? nullptr : &*found;
+Json triggersState(const ProjectController& controller, const model::MarkerId& part) {
+    const model::Marker* marker = model::findMarker(controller.project().document(), part);
+    return {{"part", part.value}, {"triggers", model::toJson(marker->triggers)}};
 }
 
-Json partsState(const ProjectController& controller) {
-    const model::Document& document = controller.project().document();
-    const model::Marker* playing = partAt(document, controller.positionTicks());
-    const auto queued = controller.queuedPart();
-    const auto at = controller.engine().pendingPartChange();
-    return {{"playing", playing == nullptr ? Json(nullptr) : Json(playing->id.value)},
-            {"queued",
-             queued && at ? Json{{"part", queued->value}, {"at", positionState(*at, document.tempo)}} : Json(nullptr)}};
-}
+Json partProperty() { return {{"type", "string"}, {"description", "a part's marker id or name"}}; }
 
 }  // namespace
 
@@ -87,9 +75,9 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
                  return found != markers.end() && found->length > 0;
              },
          .schema = {{"properties",
-                     {{"part", {{"type", "string"}}},
+                     {{"part", partProperty()},
                       {"when", {{"type", "string"}, {"enum", syncIds()}}},
-                      {"via", {{"type", "string"}}}}}},
+                      {"via", partProperty()}}}},
          .run =
              [&controller](const Json& params) {
                  const model::Marker& part = partParam(controller, params, partKey(params));
@@ -98,6 +86,83 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
                  return partsState(controller);
              },
          .menus = {kMarkerContextMenu}});
+    registry.addAction({.id = "part.addTrigger",
+                        .title = "Add part trigger",
+                        .description =
+                            "Makes a game event move playback to the part: while the part from plays, or from any part "
+                            "without from, at the given timing and optionally through a via part such as a fill. It "
+                            "replaces the part's trigger for the same event and from.",
+                        .aliases = {"add transition", "part rule"},
+                        .category = "Parts",
+                        .schema = {{"properties",
+                                    {{"part", partProperty()},
+                                     {"event", {{"type", "string"}}},
+                                     {"from", partProperty()},
+                                     {"when", {{"type", "string"}, {"enum", syncIds()}}},
+                                     {"via", partProperty()}}}},
+                        .run = [&controller](const Json& params) {
+                            const model::MarkerId part = partParam(controller, params, partKey(params)).id;
+                            auto markers = model::withTrigger(controller.project().document().markers, part,
+                                                              {.event = param<std::string>(params, "event"),
+                                                               .from = optionalPartParam(controller, params, "from"),
+                                                               .when = syncParam(params),
+                                                               .via = optionalPartParam(controller, params, "via")});
+                            if (!markers) {
+                                throw AppError(markers.error());
+                            }
+                            controller.project().setMarkers(*std::move(markers), "Add Part Trigger");
+                            return triggersState(controller, part);
+                        }});
+    registry.addAction(
+        {.id = "part.removeTrigger",
+         .title = "Remove part trigger",
+         .description = "Removes the part's trigger for the event, from the part from or, without from, from any part.",
+         .category = "Parts",
+         .schema = {{"properties",
+                     {{"part", partProperty()}, {"event", {{"type", "string"}}}, {"from", partProperty()}}}},
+         .run = [&controller](const Json& params) {
+             const model::MarkerId part = partParam(controller, params, partKey(params)).id;
+             controller.project().setMarkers(model::withoutTrigger(controller.project().document().markers, part,
+                                                                   param<std::string>(params, "event"),
+                                                                   optionalPartParam(controller, params, "from")),
+                                             "Remove Part Trigger");
+             return triggersState(controller, part);
+         }});
+    registry.addAction(
+        {.id = "part.event",
+         .title = "Send part event",
+         .description = "Sends a game event: the trigger for it from the playing part, else from any part, moves "
+                        "playback to its part. An event with no trigger, or one leading to the part that already "
+                        "plays, changes nothing, and moved says which happened.",
+         .aliases = {"game event", "trigger part"},
+         .category = "Parts",
+         .schema = {{"properties", {{"event", {{"type", "string"}}}}}},
+         .run = [&controller](const Json& params) {
+             const model::Document& document = controller.project().document();
+             const model::Marker* playing = partAt(document, controller.positionTicks());
+             const auto move = model::partForEvent(document.markers, param<std::string>(params, "event"),
+                                                   playing == nullptr ? std::nullopt : std::optional{playing->id});
+             const bool stays = move && playing != nullptr && move->to->id == playing->id && controller.playing() &&
+                                !controller.queuedPart();
+             const bool wasPlaying = controller.playing();
+             const auto event = param<std::string>(params, "event");
+             const std::string from = wasPlaying && playing != nullptr ? " from " + playing->name : "";
+             std::string message = "No trigger for " + event + from;
+             if (stays) {
+                 message = "Already playing " + move->to->name;
+             } else if (move) {
+                 message = (wasPlaying ? "Playing " + move->to->name + " next" : "Playing " + move->to->name);
+             }
+             if (move && !stays) {
+                 const model::Marker* via =
+                     move->trigger->via ? model::findMarker(document, *move->trigger->via) : nullptr;
+                 controller.playPart(*move->to, move->trigger->when, via);
+             }
+             Json state = partsState(controller);
+             state["moved"] = move && !stays;
+             state["message"] = message;
+             return state;
+         }});
 }
 
 }  // namespace emerick::app

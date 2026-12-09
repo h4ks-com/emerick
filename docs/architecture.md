@@ -45,6 +45,10 @@ The engine never sees the model. `emerick_app` turns the document into an engine
 - An action that takes a path, such as `project.open` or `export.logic`, opens a file dialog when the UI runs it without one. An agent passes the path, and a missing one is an error naming the param. An action that deletes files asks first in the UI; an agent passes `confirm: true`.
 - `export.logic` writes `<Name> for Logic/`: one numbered WAV per audio track from bar 1 to the project end, and `MIDI.mid` with the tempo, the meter, one named track per MIDI track, the project's markers, and markers from the track types that name the timeline, such as chords and Style sections.
 
+## Parts
+
+A marker with a length is a part of a dynamic song, with a role (loop, fill, stinger, intro or ending) and triggers. A trigger says that on a game event, while the part `from` plays or from any part, playback moves to this part at a timing (now, beat, bar or part end), optionally playing a `via` part such as a fill once on the way. `part.play` starts a part while stopped and else queues the change in the engine for its timing, `part.addTrigger` and `part.removeTrigger` edit a part's triggers as undo steps, and `part.event` moves playback by the trigger that matches an event, preferring one from the part that plays. The `parts` state shows the part that plays and the queued change. The Parts view (G) takes the place of the tracks area: a pad per part that plays it on a click, the game events as buttons that run `part.event`, and a form to add a trigger. `ProjectController::parts` hands QML that state with each pad's progress, its triggers in words and the countdown to the queued change, and QML reads it again on every transport change.
+
 ## Engine threading
 
 1. The UI thread builds an immutable `Session` snapshot once per event loop turn that changed the project, and swaps it in by atomic pointer at the next block. Retired snapshots return to the UI thread for deletion.

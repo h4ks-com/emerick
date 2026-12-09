@@ -2,16 +2,21 @@
 
 #include <QPointF>
 #include <algorithm>
+#include <format>
+#include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
 #include "emerick/core/fade.hpp"
 #include "emerick/core/midi.hpp"
+#include "emerick/core/part_sync.hpp"
 #include "emerick/core/plugin_format.hpp"
 #include "emerick/engine/effects.hpp"
 #include "emerick/model/controls.hpp"
+#include "emerick/model/json.hpp"
 #include "emerick/model/midi_notes.hpp"
 #include "emerick/model/part.hpp"
 
@@ -58,7 +63,9 @@ double fadeCurveThroughMidpoint(const QString& shape, double gain) {
     return core::curveThroughMidpoint(shapeOf(shape), gain);
 }
 
-Json markerState(const model::Marker& marker, int number, const core::TempoMap& tempo) {
+namespace {
+
+Json markerFields(const model::Marker& marker, int number, const core::TempoMap& tempo) {
     return {{"id", marker.id.value},
             {"name", marker.name},
             {"number", number},
@@ -69,6 +76,113 @@ Json markerState(const model::Marker& marker, int number, const core::TempoMap& 
             {"lengthText", tempo.durationText(marker.length)},
             {"role", model::partRoleId(marker.role)},
             {"roleTitle", model::partRoleTitle(marker.role)}};
+}
+
+}  // namespace
+
+Json markerState(const model::Marker& marker, int number, const core::TempoMap& tempo) {
+    Json state = markerFields(marker, number, tempo);
+    state["triggers"] = model::toJson(marker.triggers);
+    return state;
+}
+
+const model::Marker* partAt(const model::Document& document, core::Ticks at) {
+    const auto holds = [&](const model::Marker& marker) {
+        return marker.length > 0 && marker.at <= at && at < marker.at + marker.length;
+    };
+    const auto found = std::ranges::find_if(document.markers | std::views::reverse, holds);
+    return found == std::ranges::rend(document.markers) ? nullptr : &*found;
+}
+
+namespace {
+
+std::string partName(const model::Document& document, const model::MarkerId& id) {
+    const model::Marker* part = model::findMarker(document, id);
+    return part == nullptr ? id.value : part->name;
+}
+
+Json triggerView(const model::Document& document, const model::PartTrigger& trigger) {
+    std::string summary = trigger.event;
+    if (trigger.from) {
+        summary += " from " + partName(document, *trigger.from);
+    }
+    summary += ", " + std::string{model::partSyncTitle(trigger.when)};
+    if (trigger.via) {
+        summary += ", via " + partName(document, *trigger.via);
+    }
+    return {{"event", trigger.event},
+            {"from", trigger.from ? Json(trigger.from->value) : Json(nullptr)},
+            {"summary", summary}};
+}
+
+std::string countdownText(core::Ticks ticks, core::Ticks ticksPerBeat) {
+    const core::Ticks beats = (ticks + ticksPerBeat - 1) / ticksPerBeat;
+    return beats <= 0 ? "now" : std::format("in {} {}", beats, beats == 1 ? "beat" : "beats");
+}
+
+Json choice(std::string_view id, std::string_view name) { return {{"id", id}, {"name", name}}; }
+
+Json padState(const model::Document& document, const model::Marker& marker, int number, const PartsNow& now,
+              core::Ticks position, bool transportPlaying) {
+    const bool playing = transportPlaying && now.playing == &marker;
+    const bool queued = now.queued && now.queued->part == marker.id;
+    Json pad = markerFields(marker, number, document.tempo);
+    pad["triggers"] =
+        marker.triggers |
+        std::views::transform([&](const model::PartTrigger& trigger) { return triggerView(document, trigger); }) |
+        std::ranges::to<Json::array_t>();
+    pad["state"] = playing ? "playing" : "idle";
+    if (queued) {
+        pad["state"] = "queued";
+    }
+    pad["progress"] =
+        playing ? std::clamp(static_cast<double>(position - marker.at) / static_cast<double>(marker.length), 0.0, 1.0)
+                : 0.0;
+    return pad;
+}
+
+}  // namespace
+
+Json partsView(const model::Document& document, const PartsNow& now, core::Ticks position, core::Ticks ticksPerBeat,
+               bool transportPlaying) {
+    Json::array_t pads;
+    Json::array_t fills{choice("", "No fill")};
+    std::vector<std::string> events;
+    int number = 0;
+    for (const model::Marker& marker : document.markers) {
+        ++number;
+        if (marker.length == 0) {
+            continue;
+        }
+        Json pad = padState(document, marker, number, now, position, transportPlaying);
+        const bool queued = now.queued && now.queued->part == marker.id;
+        pad["queuedIn"] = queued ? countdownText(now.queued->at - position, ticksPerBeat) : "";
+        pads.push_back(std::move(pad));
+        if (marker.role == model::PartRole::fill) {
+            fills.push_back(choice(marker.id.value, marker.name));
+        }
+        for (const model::PartTrigger& trigger : marker.triggers) {
+            if (std::ranges::find(events, trigger.event) == events.end()) {
+                events.push_back(trigger.event);
+            }
+        }
+    }
+    for (Json& pad : pads) {
+        Json::array_t froms{choice("", "Any part")};
+        for (const Json& other : pads) {
+            if (other.at("id") != pad.at("id")) {
+                froms.push_back(choice(other.at("id").get<std::string>(), other.at("name").get<std::string>()));
+            }
+        }
+        pad["froms"] = std::move(froms);
+    }
+    return {{"pads", std::move(pads)},
+            {"fills", std::move(fills)},
+            {"events", std::move(events)},
+            {"whens", core::kPartSyncs | std::views::transform([](const core::PartSyncName& when) {
+                          return choice(when.id, when.title);
+                      }) | std::ranges::to<Json::array_t>()},
+            {"when", model::partSyncId(model::PartTrigger{}.when)}};
 }
 
 Json markersState(const model::Document& document) {

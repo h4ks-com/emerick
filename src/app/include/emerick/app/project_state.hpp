@@ -25,6 +25,9 @@ Json tempoState(const core::TempoMap& tempo);
 Json projectState(ProjectController& controller);
 Json cycleState(const model::Document& document);
 Json transportState(const ProjectController& controller);
+PartsNow partsNow(const ProjectController& controller);
+// The part that plays, as a marker id or null, and the queued change as {part, at} or null.
+Json partsState(const ProjectController& controller);
 Json devicesState(const ProjectController& controller);
 // The MIDI output ports as the {id, name} entries a String setting suggests.
 Json midiOutputChoices(const ProjectController& controller);

@@ -11,6 +11,7 @@
 #include "emerick/core/automation.hpp"
 #include "emerick/core/fade.hpp"
 #include "emerick/core/id.hpp"
+#include "emerick/core/part_sync.hpp"
 #include "emerick/core/plugin_format.hpp"
 #include "emerick/core/time.hpp"
 
@@ -214,8 +215,19 @@ struct Track {
 // A stinger plays once over the part that is playing, and the other roles play one after another.
 enum class PartRole : std::uint8_t { none, loop, fill, stinger, intro, ending };
 
+// A game event that moves playback to the part holding the trigger, while the part from plays or, without one, from
+// any part. Via plays once on the way.
+struct PartTrigger {
+    std::string event;
+    std::optional<MarkerId> from;
+    core::PartSync when = core::PartSync::bar;
+    std::optional<MarkerId> via;
+
+    bool operator==(const PartTrigger&) const = default;
+};
+
 // A named position on the timeline, as on Logic's marker track. The color indexes the track colors; a marker without
-// one shows in the lane's own color. A marker with a length marks a part, and only a part has a role.
+// one shows in the lane's own color. A marker with a length marks a part, and only a part has a role and triggers.
 struct Marker {
     MarkerId id = MarkerId::make();
     std::string name;
@@ -223,6 +235,7 @@ struct Marker {
     std::optional<int> color;
     Ticks length = 0;
     PartRole role = PartRole::none;
+    std::vector<PartTrigger> triggers;
 
     bool operator==(const Marker&) const = default;
 };

@@ -10,13 +10,15 @@ namespace emerick::model {
 // Format 2 added markers, format 3 track pan, fade shapes and fade curves, format 4 buses, sends and output buses,
 // format 5 MIDI notes apart from the other MIDI events, format 6 automation, format 7 insert effects, format 8 clip
 // mute and track record delay, format 9 the cycle, format 10 track instruments with their state in base64 and format 11
-// MIDI clip loops, format 12 plugin formats and plugin inserts and format 13 marker lengths and part roles, so older
-// projects load with no markers, centered tracks, linear fades, no sends, notes gathered from events, no automation in
-// Read mode, no inserts, every clip playing, no record delay, no cycle, no instruments, no loops, every plugin as a
-// CLAP plugin and every marker as a point.
+// MIDI clip loops, format 12 plugin formats and plugin inserts and format 13 marker lengths, part roles and part
+// triggers, so older projects load with no markers, centered tracks, linear fades, no sends, notes gathered from
+// events, no automation in Read mode, no inserts, every clip playing, no record delay, no cycle, no instruments, no
+// loops, every plugin as a CLAP plugin and every marker as a point.
 inline constexpr int kFormatVersion = 13;
 
 nlohmann::json toJson(const Document& document);
+nlohmann::json toJson(const PartTrigger& trigger);
+nlohmann::json toJson(const std::vector<PartTrigger>& triggers);
 
 // Throws std::runtime_error for an unknown format and nlohmann::json::exception for missing or mistyped fields.
 Document documentFromJson(const nlohmann::json& json);

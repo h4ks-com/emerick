@@ -331,11 +331,35 @@ Track trackFromJson(const nlohmann::json& json) {
     return track;
 }
 
+nlohmann::json optionalIdJson(const std::optional<MarkerId>& id) {
+    return id ? nlohmann::json(id->value) : nlohmann::json(nullptr);
+}
+
+std::optional<MarkerId> optionalIdFromJson(const nlohmann::json& json, const char* key) {
+    const auto found = json.find(key);
+    return found == json.end() || found->is_null() ? std::nullopt : std::optional{MarkerId{found->get<std::string>()}};
+}
+
+PartTrigger triggerFromJson(const nlohmann::json& json) {
+    const std::string when = json.value("when", std::string{"bar"});
+    const auto sync = partSyncFromId(when);
+    if (!sync) {
+        throw std::runtime_error("unknown part trigger timing: " + when);
+    }
+    return {.event = json.at("event"),
+            .from = optionalIdFromJson(json, "from"),
+            .when = *sync,
+            .via = optionalIdFromJson(json, "via")};
+}
+
 nlohmann::json markerToJson(const Marker& marker) {
-    return {
-        {"id", marker.id.value},   {"name", marker.name},
-        {"at", marker.at},         {"color", marker.color ? nlohmann::json(*marker.color) : nlohmann::json(nullptr)},
-        {"length", marker.length}, {"role", partRoleId(marker.role)}};
+    return {{"id", marker.id.value},
+            {"name", marker.name},
+            {"at", marker.at},
+            {"color", marker.color ? nlohmann::json(*marker.color) : nlohmann::json(nullptr)},
+            {"length", marker.length},
+            {"role", partRoleId(marker.role)},
+            {"triggers", toJson(marker.triggers)}};
 }
 
 PartRole partRoleFromJson(const nlohmann::json& json) {
@@ -356,7 +380,9 @@ Marker markerFromJson(const nlohmann::json& json) {
                   .name = json.at("name"),
                   .at = json.at("at"),
                   .color = color.is_null() ? std::nullopt : std::optional<int>{color.get<int>()},
-                  .role = partRoleFromJson(json)};
+                  .role = partRoleFromJson(json),
+                  .triggers = json.value("triggers", nlohmann::json::array()) | std::views::transform(triggerFromJson) |
+                              std::ranges::to<std::vector>()};
     setPartLength(marker, json.value("length", Ticks{0}));
     return marker;
 }
@@ -368,6 +394,18 @@ Cycle cycleFromJson(const nlohmann::json& json) {
 }
 
 }  // namespace
+
+nlohmann::json toJson(const PartTrigger& trigger) {
+    return {{"event", trigger.event},
+            {"from", optionalIdJson(trigger.from)},
+            {"when", partSyncId(trigger.when)},
+            {"via", optionalIdJson(trigger.via)}};
+}
+
+nlohmann::json toJson(const std::vector<PartTrigger>& triggers) {
+    return triggers | std::views::transform([](const PartTrigger& trigger) { return toJson(trigger); }) |
+           std::ranges::to<nlohmann::json::array_t>();
+}
 
 nlohmann::json toJson(const Document& document) {
     nlohmann::json tracks = nlohmann::json::array();
@@ -407,6 +445,7 @@ Document documentFromJson(const nlohmann::json& json) {
                       json.value("selfContained", false),
                       json.value("view", nlohmann::json::object())};
     document.masterGainDb = json.value("masterGainDb", 0.0);
+    keepTriggersOnParts(document.markers);
     for (const auto& track : json.at("tracks")) {
         document.tracks.push_back(trackFromJson(track));
     }

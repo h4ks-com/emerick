@@ -7,6 +7,8 @@
 #include <variant>
 #include <vector>
 
+#include "emerick/model/part.hpp"
+
 namespace emerick::model {
 
 namespace {
@@ -92,6 +94,7 @@ void Project::setPluginData(const std::string& plugin, nlohmann::json value, std
 
 void Project::setMarkers(std::vector<Marker> markers, std::string name) {
     std::ranges::stable_sort(markers, {}, &Marker::at);
+    keepTriggersOnParts(markers);
     if (markers != document_.markers) {
         execute({std::move(name), SetMarkers{document_.markers, std::move(markers)}});
     }

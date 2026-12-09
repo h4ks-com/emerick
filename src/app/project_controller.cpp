@@ -129,6 +129,8 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
         scheduleFlush();
     });
     connect(&registry_, &Registry::settingsChanged, this, [this] { engineTracks_ = {}; });
+    connect(this, &ProjectController::transportChanged, this, &ProjectController::partsChanged);
+    connect(this, &ProjectController::projectChanged, this, &ProjectController::partsChanged);
     autosaveTimer_.setSingleShot(true);
     autosaveTimer_.setInterval(kAutosaveDelay);
     connect(&autosaveTimer_, &QTimer::timeout, this, &ProjectController::autosave);
@@ -584,6 +586,7 @@ void ProjectController::playPart(const model::Marker& part, engine::PartSync syn
                         .via = via == nullptr ? std::nullopt : std::optional{range(*via)},
                         .sync = sync});
     queuedPart_ = part.id;
+    emit transportChanged();
     waitForEngine([this] { return engine_.readAheadReady(); });
     // We start right at the part, so a track's start alignment never moves the playhead off it.
     if (!wasPlaying) {
@@ -924,6 +927,11 @@ qint64 ProjectController::placedOn(qint64 ticks, int modifiers, qint64 step) con
 }
 
 QVariantList ProjectController::markers() const { return toVariant(markersState(project_.document())).toList(); }
+
+QVariantMap ProjectController::parts() const {
+    return toVariant(partsView(project_.document(), partsNow(*this), positionTicks(), ticksPerBeat(), playing()))
+        .toMap();
+}
 
 QVariantMap ProjectController::instrumentsInfo() const {
     QVariantMap info;

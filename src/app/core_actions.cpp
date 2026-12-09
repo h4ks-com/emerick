@@ -95,6 +95,18 @@ void registerViewActions(Registry& registry, Nav& nav) {
                             },
                         .menus = {kViewMenu},
                         .windowOnly = true});
+    registry.addAction({.id = kTogglePartsKeys.id,
+                        .title = kTogglePartsKeys.title,
+                        .aliases = {"parts view", "part launcher", "dynamic song"},
+                        .category = "View",
+                        .shortcut = kTogglePartsKeys.shortcut,
+                        .run =
+                            [&nav](const Json&) {
+                                nav.setPartsOpen(!nav.partsOpen());
+                                return Json{{"partsOpen", nav.partsOpen()}};
+                            },
+                        .menus = {kViewMenu},
+                        .windowOnly = true});
 }
 
 }  // namespace

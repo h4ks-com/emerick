@@ -115,7 +115,8 @@ Json addMarker(ProjectController& controller, Nav& nav, const Json& params) {
     model::Marker marker{.name = optionalParam<std::string>(params, "name")
                                      .value_or("Marker " + std::to_string(markersOf(controller).size() + 1)),
                          .at = at,
-                         .color = colorParam(params)};
+                         .color = colorParam(params),
+                         .triggers = {}};
     model::setPartLength(marker,
                          checkedLength(optionalLength(params, at, controller.project().document().tempo).value_or(0)));
     if (params.contains("role")) {

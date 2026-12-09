@@ -15,10 +15,6 @@ Rectangle {
     color: Theme.slate
     clip: true
 
-    function tint(marker) {
-        return marker.color === null ? Theme.lift : Theme.trackColors[marker.color % Project.trackColorCount]
-    }
-
     function ticksAt(x, modifiers) {
         return Project.placed(Math.round(scrollTicks + x / pixelsPerTick), modifiers)
     }
@@ -56,7 +52,7 @@ Rectangle {
             id: band
             required property int index
             readonly property var marker: Project.markers[index] ?? {id: "", name: "", at: 0, color: null, length: 0, roleTitle: ""}
-            readonly property color tint: lane.tint(marker)
+            readonly property color tint: Theme.markerTint(marker)
             objectName: "part:" + marker.id
             visible: marker.length > 0
             x: (marker.at - lane.scrollTicks) * lane.pixelsPerTick
@@ -116,7 +112,7 @@ Rectangle {
                 anchors.topMargin: Theme.hairline
                 anchors.bottomMargin: Theme.hairline + Theme.hairline
                 radius: Theme.radiusClip / 2
-                color: lane.tint(flag.marker)
+                color: Theme.markerTint(flag.marker)
                 border.width: flag.selected ? Theme.hairline : 0
                 border.color: Theme.tape
             }

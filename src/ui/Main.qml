@@ -150,6 +150,12 @@ ApplicationWindow {
                 activeColor: Theme.ink
             }
             ChromeButton {
+                objectName: "view.toggleParts"
+                iconName: "squares-four"
+                active: Nav.partsOpen
+                activeColor: Theme.ink
+            }
+            ChromeButton {
                 objectName: "view.togglePianoRoll"
                 iconName: "music-notes"
                 active: Nav.pianoRollOpen
@@ -307,8 +313,15 @@ ApplicationWindow {
             color: Theme.rule
         }
         TrackList {
+            visible: !Nav.partsOpen
             Layout.fillWidth: true
             Layout.fillHeight: true
+        }
+        Loader {
+            active: Nav.partsOpen
+            Layout.fillWidth: Nav.partsOpen
+            Layout.fillHeight: Nav.partsOpen
+            sourceComponent: PartsView {}
         }
     }
 

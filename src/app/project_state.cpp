@@ -7,12 +7,15 @@
 #include <span>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "emerick/core/overloaded.hpp"
+#include "emerick/core/part_sync.hpp"
 #include "emerick/engine/effects.hpp"
 #include "emerick/model/automation.hpp"
 #include "emerick/model/controls.hpp"
 #include "emerick/model/midi_notes.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
@@ -292,6 +295,22 @@ Json cycleState(const model::Document& document) {
     return {{"enabled", document.cycle.enabled},
             {"start", positionState(document.cycle.start, document.tempo)},
             {"end", positionState(document.cycle.end, document.tempo)}};
+}
+
+PartsNow partsNow(const ProjectController& controller) {
+    const auto part = controller.queuedPart();
+    const auto at = controller.engine().pendingPartChange();
+    return {.playing = partAt(controller.project().document(), controller.positionTicks()),
+            .queued = part && at ? std::optional{QueuedPart{*part, *at}} : std::nullopt};
+}
+
+Json partsState(const ProjectController& controller) {
+    const model::Document& document = controller.project().document();
+    const PartsNow now = partsNow(controller);
+    return {{"playing", now.playing == nullptr ? Json(nullptr) : Json(now.playing->id.value)},
+            {"queued",
+             now.queued ? Json{{"part", now.queued->part.value}, {"at", positionState(now.queued->at, document.tempo)}}
+                        : Json(nullptr)}};
 }
 
 Json transportState(const ProjectController& controller) {

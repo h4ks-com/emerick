@@ -101,6 +101,16 @@ QtObject {
         return Qt.rgba(color.r, color.g, color.b, 0.18)
     }
 
+    function markerTint(marker) {
+        return marker.color === null ? lift : trackColors[marker.color % trackColors.length]
+    }
+
+    readonly property int padWidth: 220
+    readonly property int padHeight: 140
+    readonly property real padQueuedWidth: 2
+    readonly property real padPlayingOpacity: 0.35
+    readonly property int padProgressHeight: 8
+    readonly property int eventResultDuration: 3000
     readonly property int rulerHeight: 28
     readonly property int markerLaneHeight: 20
     readonly property real addRowScale: 1.5

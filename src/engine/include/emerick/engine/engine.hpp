@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "emerick/core/part_sync.hpp"
 #include "emerick/engine/audio_backend.hpp"
 #include "emerick/engine/midi_backend.hpp"
 #include "emerick/engine/session.hpp"
@@ -21,8 +22,7 @@ struct TransportPosition {
     Ticks ticks = 0;
 };
 
-// When a part change waits for: right away, the next beat or bar line, or the end of the looping part.
-enum class PartSync : std::uint8_t { now, beat, bar, end };
+using core::PartSync;
 
 struct TimeRange {
     Ticks start = 0;

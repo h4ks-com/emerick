@@ -43,3 +43,32 @@ TEST_CASE("part.play starts a part while stopped and switches to the next one on
     CHECK(rig.registry.state("parts").at("playing") == fight);
     rig.run("transport.stop");
 }
+
+TEST_CASE("part.event follows the trigger for the playing part, and triggers edit as undo steps") {
+    ProjectRig rig;
+    rig.run("project.setTempo", {{"bpm", 60}});
+    const std::string calm = rig.run("marker.add", {{"at", 0}, {"length", kBeat}, {"name", "Calm"}}).at("id");
+    const std::string fight = rig.run("marker.add", {{"at", 4 * kBeat}, {"length", kBeat}, {"name", "Fight"}}).at("id");
+    const Json added = rig.run("part.addTrigger", {{"part", "Fight"}, {"event", "combat"}, {"from", "Calm"}});
+    CHECK(added.at("triggers").at(0).at("from") == calm);
+    CHECK(added.at("triggers").at(0).at("when") == "bar");
+    CHECK_THROWS_AS(rig.run("part.addTrigger", {{"part", "Calm"}, {"event", "combat"}, {"from", "Calm"}}), AppError);
+    rig.run("part.addTrigger", {{"part", "Calm"}, {"event", "peace"}, {"when", "beat"}});
+
+    CHECK(rig.run("part.event", {{"event", "peace"}}).at("moved") == true);
+    CHECK(rig.controller->playing());
+    CHECK(rig.run("part.event", {{"event", "peace"}}).at("moved") == false);
+    CHECK(rig.run("part.event", {{"event", "dance"}}).at("moved") == false);
+    const Json combat = rig.run("part.event", {{"event", "combat"}});
+    CHECK(combat.at("moved") == true);
+    CHECK(combat.at("queued").at("part") == fight);
+    CHECK(processUntil([&] { return rig.registry.state("parts").at("playing") == fight; }, kWaitMs));
+    rig.run("transport.stop");
+
+    rig.run("part.removeTrigger", {{"part", "Calm"}, {"event", "peace"}});
+    CHECK(rig.run("part.event", {{"event", "peace"}}).at("moved") == false);
+    rig.run("project.undo");
+    rig.run("project.undo");
+    rig.run("project.undo");
+    CHECK(rig.controller->project().document().markers[1].triggers.empty());
+}

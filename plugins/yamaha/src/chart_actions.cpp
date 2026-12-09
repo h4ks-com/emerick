@@ -24,7 +24,7 @@ Json addSectionMarkers(app::ProjectController& controller, const model::Track& t
         const std::string name = sectionName(event);
         if (std::ranges::none_of(
                 markers, [&](const model::Marker& marker) { return marker.at == event.at && marker.name == name; })) {
-            markers.push_back({.name = name, .at = event.at, .color = std::nullopt});
+            markers.push_back({.name = name, .at = event.at, .color = std::nullopt, .triggers = {}});
             ++added;
         }
     }

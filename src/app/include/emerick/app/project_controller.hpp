@@ -74,6 +74,7 @@ class ProjectController : public QObject {
     Q_PROPERTY(qint64 ticksPerQuarter READ ticksPerQuarter CONSTANT)
     Q_PROPERTY(qint64 endTicks READ endTicks NOTIFY projectChanged)
     Q_PROPERTY(QVariantList markers READ markers NOTIFY projectChanged)
+    Q_PROPERTY(QVariantMap parts READ parts NOTIFY partsChanged)
     Q_PROPERTY(QVariantMap cycle READ cycle NOTIFY projectChanged)
     Q_PROPERTY(double masterGainDb READ masterGainDb NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap instruments READ instrumentsInfo NOTIFY projectChanged)
@@ -209,6 +210,7 @@ public:
     Q_INVOKABLE qint64 placedOn(qint64 ticks, int modifiers, qint64 step) const;
     // Each marker's state in position order.
     [[nodiscard]] QVariantList markers() const;
+    [[nodiscard]] QVariantMap parts() const;
     // Each live instrument as Instruments::describe lists it, by track id.
     [[nodiscard]] QVariantMap instrumentsInfo() const;
     // The cycle's enabled flag and locators in ticks.
@@ -242,6 +244,8 @@ signals:
     void transportChanged();
     void syncChanged();
     void projectChanged();
+    // The playing or queued part, or the parts themselves, may have changed.
+    void partsChanged();
     void projectReplaced();
     void devicesChanged();
     void trackErrorsChanged();

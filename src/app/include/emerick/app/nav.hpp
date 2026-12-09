@@ -49,6 +49,7 @@ class Nav : public QObject {
     Q_PROPERTY(bool projectMenuOpen READ projectMenuOpen WRITE setProjectMenuOpen NOTIFY changed)
     Q_PROPERTY(bool consoleOpen READ consoleOpen WRITE setConsoleOpen NOTIFY changed)
     Q_PROPERTY(bool mixerOpen READ mixerOpen WRITE setMixerOpen NOTIFY changed)
+    Q_PROPERTY(bool partsOpen READ partsOpen WRITE setPartsOpen NOTIFY changed)
     Q_PROPERTY(bool metronomeMenuOpen READ metronomeMenuOpen WRITE setMetronomeMenuOpen NOTIFY changed)
     Q_PROPERTY(bool pianoRollOpen READ pianoRollOpen WRITE setPianoRollOpen NOTIFY changed)
     Q_PROPERTY(QString pianoRollClip READ pianoRollClip WRITE setPianoRollClip NOTIFY changed)
@@ -102,6 +103,7 @@ public:
     [[nodiscard]] bool projectMenuOpen() const { return projectMenuOpen_; }
     [[nodiscard]] bool consoleOpen() const { return consoleOpen_; }
     [[nodiscard]] bool mixerOpen() const { return mixerOpen_; }
+    [[nodiscard]] bool partsOpen() const { return partsOpen_; }
     [[nodiscard]] bool metronomeMenuOpen() const { return metronomeMenuOpen_; }
     [[nodiscard]] bool pianoRollOpen() const { return pianoRollOpen_; }
     // The MIDI clip the piano roll edits, and the ids of its selected notes.
@@ -173,6 +175,7 @@ public:
     void setProjectMenuOpen(bool value) { assign(projectMenuOpen_, value, &Nav::changed); }
     void setConsoleOpen(bool value) { assign(consoleOpen_, value, &Nav::changed); }
     void setMixerOpen(bool value) { assign(mixerOpen_, value, &Nav::changed); }
+    void setPartsOpen(bool value) { assign(partsOpen_, value, &Nav::changed); }
     void setMetronomeMenuOpen(bool value) { assign(metronomeMenuOpen_, value, &Nav::changed); }
     void setPianoRollOpen(bool value) { assign(pianoRollOpen_, value, &Nav::changed); }
     void setPianoRollClip(const QString& value) {
@@ -321,6 +324,7 @@ public:
             {"projectMenuOpen", projectMenuOpen_},
             {"consoleOpen", consoleOpen_},
             {"mixerOpen", mixerOpen_},
+            {"partsOpen", partsOpen_},
             {"metronomeMenuOpen", metronomeMenuOpen_},
             {"pianoRollOpen", pianoRollOpen_},
             {"pianoRollClip", pianoRollClip_.toStdString()},
@@ -380,6 +384,7 @@ private:
     bool projectMenuOpen_ = false;
     bool consoleOpen_ = false;
     bool mixerOpen_ = false;
+    bool partsOpen_ = false;
     bool metronomeMenuOpen_ = false;
     bool pianoRollOpen_ = false;
     QString pianoRollClip_;

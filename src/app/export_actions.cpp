@@ -264,6 +264,25 @@ AudioEncoding encodingParam(const Json& params, const std::filesystem::path& pat
     return audioEncoding(path, optionalParam<std::string>(params, "format"), optionalParam<double>(params, "quality"));
 }
 
+// The range from, to or part ask for, if any.
+std::optional<PositionRange> rangeParam(const Json& params, const model::Document& document, core::Ticks end) {
+    if (params.contains("part")) {
+        const auto idOrName = param<std::string>(params, "part");
+        const model::Marker& part = findPartByIdOrName(document, idOrName);
+        return PositionRange{.from = part.at, .to = part.at + part.length};
+    }
+    if (!params.contains("from") && !params.contains("to")) {
+        return std::nullopt;
+    }
+    return positionRange(params, document.tempo, end);
+}
+
+Json exportRangeSchema() {
+    Json schema = positionRangeSchema();
+    schema["part"] = {{"type", "string"}, {"description", "a part's marker id or name, to export its range"}};
+    return schema;
+}
+
 }  // namespace
 
 std::optional<LoudnessTarget> loudnessTarget(const Registry& registry, const Json& params) {
@@ -286,6 +305,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                             {"enum", kAudioFormats | std::views::keys | std::ranges::to<std::vector<std::string>>()}};
     const Json qualitySchema{{"type", "number"}, {"minimum", 0}, {"maximum", 1}};
     Json stemsSchema = tracksSchema;
+    stemsSchema.update(exportRangeSchema());
     stemsSchema["format"] = formatSchema;
     stemsSchema["quality"] = qualitySchema;
     const Json textSchema{{"type", "string"}};
@@ -294,12 +314,20 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
     logicSchema["folder"] = textSchema;
     Json midiSchema = tracksSchema;
     midiSchema["path"] = textSchema;
+    Json mixSchema = exportRangeSchema();
+    mixSchema.update({{"path", textSchema},
+                      {"format", formatSchema},
+                      {"quality", qualitySchema},
+                      {"normalize", {{"type", "boolean"}}},
+                      {"targetLufs", {{"type", "number"}, {"minimum", kMinTargetLufs}, {"maximum", 0}}},
+                      {"ceilingDbtp", {{"type", "number"}, {"minimum", kMinCeilingDbtp}, {"maximum", 0}}}});
     registry.addAction(
         {.id = "export.stems",
          .title = "Export stems",
          .description = "Render each track and bus, or the listed tracks, to its own file in folder. format is wav "
                         "(the default), flac, ogg, opus or mp3, and quality from 0 to 1 (default 0.6) sets the "
-                        "bitrate of ogg, opus and mp3.",
+                        "bitrate of ogg, opus and mp3. from and to (ticks or bar.beat.tick), or part (a part's id or "
+                        "name), set the range to render.",
          .aliases = {"bounce tracks", "render stems"},
          .category = "Export",
          .schema = {{"required", {"folder"}}, {"properties", stemsSchema}},
@@ -312,11 +340,13 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                                    optionalParam<double>(params, "quality"));
                  const model::Document document = liveDocument(controller);
                  const engine::Session session = exportSession(controller, document, registry, params, false, true);
+                 const core::Ticks end = exportEnd(session, document);
+                 const std::optional<PositionRange> range = rangeParam(params, document, end);
                  const auto files = exportStems(session, registry, playbackContext(controller, document), folder,
-                                                controller.sampleRate(), false, encoding);
-                 return withWarnings(Json{{"files", fileList(files)},
-                                          {"end", positionState(exportEnd(session, document), document.tempo)}},
-                                     controller);
+                                                controller.sampleRate(), false, encoding, range);
+                 return withWarnings(
+                     Json{{"files", fileList(files)}, {"end", positionState(range ? range->to : end, document.tempo)}},
+                     controller);
              },
          .menus = {kFileMenu},
          .dialog = FileDialog{.param = "folder", .mode = FileDialogMode::Folder}});
@@ -328,24 +358,22 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                         "opus and mp3. With normalize, or when targetLufs or ceilingDbtp is "
                         "given, turn the mix to targetLufs integrated loudness and limit its true peak to "
                         "ceilingDbtp, and report the integratedLufs and truePeakDbtp the file ends at. Each one "
-                        "defaults to its export setting.",
+                        "defaults to its export setting. from and to (ticks or bar.beat.tick), or part (a part's id "
+                        "or name), set the range to render.",
          .aliases = {"bounce mix", "render mix"},
          .keywords = {"normalize", "loudness", "lufs", "true peak", "limiter"},
          .category = "Export",
-         .schema = {{"required", {"path"}},
-                    {"properties",
-                     {{"path", {{"type", "string"}}},
-                      {"format", formatSchema},
-                      {"quality", qualitySchema},
-                      {"normalize", {{"type", "boolean"}}},
-                      {"targetLufs", {{"type", "number"}, {"minimum", kMinTargetLufs}, {"maximum", 0}}},
-                      {"ceilingDbtp", {{"type", "number"}, {"minimum", kMinCeilingDbtp}, {"maximum", 0}}}}}},
+         .schema = {{"required", {"path"}}, {"properties", mixSchema}},
          .run =
              [&controller, &registry, renders](const Json& params) {
                  const std::filesystem::path file =
                      registry.checkedPath(param<std::string>(params, "path"), PathAccess::Write);
-                 const std::optional<MixLevels> levels = renders->exportMix(
-                     controller, registry, file, loudnessTarget(registry, params), encodingParam(params, file));
+                 const model::Document document = liveDocument(controller);
+                 const engine::Session session = toSession(document, registry, controller.folder());
+                 const std::optional<PositionRange> range = rangeParam(params, document, exportEnd(session, document));
+                 const std::optional<MixLevels> levels =
+                     renders->exportMix(controller, registry, document, session, file, loudnessTarget(registry, params),
+                                        encodingParam(params, file), range);
                  Json result{{"file", file.string()}};
                  if (levels) {
                      result["integratedLufs"] = levelDb(levels->integratedLufs);
@@ -471,7 +499,8 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
              },
          .menus = {kFileMenu},
          .notifies = true});
-    const Json rangeSchema{{"from", Json::object()}, {"to", Json::object()}, {"resolution", Json::object()}};
+    Json rangeSchema = positionRangeSchema();
+    rangeSchema["resolution"] = Json::object();
     Json trackSchema = rangeSchema;
     trackSchema["track"] = {{"type", "string"}};
     registry.addAction(

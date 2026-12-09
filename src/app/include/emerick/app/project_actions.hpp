@@ -90,6 +90,8 @@ void registerMarkerActions(Registry& registry, ProjectController& controller, Na
 
 // Play parts of a dynamic song, and read which part plays and which one waits.
 void registerPartActions(Registry& registry, ProjectController& controller);
+// Render a playthrough of a dynamic song from game events, and check its parts for issues.
+void registerDynamicActions(Registry& registry, ProjectController& controller);
 // The selected marker when it still exists.
 std::optional<model::MarkerId> selectedMarker(const ProjectController& controller, const Nav& nav);
 void deleteMarker(ProjectController& controller, const model::MarkerId& id);

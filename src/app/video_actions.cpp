@@ -66,20 +66,17 @@ std::unique_ptr<VideoJob> prepareVideo(const Registry& registry, ProjectControll
     if (view != "fit" && view != "current") {
         throw AppError("give view as fit or current, not " + view);
     }
+    const PositionRange range = positionRange(params, tempo, end);
     job->request = {.file = file,
                     .width = videoSide(params, "width", VideoRequest{}.width, kMaxVideoWidth),
                     .height = videoSide(params, "height", VideoRequest{}.height, kMaxVideoHeight),
                     .fps = optionalParam<double>(params, "fps").value_or(VideoRequest{}.fps),
-                    .from = optionalPosition(params, "from", tempo).value_or(0),
-                    .to = std::min(optionalPosition(params, "to", tempo).value_or(end), end),
+                    .from = range.from,
+                    .to = range.to,
                     .currentView = view == "current"};
     const VideoRequest& request = job->request;
     if (request.fps < 1 || request.fps > kMaxFps) {
         throw AppError(std::format("give fps from 1 to {}", kMaxFps));
-    }
-    if (request.from < 0 || request.from >= request.to) {
-        throw AppError(std::format("give from before to, both from {} to the project end {}",
-                                   tempo.toBarBeatTick(0).format(), tempo.toBarBeatTick(end).format()));
     }
     if (!job->folder.isValid()) {
         throw AppError("cannot render: no temporary folder: " + job->folder.errorString().toStdString());
@@ -215,6 +212,12 @@ void registerVideoActions(Registry& registry, ProjectController& controller, Nav
     // Nav is a QObject that lives as long as the views, so it owns the render.
     auto* video = std::make_unique<VideoRender>(registry, controller, nav, views, &nav).release();
     qmlRegisterSingletonInstance("Emerick.App", 1, 0, "Video", video);
+    Json videoSchema = positionRangeSchema();
+    videoSchema.update({{"path", {{"type", "string"}}},
+                        {"width", {{"type", "integer"}, {"minimum", kMinVideoSide}, {"maximum", kMaxVideoWidth}}},
+                        {"height", {{"type", "integer"}, {"minimum", kMinVideoSide}, {"maximum", kMaxVideoHeight}}},
+                        {"fps", {{"type", "number"}, {"minimum", 1}, {"maximum", kMaxFps}}},
+                        {"view", {{"type", "string"}, {"enum", {"fit", "current"}}}}});
     registry.addAction(
         {.id = kVideoRenderAction,
          .title = "Render video",
@@ -230,15 +233,7 @@ void registerVideoActions(Registry& registry, ProjectController& controller, Nav
          .aliases = {"export video", "timeline video", "render movie"},
          .keywords = {"mp4", "movie", "h264", "share", "post"},
          .category = "Export",
-         .schema = {{"required", {"path"}},
-                    {"properties",
-                     {{"path", {{"type", "string"}}},
-                      {"width", {{"type", "integer"}, {"minimum", kMinVideoSide}, {"maximum", kMaxVideoWidth}}},
-                      {"height", {{"type", "integer"}, {"minimum", kMinVideoSide}, {"maximum", kMaxVideoHeight}}},
-                      {"fps", {{"type", "number"}, {"minimum", 1}, {"maximum", kMaxFps}}},
-                      {"from", Json::object()},
-                      {"to", Json::object()},
-                      {"view", {{"type", "string"}, {"enum", {"fit", "current"}}}}}}},
+         .schema = {{"required", {"path"}}, {"properties", videoSchema}},
          .run =
              [&registry, &controller, &nav, &views, video](const Json& params) {
                  if (registry.fromUi()) {

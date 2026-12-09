@@ -81,7 +81,7 @@ model::PartRole roleParam(const Json& params) {
 }
 
 bool isPart(const ProjectController& controller, const Nav& nav, const Json& params) {
-    return model::findMarker(controller.project().document(), targetMarker(controller, nav, params))->length > 0;
+    return model::isPart(controller.project().document().markers, targetMarker(controller, nav, params));
 }
 
 std::vector<MenuChoice> roleChoices() {

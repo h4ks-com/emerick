@@ -263,15 +263,12 @@ RenderJob prepareMeasurement(ProjectController& controller, const Registry& regi
     if (end <= 0) {
         throw AppError("the project has no clips to analyze, add a clip first");
     }
+    const PositionRange asked = positionRange(params, tempo, end);
     AnalysisRange range;
     range.tempo = tempo;
-    range.from = optionalPosition(params, "from", tempo).value_or(0);
-    range.to = std::min(optionalPosition(params, "to", tempo).value_or(end), end);
+    range.from = asked.from;
+    range.to = asked.to;
     range.sampleRate = controller.sampleRate();
-    if (range.from < 0 || range.from >= range.to) {
-        throw AppError(std::format("give from before to, both from {} to the project end {}",
-                                   tempo.toBarBeatTick(0).format(), tempo.toBarBeatTick(end).format()));
-    }
     registry.checkRenderSeconds(tempo.ticksToSeconds(range.to));
     const Json resolution = params.contains("resolution") && !params.at("resolution").is_null()
                                 ? params.at("resolution")
@@ -727,14 +724,13 @@ Json ProjectRenders::inspectMix(ProjectController& controller, const Registry& r
 }
 
 std::optional<MixLevels> ProjectRenders::exportMix(ProjectController& controller, const Registry& registry,
+                                                   const model::Document& document, const engine::Session& session,
                                                    const std::filesystem::path& file,
-                                                   const std::optional<LoudnessTarget>& target,
-                                                   AudioEncoding encoding) {
-    const model::Document document = liveDocument(controller);
-    const engine::Session session = toSession(document, registry, controller.folder());
-    if (analyzableTracks(registry, document).empty() || !exportsInspectedMix(registry, document)) {
+                                                   const std::optional<LoudnessTarget>& target, AudioEncoding encoding,
+                                                   const std::optional<PositionRange>& range) {
+    if (range || analyzableTracks(registry, document).empty() || !exportsInspectedMix(registry, document)) {
         return app::exportMix(session, registry, playbackContext(controller, document), file, controller.sampleRate(),
-                              target, encoding);
+                              target, encoding, range);
     }
     renderFrames(session, document, registry, controller.sampleRate());
     if (!file.parent_path().empty()) {

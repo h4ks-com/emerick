@@ -39,6 +39,14 @@ model::TrackId trackParam(const model::Project& project, const Json& params, con
     return findTrackByIdOrName(project, param<std::string>(params, key));
 }
 
+const model::Marker& findPartByIdOrName(const model::Document& document, const std::string& idOrName) {
+    const model::Marker& found = findByIdOrName(document.markers, idOrName, "part");
+    if (found.length == 0) {
+        throw AppError(found.name + " has no length, make it a part with marker.setLength");
+    }
+    return found;
+}
+
 model::TrackId findTrackByIdOrName(const model::Project& project, const std::string& idOrName) {
     return findByIdOrName(project.document().tracks, idOrName, "track").id;
 }
@@ -75,6 +83,18 @@ core::Ticks positionParam(const Json& params, const std::string& key, const core
     }
     throw AppError("missing param " + key);
 }
+
+PositionRange positionRange(const Json& params, const core::TempoMap& tempo, core::Ticks end) {
+    const PositionRange range{.from = optionalPosition(params, "from", tempo).value_or(0),
+                              .to = std::min(optionalPosition(params, "to", tempo).value_or(end), end)};
+    if (range.from < 0 || range.from >= range.to) {
+        throw AppError(std::format("give from before to, both from {} to the project end {}",
+                                   tempo.toBarBeatTick(0).format(), tempo.toBarBeatTick(end).format()));
+    }
+    return range;
+}
+
+Json positionRangeSchema() { return {{"from", Json::object()}, {"to", Json::object()}}; }
 
 std::optional<core::Ticks> optionalLength(const Json& params, core::Ticks start, const core::TempoMap& tempo) {
     if (const auto end = optionalPosition(params, "end", tempo)) {

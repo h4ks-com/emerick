@@ -21,11 +21,7 @@ std::string partKey(const Json& params) { return params.contains("part") ? "part
 
 const model::Marker& partParam(const ProjectController& controller, const Json& params, const std::string& key) {
     const auto idOrName = param<std::string>(params, key);
-    const model::Marker& found = findByIdOrName(controller.project().document().markers, idOrName, "part");
-    if (found.length == 0) {
-        throw AppError(found.name + " has no length, make it a part with marker.setLength");
-    }
-    return found;
+    return findPartByIdOrName(controller.project().document(), idOrName);
 }
 
 std::optional<model::MarkerId> optionalPartParam(const ProjectController& controller, const Json& params,
@@ -68,11 +64,8 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
          .category = "Parts",
          .appliesTo =
              [&controller](const Json& params) {
-                 const auto& markers = controller.project().document().markers;
                  const auto id = optionalParam<std::string>(params, partKey(params)).value_or("");
-                 const auto found =
-                     std::ranges::find(markers, id, [](const model::Marker& marker) { return marker.id.value; });
-                 return found != markers.end() && found->length > 0;
+                 return model::isPart(controller.project().document().markers, model::MarkerId{id});
              },
          .schema = {{"properties",
                      {{"part", partProperty()},
@@ -141,26 +134,25 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
          .run = [&controller](const Json& params) {
              const model::Document& document = controller.project().document();
              const model::Marker* playing = partAt(document, controller.positionTicks());
-             const auto move = model::partForEvent(document.markers, param<std::string>(params, "event"),
-                                                   playing == nullptr ? std::nullopt : std::optional{playing->id});
-             const bool stays = move && playing != nullptr && move->to->id == playing->id && controller.playing() &&
-                                !controller.queuedPart();
              const bool wasPlaying = controller.playing();
              const auto event = param<std::string>(params, "event");
+             const model::EventMove eventMove =
+                 model::moveForEvent(document.markers, event, playing, wasPlaying && !controller.queuedPart());
+             const auto& move = eventMove.move;
              const std::string from = wasPlaying && playing != nullptr ? " from " + playing->name : "";
              std::string message = "No trigger for " + event + from;
-             if (stays) {
+             if (eventMove.stays) {
                  message = "Already playing " + move->to->name;
              } else if (move) {
                  message = (wasPlaying ? "Playing " + move->to->name + " next" : "Playing " + move->to->name);
              }
-             if (move && !stays) {
+             if (const model::PartMove* moving = eventMove.moves()) {
                  const model::Marker* via =
-                     move->trigger->via ? model::findMarker(document, *move->trigger->via) : nullptr;
-                 controller.playPart(*move->to, move->trigger->when, via);
+                     moving->trigger->via ? model::findMarker(document, *moving->trigger->via) : nullptr;
+                 controller.playPart(*moving->to, moving->trigger->when, via);
              }
              Json state = partsState(controller);
-             state["moved"] = move && !stays;
+             state["moved"] = eventMove.moves() != nullptr;
              state["message"] = message;
              return state;
          }});

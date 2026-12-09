@@ -161,6 +161,7 @@ engine::Session toSession(const model::Document& document, const Registry& regis
                             .metronome = {},
                             .panLaw = panLawFromSettings(registry),
                             .masterGain = gainFromDb(document.masterGainDb),
+                            .partStarts = {},
                             .taps = {}};
     if (cache.tempo != document.tempo || cache.folder != folder) {
         cache = {.tempo = document.tempo, .folder = folder, .tracks = {}};
@@ -217,6 +218,16 @@ engine::Session toSession(const model::Document& document, const Registry& regis
                           const std::filesystem::path& folder) {
     EngineTrackCache cache;
     return toSession(document, registry, folder, cache);
+}
+
+engine::PartChange partChange(const model::Marker& part, core::PartSync sync, const model::Marker* via) {
+    const auto range = [](const model::Marker& marker) {
+        return engine::TimeRange{.start = marker.at, .end = marker.at + marker.length};
+    };
+    return {.part = range(part),
+            .loops = part.role == model::PartRole::loop,
+            .via = via == nullptr ? std::nullopt : std::optional{range(*via)},
+            .sync = sync};
 }
 
 std::vector<engine::SessionError> dropUnusableDevices(engine::Session& session,

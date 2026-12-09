@@ -35,10 +35,12 @@ public:
     // tracks.analyze's measurement of each track, keyed by track id.
     Json analyzeTracks(ProjectController& controller, const Registry& registry, const Json& params);
     Json inspectMix(ProjectController& controller, const Registry& registry, const Json& params);
-    // Writes export.mix's file and returns the levels it ends at with a target.
+    // Writes export.mix's file from the live document and its session, and returns the levels it ends at with a target.
+    // A range renders on its own.
     std::optional<MixLevels> exportMix(ProjectController& controller, const Registry& registry,
+                                       const model::Document& document, const engine::Session& session,
                                        const std::filesystem::path& file, const std::optional<LoudnessTarget>& target,
-                                       AudioEncoding encoding);
+                                       AudioEncoding encoding, const std::optional<PositionRange>& range);
 
 private:
     const ProjectRender& current(ProjectController& controller, const Registry& registry,

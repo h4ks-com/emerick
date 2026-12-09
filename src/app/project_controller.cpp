@@ -27,6 +27,7 @@
 #include "emerick/app/view_state.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "emerick/model/json.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
@@ -576,15 +577,9 @@ void ProjectController::playPart(const model::Marker& part, engine::PartSync syn
     if (recording_) {
         throw AppError("stop recording to change parts, a take runs straight on");
     }
-    const auto range = [](const model::Marker& marker) {
-        return engine::TimeRange{.start = marker.at, .end = marker.at + marker.length};
-    };
     flush();
     const bool wasPlaying = engine_.playing();
-    engine_.changePart({.part = range(part),
-                        .loops = part.role == model::PartRole::loop,
-                        .via = via == nullptr ? std::nullopt : std::optional{range(*via)},
-                        .sync = sync});
+    engine_.changePart(partChange(part, sync, via));
     queuedPart_ = part.id;
     emit transportChanged();
     waitForEngine([this] { return engine_.readAheadReady(); });
@@ -697,9 +692,7 @@ void ProjectController::publish() {
     session.chaseMidi = chaseMidi_;
     session.clockWhileStopped = clockWhileStopped_;
     session.cycle = engineCycle();
-    session.partStarts = project_.document().markers |
-                         std::views::filter([](const model::Marker& marker) { return marker.length > 0; }) |
-                         std::views::transform(&model::Marker::at) | std::ranges::to<std::vector>();
+    session.partStarts = model::partStarts(project_.document());
     session.taps = taps_ | std::views::values | std::ranges::to<std::vector>();
     applyPasses(session);
     routeErrors_ = dropUnusableDevices(session, engine_.audioDevices(), engine_.midiPorts(), options_.sampleRate);

@@ -29,6 +29,8 @@ const Item& findByIdOrName(const std::vector<Item>& items, const std::string& id
     throw AppError(std::format("no {} with id or name {}, read the project state for {} ids", kind, idOrName, kind));
 }
 
+// The marker with that id or name, which must have a length to be a part.
+const model::Marker& findPartByIdOrName(const model::Document& document, const std::string& idOrName);
 model::TrackId findTrackByIdOrName(const model::Project& project, const std::string& idOrName);
 // Accepts a track id or an exact track name.
 model::TrackId trackParam(const model::Project& project, const Json& params, const std::string& key = "track");
@@ -36,6 +38,15 @@ model::ClipId clipParam(const model::Project& project, const Json& params, const
 // Accepts ticks or a "bar.beat.tick" string.
 std::optional<core::Ticks> optionalPosition(const Json& params, const std::string& key, const core::TempoMap& tempo);
 core::Ticks positionParam(const Json& params, const std::string& key, const core::TempoMap& tempo);
+struct PositionRange {
+    core::Ticks from = 0;
+    core::Ticks to = 0;
+};
+// The from and to params as positions, from the start and up to end by default, with to held at end. Throws AppError
+// unless from comes before to.
+PositionRange positionRange(const Json& params, const core::TempoMap& tempo, core::Ticks end);
+// The schema properties positionRange reads.
+Json positionRangeSchema();
 // A length from start to the end param as a position, else the length param in ticks.
 std::optional<core::Ticks> optionalLength(const Json& params, core::Ticks start, const core::TempoMap& tempo);
 

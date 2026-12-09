@@ -438,4 +438,25 @@ AudioAnalysis analyzeAudio(const Channels& channels, const AnalysisTiming& timin
     return analysis;
 }
 
+SeamStep seamStep(const Channels& channels, std::size_t frame, std::size_t window) {
+    SeamStep seam;
+    for (const std::vector<float>& channel : channels) {
+        if (frame == 0 || frame >= channel.size()) {
+            continue;
+        }
+        const auto change = [&](std::size_t at) { return static_cast<double>(channel[at]) - channel[at - 1]; };
+        const auto rms = [&](std::size_t first, std::size_t last) {
+            double sum = 0;
+            for (std::size_t at = first; at < last; ++at) {
+                sum += change(at) * change(at);
+            }
+            return last > first ? std::sqrt(sum / static_cast<double>(last - first)) : 0.0;
+        };
+        seam.step = std::max(seam.step, std::abs(change(frame)));
+        seam.around = std::max({seam.around, rms(std::max<std::size_t>(frame, window) - window + 1, frame),
+                                rms(frame + 1, std::min(frame + window, channel.size()))});
+    }
+    return seam;
+}
+
 }  // namespace emerick::engine

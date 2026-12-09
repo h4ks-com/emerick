@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "emerick/core/issue_severity.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/window_meter.hpp"
 
@@ -27,8 +28,8 @@ enum class IssueKind : std::uint8_t { whine, beep, clipping, dc, imbalance, sile
 inline constexpr std::array<std::string_view, 7> kIssueKindNames{"whine",     "beep",   "clipping", "dc",
                                                                  "imbalance", "silent", "harsh"};
 
-enum class IssueSeverity : std::uint8_t { low, medium, high };
-inline constexpr std::array<std::string_view, 3> kIssueSeverityNames{"low", "medium", "high"};
+using core::IssueSeverity;
+using core::kIssueSeverityNames;
 
 struct IssueEvidence {
     std::string_view name;

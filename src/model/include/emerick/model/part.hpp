@@ -1,12 +1,15 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <expected>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "emerick/core/issue_severity.hpp"
 #include "emerick/model/document.hpp"
 
 namespace emerick::model {
@@ -42,6 +45,56 @@ struct PartMove {
 // A trigger from the part that plays wins over one from any part.
 std::optional<PartMove> partForEvent(const std::vector<Marker>& markers, std::string_view event,
                                      const std::optional<MarkerId>& playing);
+
+struct EventMove {
+    std::optional<PartMove> move;
+    // The event leads to the part that already plays while no other change waits, so it changes nothing.
+    bool stays = false;
+
+    // The move playback makes, if any.
+    [[nodiscard]] const PartMove* moves() const { return move && !stays ? &*move : nullptr; }
+};
+
+// What a game event does: playing is the part under the playhead, and settled says the transport plays with no part
+// change waiting.
+EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view event, const Marker* playing, bool settled);
+
+// The markers with a length, which are the parts of a dynamic song.
+inline auto parts(const Document& document) {
+    return document.markers | std::views::filter([](const Marker& marker) { return marker.length > 0; });
+}
+bool isPart(const std::vector<Marker>& markers, const MarkerId& id);
+
+// Where a part change can jump.
+std::vector<Ticks> partStarts(const Document& document);
+
+enum class PartIssueKind : std::uint8_t { length, unreachable, deadEnd, viaNotFill, click };
+
+struct PartIssueKindName {
+    PartIssueKind kind;
+    std::string_view id;
+    core::IssueSeverity severity;
+};
+
+inline constexpr std::array kPartIssueKinds{
+    PartIssueKindName{PartIssueKind::length, "length", core::IssueSeverity::medium},
+    PartIssueKindName{PartIssueKind::unreachable, "unreachable", core::IssueSeverity::high},
+    PartIssueKindName{PartIssueKind::deadEnd, "deadEnd", core::IssueSeverity::high},
+    PartIssueKindName{PartIssueKind::viaNotFill, "viaNotFill", core::IssueSeverity::low},
+    PartIssueKindName{PartIssueKind::click, "click", core::IssueSeverity::medium}};
+
+const PartIssueKindName& partIssueKind(PartIssueKind kind);
+
+struct PartIssue {
+    PartIssueKind kind = PartIssueKind::length;
+    MarkerId part;
+    std::string message;
+};
+
+// The issues of a dynamic song that its markers show: a part that is not whole bars long, a part no trigger reaches
+// from the first part, a loop no trigger leaves while other parts exist, and a via part that is not a fill. A part that
+// plays once reaches the part that starts where it ends, since playback runs on into it.
+std::vector<PartIssue> partIssues(const Document& document);
 // Replaces the part's trigger with the same event and from. Each event from a part leads to one part only.
 std::expected<std::vector<Marker>, std::string> withTrigger(std::vector<Marker> markers, const MarkerId& to,
                                                             PartTrigger trigger);

@@ -132,6 +132,17 @@ AudioAnalysis analyzeAudio(const std::vector<std::vector<float>>& channels, cons
 double integratedLufs(const std::vector<std::vector<float>>& channels, double sampleRate);
 double truePeakDbtp(const std::vector<std::vector<float>>& channels);
 
+struct SeamStep {
+    // The largest change from one sample to the next across the seam, over every channel.
+    double step = 0;
+    // The larger RMS of the sample to sample changes in the window on either side of the seam, over every channel.
+    double around = 0;
+};
+
+// Measures the seam between frame - 1 and frame, against window frames on either side. A seam that plays on smoothly
+// steps about as far as the signal around it, and a click steps far further.
+SeamStep seamStep(const std::vector<std::vector<float>>& channels, std::size_t frame, std::size_t window);
+
 // Takes one chunk of a signal, one vector per channel, all of one length.
 using ChunkSink = std::function<void(std::span<const std::vector<float>>)>;
 // Hands the same signal to the sink chunk by chunk each time it runs.

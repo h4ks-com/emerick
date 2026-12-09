@@ -35,6 +35,9 @@ Rectangle {
                 toolTip: "Choose the fill to play first"
                 onPicked: entry => view.via = entry.id
             }
+            ChromeButton {
+                objectName: "dynamic.check"
+            }
         }
 
         Flow {

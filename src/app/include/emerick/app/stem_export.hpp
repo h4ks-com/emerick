@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/app/action_params.hpp"
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/registry.hpp"
 #include "emerick/engine/audio_analysis.hpp"
@@ -37,15 +39,19 @@ core::Ticks exportEnd(const engine::Session& session, const model::Document& doc
 engine::Frames renderFrames(const engine::Session& session, const model::Document& document, const Registry& registry,
                             double sampleRate);
 
+// The session with every track that plays audio routed to the render's stereo output, as exportMix renders it.
+engine::Session mixSession(const engine::Session& session, const model::Document& document);
+
 // Renders each audio track and each MIDI track with an instrument of the session alone and dry, with its clip gains,
 // fades and track gain, and each bus with the tracks of the session that feed it, to <folder>/<track name>.wav, or
 // "<folder>/01 <track name>.wav" numbered by track position, with the suffix of the encoding's format. A track whose
 // instrument takes MIDI from another track plays with that track, and a track that only sends MIDI on gets no stem. One
 // offline engine renders every stem at once with fresh instances of the instruments from the slots of context's
-// document. Throws AppError when nothing can render.
+// document, over the range or else from the start to the export end. Throws AppError when nothing can render.
 std::vector<std::filesystem::path> exportStems(const engine::Session& session, const Registry& registry,
                                                const PlaybackContext& context, const std::filesystem::path& folder,
-                                               double sampleRate, bool numbered = false, AudioEncoding encoding = {});
+                                               double sampleRate, bool numbered = false, AudioEncoding encoding = {},
+                                               const std::optional<PositionRange>& range = {});
 
 struct LoudnessTarget {
     double lufs = -14;
@@ -62,11 +68,12 @@ struct MixLevels {
 };
 
 // Renders every audio track, instrument track and bus of the session with sends, mute and solo applied to one stereo
-// file in the encoding. With a target, it turns the mix to the target loudness under the true peak ceiling and returns
-// the levels the file ends at.
+// file in the encoding, over the range or else from the start to the export end. With a target, it turns the mix to the
+// target loudness under the true peak ceiling and returns the levels the file ends at.
 std::optional<MixLevels> exportMix(const engine::Session& session, const Registry& registry,
                                    const PlaybackContext& context, const std::filesystem::path& file, double sampleRate,
-                                   const std::optional<LoudnessTarget>& target = {}, AudioEncoding encoding = {});
+                                   const std::optional<LoudnessTarget>& target = {}, AudioEncoding encoding = {},
+                                   const std::optional<PositionRange>& range = {});
 
 // Keeps a render in a temporary file, so loudness matching can play it several times while memory stays flat.
 class SpilledAudio {
@@ -101,9 +108,10 @@ public:
     };
 
     // With pipelineBuses, a second thread mixes the buses a block behind the tracks. The render's device takes
-    // inputChannels inputs, which a track listens to live when its audio input names that device.
+    // inputChannels inputs, which a track listens to live when its audio input names that device. The render plays
+    // from the position from on.
     OfflineRender(engine::Session session, const Registry& registry, const PlaybackContext& context, double sampleRate,
-                  bool pipelineBuses = true, int inputChannels = 0);
+                  bool pipelineBuses = true, int inputChannels = 0, core::Ticks from = 0);
     // Renders a session whose tracks already hold their instruments.
     OfflineRender(engine::Session session, std::vector<std::shared_ptr<engine::Plugin>> instruments, double sampleRate);
     ~OfflineRender();
@@ -116,8 +124,16 @@ public:
     using ChunkSink = std::function<void(std::vector<std::vector<float>>)>;
     // Returns every input channel of the next chunk of frames frames.
     using ChunkFeed = std::function<std::vector<std::vector<float>>(engine::Frames frames)>;
+    // Runs at each block boundary while process plays, from output frame 0 up to the frames asked for, and returns the
+    // output frame the next block stops at, so a part change it sends the engine takes effect at an exact frame.
+    using Cue = std::function<engine::Frames(engine::Engine& engine, engine::Frames at)>;
+    static constexpr engine::Frames kNoCue = std::numeric_limits<engine::Frames>::max();
     // The device a render plays to and takes its inputs from.
     static constexpr const char* kDevice = "render";
+
+    void setCue(Cue cue) { cue_ = std::move(cue); }
+    // For changes before process, such as the part it starts in.
+    engine::Engine& engine() { return *engine_; }
 
     // Renders frames from the start and hands sink each chunk of every output channel in order, calling idle between
     // blocks, which must have the main thread run idleInstruments before it returns. Stops once stop is requested. With
@@ -136,13 +152,14 @@ public:
     std::vector<engine::RecordedTake> recordMidi(const std::vector<std::string>& trackIds, engine::Frames frames);
 
 private:
-    void start(engine::Session session, double sampleRate, bool pipelineBuses, int inputChannels);
+    void start(engine::Session session, double sampleRate, bool pipelineBuses, int inputChannels, core::Ticks from);
     // Plays frames from the start and hands sink each chunk as the engine outputs it, late by its output delay.
     void play(engine::Frames frames, const ChunkSink& sink, const std::function<void()>& idle,
               const std::stop_token& stop, const ChunkFeed& feed, const ChunkSink& settled);
 
     std::vector<std::shared_ptr<engine::Plugin>> instruments_;
     std::vector<InstrumentMessage> chase_;
+    Cue cue_;
     engine::OfflineBackend* offline_ = nullptr;
     std::unique_ptr<engine::Engine> engine_;
 };

@@ -9,7 +9,9 @@
 
 #include "emerick/app/automation_params.hpp"
 #include "emerick/app/registry.hpp"
+#include "emerick/core/part_sync.hpp"
 #include "emerick/engine/audio_backend.hpp"
+#include "emerick/engine/engine.hpp"
 #include "emerick/engine/midi_backend.hpp"
 #include "emerick/engine/session.hpp"
 #include "emerick/model/document.hpp"
@@ -57,6 +59,9 @@ engine::Session toSession(const model::Document& document, const Registry& regis
                           const std::filesystem::path& folder, EngineTrackCache& cache);
 engine::Session toSession(const model::Document& document, const Registry& registry,
                           const std::filesystem::path& folder);
+
+// The engine change that plays part, as part.play and part.event ask for it.
+engine::PartChange partChange(const model::Marker& part, core::PartSync sync, const model::Marker* via = nullptr);
 
 // A plugin insert needs a live plugin, so toSession leaves it out and this puts it in the track's chain in its place,
 // with the plugin the lookup finds, and adds the lanes of its params. An insert the lookup finds no plugin for stays

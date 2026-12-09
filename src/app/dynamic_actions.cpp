@@ -1,0 +1,267 @@
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <filesystem>
+#include <format>
+#include <iterator>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "emerick/app/action_params.hpp"
+#include "emerick/app/audio_file.hpp"
+#include "emerick/app/project_actions.hpp"
+#include "emerick/app/project_state.hpp"
+#include "emerick/app/project_view.hpp"
+#include "emerick/app/seam_check.hpp"
+#include "emerick/app/session_mapping.hpp"
+#include "emerick/app/stem_export.hpp"
+#include "emerick/core/join.hpp"
+#include "emerick/model/part.hpp"
+
+namespace emerick::app {
+
+namespace {
+
+constexpr double kDefaultSeconds = 30;
+
+struct GameEvent {
+    engine::Frames at = 0;
+    std::string event;
+};
+
+std::vector<GameEvent> eventsParam(const Json& params, const core::TempoMap& tempo, double sampleRate) {
+    const Json events = params.value("events", Json::array());
+    if (!events.is_array()) {
+        throw AppError("give events as a list of {at, event}");
+    }
+    std::vector<GameEvent> parsed;
+    for (const Json& entry : events) {
+        if (!entry.is_object()) {
+            throw AppError("give each event as {at, event}, not " + entry.dump());
+        }
+        const auto at = entry.find("at");
+        const double seconds = at != entry.end() && at->is_number()
+                                   ? at->get<double>()
+                                   : tempo.ticksToSeconds(positionParam(entry, "at", tempo));
+        if (seconds < 0) {
+            throw AppError("give each event's at from 0 on");
+        }
+        parsed.push_back({.at = std::llround(seconds * sampleRate), .event = param<std::string>(entry, "event")});
+    }
+    std::ranges::stable_sort(parsed, {}, &GameEvent::at);
+    return parsed;
+}
+
+struct TimelineEntry {
+    engine::Frames at = 0;
+    const model::Marker* part = nullptr;
+};
+
+// Sends the events as part.event does when the output reaches them, and notes which part plays from when by where the
+// playhead stands after each block.
+class Playthrough {
+public:
+    Playthrough(const model::Document& document, double sampleRate, std::vector<GameEvent> events)
+        : document_(&document), sampleRate_(sampleRate), events_(std::move(events)) {}
+
+    engine::Frames cue(engine::Engine& engine, engine::Frames at) {
+        note(engine, at);
+        if (next_ < events_.size() && events_[next_].at <= at) {
+            send(events_[next_++].event, engine);
+        }
+        // We send one event per block, so the engine has taken a change before the next event reads what waits.
+        return next_ < events_.size() ? std::max(events_[next_].at, at + 1) : OfflineRender::kNoCue;
+    }
+
+    [[nodiscard]] const std::vector<TimelineEntry>& timeline() const { return timeline_; }
+
+private:
+    engine::Frames frameOf(core::Ticks ticks) const { return document_->tempo.ticksToFrames(ticks, sampleRate_); }
+
+    // Playback lands on a part's start or runs on past a part's end, so the playhead tells where in the block it did.
+    void note(const engine::Engine& engine, engine::Frames at) {
+        const engine::Frames now = engine.position().frames;
+        const model::Marker* part = partAt(*document_, engine.position().ticks);
+        const model::Marker* last = timeline_.empty() ? nullptr : timeline_.back().part;
+        if (!timeline_.empty() && last == part) {
+            return;
+        }
+        engine::Frames landing = now;
+        if (part != nullptr) {
+            landing = frameOf(part->at);
+        } else if (last != nullptr) {
+            landing = frameOf(last->at + last->length);
+        }
+        const engine::Frames earliest = timeline_.empty() ? 0 : timeline_.back().at;
+        timeline_.push_back({.at = std::clamp(at - (now - landing), earliest, at), .part = part});
+    }
+
+    void send(const std::string& event, engine::Engine& engine) {
+        const model::Marker* playing = partAt(*document_, engine.position().ticks);
+        const model::EventMove eventMove =
+            model::moveForEvent(document_->markers, event, playing, !engine.pendingPartChange());
+        if (const model::PartMove* move = eventMove.moves()) {
+            const model::PartTrigger& trigger = *move->trigger;
+            engine.changePart(partChange(*move->to, trigger.when,
+                                         trigger.via ? model::findMarker(*document_, *trigger.via) : nullptr));
+        }
+    }
+
+    const model::Document* document_;
+    double sampleRate_;
+    std::vector<GameEvent> events_;
+    std::size_t next_ = 0;
+    std::vector<TimelineEntry> timeline_;
+};
+
+Json timelineJson(const std::vector<TimelineEntry>& timeline, double sampleRate) {
+    return timeline | std::views::transform([&](const TimelineEntry& entry) {
+               return Json{{"seconds", rounded(static_cast<double>(entry.at) / sampleRate, 0.001)},
+                           {"part", entry.part == nullptr ? Json(nullptr) : Json(entry.part->id.value)}};
+           }) |
+           std::ranges::to<Json::array_t>();
+}
+
+std::string timelineText(const std::vector<TimelineEntry>& timeline, double sampleRate) {
+    std::string text;
+    for (const TimelineEntry& entry : timeline) {
+        text += std::format("{}{} at {:.2f} s", text.empty() ? "" : ", ",
+                            entry.part == nullptr ? "no part" : entry.part->name,
+                            static_cast<double>(entry.at) / sampleRate);
+    }
+    return text;
+}
+
+// The marker menu names its marker as marker.
+std::string startKey(const Json& params) { return params.contains("start") ? "start" : "marker"; }
+
+Json simulate(ProjectController& controller, const Registry& registry, const Json& params) {
+    const std::filesystem::path file = registry.checkedPath(param<std::string>(params, "path"), PathAccess::Write);
+    const model::Document document = liveDocument(controller);
+    const auto startName = param<std::string>(params, startKey(params));
+    const model::Marker& start = findPartByIdOrName(document, startName);
+    const double seconds = optionalParam<double>(params, "seconds").value_or(kDefaultSeconds);
+    if (seconds <= 0) {
+        throw AppError("give seconds above 0");
+    }
+    registry.checkRenderSeconds(seconds);
+    const double rate = controller.sampleRate();
+    Playthrough playthrough(document, rate, eventsParam(params, document.tempo, rate));
+    if (!file.parent_path().empty()) {
+        std::filesystem::create_directories(file.parent_path());
+    }
+    {
+        AudioWriter writer(file, 2, rate,
+                           audioEncoding(file, optionalParam<std::string>(params, "format"),
+                                         optionalParam<double>(params, "quality")));
+        renderFromPart(
+            controller, registry, document, start, std::llround(seconds * rate),
+            [&playthrough](engine::Engine& engine, engine::Frames at) { return playthrough.cue(engine, at); },
+            [&writer](const std::vector<std::vector<float>>& chunk) { writer.write(chunk); });
+    }
+    return {{"file", file.string()},
+            {"seconds", seconds},
+            {"timeline", timelineJson(playthrough.timeline(), rate)},
+            {"message", timelineText(playthrough.timeline(), rate)}};
+}
+
+std::string_view severityName(model::PartIssueKind kind) {
+    return core::kIssueSeverityNames.at(static_cast<std::size_t>(model::partIssueKind(kind).severity));
+}
+
+bool aboveLow(const model::PartIssue& issue) {
+    return model::partIssueKind(issue.kind).severity != core::IssueSeverity::low;
+}
+
+Json issueJson(const model::PartIssue& issue, const model::Document& document) {
+    const model::Marker& part = *model::findMarker(document, issue.part);
+    return {{"kind", model::partIssueKind(issue.kind).id},
+            {"severity", severityName(issue.kind)},
+            {"part", issue.part.value},
+            {"message", issue.message},
+            {"from", positionState(part.at, document.tempo)},
+            {"to", positionState(part.at + part.length, document.tempo)}};
+}
+
+Json check(ProjectController& controller, const Registry& registry) {
+    const model::Document document = liveDocument(controller);
+    std::vector<model::PartIssue> issues = model::partIssues(document);
+    std::ranges::move(seamClicks(controller, registry, document), std::back_inserter(issues));
+    const auto toFix = std::ranges::count_if(issues, aboveLow);
+    return {{"ok", toFix == 0},
+            {"message",
+             std::format("{} issues in the dynamic song, {} of them above low severity", std::ssize(issues), toFix)},
+            {"issues", issues | std::views::transform([&](const model::PartIssue& issue) {
+                           return issueJson(issue, document);
+                       }) | std::ranges::to<Json::array_t>()}};
+}
+
+std::string checkDescription() {
+    const std::string severities =
+        core::join(model::kPartIssueKinds | std::views::transform([](const model::PartIssueKindName& kind) {
+                       return std::format("{} {}", kind.id, severityName(kind.kind));
+                   }),
+                   ", ");
+    return "List the issues of the dynamic song, each with its kind, severity, part, message and the part's range, and "
+           "ok when every issue is low. length: a part that is not whole bars long. unreachable: a part no trigger "
+           "reaches from the first part, where a trigger without from leaves every part, a via part counts as reached "
+           "and a part that plays once runs on into the part at its end. deadEnd: a loop no trigger leaves while other "
+           "parts exist. viaNotFill: a via part that is not a fill. click: the render of a seam, each loop's own wrap "
+           "and each trigger's jump from its source part's end, steps from one sample to the next far above the steps "
+           "around it. Severities: " +
+           severities + ".";
+}
+
+}  // namespace
+
+void registerDynamicActions(Registry& registry, ProjectController& controller) {
+    const Json partSchema{{"type", "string"}, {"description", "a part's marker id or name"}};
+    registry.addAction(
+        {.id = "dynamic.simulate",
+         .title = "Simulate dynamic song",
+         .description =
+             "Render one playthrough of the dynamic song to path, offline and faster than realtime. It starts the part "
+             "start and sends each of events, {at, event} with at in seconds of the output or as bar.beat.tick of "
+             "output time, as part.event does once the output reaches it, so each change waits for its timing and "
+             "plays its via part as it does live. seconds (default 30) sets the length, and format and quality work "
+             "as in export.mix. timeline lists which part played from which second of the file, read from the "
+             "playhead of the render.",
+         .aliases = {"playthrough", "game session"},
+         .keywords = {"parts", "events", "triggers", "render"},
+         .category = "Parts",
+         .appliesTo =
+             [&controller](const Json& params) {
+                 const auto id = optionalParam<std::string>(params, startKey(params)).value_or("");
+                 return model::isPart(controller.project().document().markers, model::MarkerId{id});
+             },
+         .schema = {{"required", {"path"}},
+                    {"properties",
+                     {{"path", {{"type", "string"}}},
+                      {"start", partSchema},
+                      {"events", {{"type", "array"}}},
+                      {"seconds", {{"type", "number"}, {"exclusiveMinimum", 0}}},
+                      {"format",
+                       {{"type", "string"},
+                        {"enum", kAudioFormats | std::views::keys | std::ranges::to<std::vector<std::string>>()}}},
+                      {"quality", {{"type", "number"}, {"minimum", 0}, {"maximum", 1}}}}}},
+         .run = [&controller, &registry](const Json& params) { return simulate(controller, registry, params); },
+         .menus = {kMarkerContextMenu},
+         .dialog = FileDialog{.param = "path",
+                              .mode = FileDialogMode::Save,
+                              .nameFilter = "Audio files (*.wav *.flac *.ogg *.opus *.mp3)",
+                              .suffix = "wav"},
+         .notifies = true});
+    registry.addAction({.id = "dynamic.check",
+                        .title = "Check song",
+                        .description = checkDescription(),
+                        .aliases = {"check dynamic song", "validate parts"},
+                        .keywords = {"parts", "triggers", "clicks", "issues"},
+                        .category = "Parts",
+                        .run = [&controller, &registry](const Json&) { return check(controller, registry); },
+                        .notifies = true});
+}
+
+}  // namespace emerick::app

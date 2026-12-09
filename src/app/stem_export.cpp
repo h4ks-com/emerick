@@ -160,14 +160,6 @@ engine::Session withMasterGain(engine::Session render, float masterGain) {
     return render;
 }
 
-engine::Session mixSession(const engine::Session& session, const model::Document& document) {
-    std::vector<engine::Track> tracks = session.tracks;
-    for (engine::Track& track : tracks) {
-        track.audioOut = mixRoute(track, document);
-    }
-    return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain);
-}
-
 // Every track plays unmuted into its buses and sends as in a bus stem, so each listed track's own output sounds as its
 // stem. With mixOf, output channels 1 and 2 also carry the mix of every track that plays audio in that document, and
 // the listed tracks move up two channels.
@@ -517,9 +509,10 @@ RenderInstruments attachInstruments(engine::Session& session, const model::Docum
     return created;
 }
 
-// Track types put their devices in their state at bar 1, such as a Style's first section, as they do on play.
+// Track types put their devices in their state where the render starts, such as a Style's section there, as they do on
+// play.
 std::vector<OfflineRender::InstrumentMessage> chaseStart(const engine::Session& session, const Registry& registry,
-                                                         const PlaybackContext& context) {
+                                                         const PlaybackContext& context, core::Ticks from) {
     std::vector<OfflineRender::InstrumentMessage> messages;
     for (const engine::Track& track : session.tracks) {
         const model::Track* source = model::findTrack(*context.document, model::TrackId{track.id});
@@ -527,7 +520,7 @@ std::vector<OfflineRender::InstrumentMessage> chaseStart(const engine::Session& 
         if (!track.instrument || type == nullptr || !type->chase) {
             continue;
         }
-        for (MidiMessage& message : type->chase(*source, 0, context)) {
+        for (MidiMessage& message : type->chase(*source, from, context)) {
             if (message.port.empty()) {
                 messages.push_back({.trackId = track.id, .bytes = std::move(message.bytes)});
             }
@@ -626,6 +619,27 @@ engine::Frames renderFrames(const engine::Session& session, const model::Documen
     return document.tempo.ticksToFrames(end, sampleRate);
 }
 
+namespace {
+
+engine::Frames framesToRender(const engine::Session& session, const model::Document& document, const Registry& registry,
+                              double sampleRate, const std::optional<PositionRange>& range) {
+    if (!range) {
+        return renderFrames(session, document, registry, sampleRate);
+    }
+    registry.checkRenderSeconds(document.tempo.ticksToSeconds(range->to - range->from));
+    return document.tempo.ticksToFrames(range->to, sampleRate) - document.tempo.ticksToFrames(range->from, sampleRate);
+}
+
+}  // namespace
+
+engine::Session mixSession(const engine::Session& session, const model::Document& document) {
+    std::vector<engine::Track> tracks = session.tracks;
+    for (engine::Track& track : tracks) {
+        track.audioOut = mixRoute(track, document);
+    }
+    return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain);
+}
+
 SpilledAudio::SpilledAudio(std::size_t channels) : channels_(channels), file_(std::tmpfile()) {
     if (!file_) {
         throw AppError("cannot render: no temporary file to hold the mix");
@@ -689,9 +703,10 @@ core::Ticks exportEnd(const engine::Session& session, const model::Document& doc
 
 std::vector<std::filesystem::path> exportStems(const engine::Session& session, const Registry& registry,
                                                const PlaybackContext& context, const std::filesystem::path& folder,
-                                               double sampleRate, bool numbered, AudioEncoding encoding) {
+                                               double sampleRate, bool numbered, AudioEncoding encoding,
+                                               const std::optional<PositionRange>& range) {
     const model::Document& document = *context.document;
-    const engine::Frames frames = renderFrames(session, document, registry, sampleRate);
+    const engine::Frames frames = framesToRender(session, document, registry, sampleRate, range);
     const std::vector<engine::Track> tracks = stemTracks(session, document);
     if (tracks.empty()) {
         throw AppError("there are no audio tracks to export");
@@ -719,7 +734,7 @@ std::vector<std::filesystem::path> exportStems(const engine::Session& session, c
                                        std::ranges::to<std::vector>();
     OfflineRender render(
         captureSession(session, tracks | std::views::transform(&engine::Track::id) | std::ranges::to<std::vector>()),
-        registry, context, sampleRate);
+        registry, context, sampleRate, true, 0, range ? range->from : 0);
     render.process(
         frames,
         [&writers](const std::vector<std::vector<float>>& chunk) {
@@ -733,13 +748,15 @@ std::vector<std::filesystem::path> exportStems(const engine::Session& session, c
 
 std::optional<MixLevels> exportMix(const engine::Session& session, const Registry& registry,
                                    const PlaybackContext& context, const std::filesystem::path& file, double sampleRate,
-                                   const std::optional<LoudnessTarget>& target, AudioEncoding encoding) {
-    const engine::Frames frames = renderFrames(session, *context.document, registry, sampleRate);
+                                   const std::optional<LoudnessTarget>& target, AudioEncoding encoding,
+                                   const std::optional<PositionRange>& range) {
+    const engine::Frames frames = framesToRender(session, *context.document, registry, sampleRate, range);
     if (!file.parent_path().empty()) {
         std::filesystem::create_directories(file.parent_path());
     }
     AudioWriter writer(file, 2, sampleRate, encoding);
-    OfflineRender render(mixSession(session, *context.document), registry, context, sampleRate);
+    OfflineRender render(mixSession(session, *context.document), registry, context, sampleRate, true, 0,
+                         range ? range->from : 0);
     const auto renderMix = [&](const engine::ChunkSink& sink) {
         render.process(
             frames, [&sink](const std::vector<std::vector<float>>& chunk) { sink(std::span{chunk}.first(2)); },
@@ -785,19 +802,20 @@ std::optional<MixLevels> writeMix(const SpilledAudio& mix, AudioWriter& writer, 
 }
 
 OfflineRender::OfflineRender(engine::Session session, const Registry& registry, const PlaybackContext& context,
-                             double sampleRate, bool pipelineBuses, int inputChannels) {
+                             double sampleRate, bool pipelineBuses, int inputChannels, core::Ticks from) {
     instruments_ = attachInstruments(session, *context.document);
-    chase_ = chaseStart(session, registry, context);
-    start(std::move(session), sampleRate, pipelineBuses, inputChannels);
+    chase_ = chaseStart(session, registry, context, from);
+    start(std::move(session), sampleRate, pipelineBuses, inputChannels, from);
 }
 
 OfflineRender::OfflineRender(engine::Session session, std::vector<std::shared_ptr<engine::Plugin>> instruments,
                              double sampleRate)
     : instruments_(std::move(instruments)) {
-    start(std::move(session), sampleRate, true, 0);
+    start(std::move(session), sampleRate, true, 0, 0);
 }
 
-void OfflineRender::start(engine::Session session, double sampleRate, bool pipelineBuses, int inputChannels) {
+void OfflineRender::start(engine::Session session, double sampleRate, bool pipelineBuses, int inputChannels,
+                          core::Ticks from) {
     for (engine::Track& track : session.tracks) {
         const bool fed = inputChannels > 0 && track.audioIn.deviceId == kRenderDevice;
         track.armed = false;
@@ -840,7 +858,7 @@ void OfflineRender::start(engine::Session session, double sampleRate, bool pipel
     }
     // We open the stream here, so the instruments activate on this thread and process never has to.
     engine_->keepWarm(true);
-    engine_->locate(0);
+    engine_->locate(from);
     for (const auto& instrument : instruments_) {
         instrument->setOfflineRendering(true);
     }
@@ -898,15 +916,29 @@ void OfflineRender::play(engine::Frames frames, const ChunkSink& sink, const std
         if (feed) {
             setInputs(feed(chunk));
         }
-        for (engine::Frames block = 0; block < chunk; block += kBlock) {
+        for (engine::Frames block = 0; block < chunk;) {
             if (stop.stop_requested()) {
                 return;
             }
-            offline_->process(std::min(kBlock, chunk - block));
+            engine::Frames length = std::min(kBlock, chunk - block);
+            if (cue_) {
+                const engine::Frames at = done + block;
+                length = std::clamp<engine::Frames>(cue_(*engine_, at) - at, 1, length);
+            }
+            const engine::Frames before = engine_->position().frames;
+            offline_->process(length);
             idle();
+            // A jump seeks the clip streams, so we let them fill before the preloads at the jump run out.
+            if (engine_->position().frames != before + length) {
+                waitForReadAhead(*engine_);
+            }
+            block += length;
         }
         waitForReadAhead(*engine_);
         sink(offline_->takeOutputs());
+    }
+    if (cue_) {
+        cue_(*engine_, frames);
     }
 }
 

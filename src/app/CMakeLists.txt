@@ -61,6 +61,7 @@ qt_add_library(emerick_app STATIC
     file_download.cpp
     dexed.cpp
     dexed_actions.cpp
+    dynamic_actions.cpp
     effect_catalog.cpp
     fade_actions.cpp
     export_actions.cpp
@@ -114,6 +115,7 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/qml_exposure.hpp
     include/emerick/app/registry.hpp
     include/emerick/app/script_library.hpp
+    include/emerick/app/seam_check.hpp
     include/emerick/app/session_mapping.hpp
     include/emerick/app/spectrogram.hpp
     include/emerick/app/spectrogram_view.hpp
@@ -167,6 +169,7 @@ qt_add_library(emerick_app STATIC
     qml_exposure.cpp
     registry.cpp
     script_library.cpp
+    seam_check.cpp
     send_actions.cpp
     session_mapping.cpp
     spectrogram.cpp
@@ -235,6 +238,7 @@ if(EMERICK_BUILD_TESTS)
         tests/lua_host_test.cpp
         tests/marker_test.cpp
         tests/part_test.cpp
+        tests/dynamic_test.cpp
         tests/mcp_server_test.cpp
         tests/note_test.cpp
         tests/metronome_test.cpp

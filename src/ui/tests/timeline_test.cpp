@@ -395,6 +395,20 @@ TEST_CASE("dragging a marker moves it live on the grid as one undo step, and Ctr
     CHECK(markerOf(timeline, id).at == 1000);
 }
 
+TEST_CASE("dragging a part's end sets its length on the grid as one undo step") {
+    Timeline& timeline = Timeline::instance();
+    Nav& nav = timeline.rig.nav;
+    nav.setScrollTicks(0);
+    nav.setPixelsPerTick(kDefaultPixelsPerTick);
+    const std::string id = timeline.rig.run("marker.add", {{"at", 0}, {"length", 3840}, {"name", "Loop me"}}).at("id");
+    Timeline::settle();
+
+    timeline.drag(QString::fromStdString("marker.setLength:" + id), 1000 * nav.pixelsPerTick());
+    CHECK(markerOf(timeline, id).length == 3840 + 960);
+    CHECK(markerOf(timeline, id).role == model::PartRole::loop);
+    CHECK(timeline.rig.controller->project().undoName() == "set part length");
+}
+
 TEST_CASE("a marker flag shortens its name to end at the next marker, and shows it whole when selected") {
     Timeline& timeline = Timeline::instance();
     Nav& nav = timeline.rig.nav;

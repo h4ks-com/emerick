@@ -11,12 +11,14 @@
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/view_actions.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
 namespace {
 
 constexpr int kNumberedMarkers = 9;
+constexpr int kLastPartBars = 4;
 
 const std::vector<model::Marker>& markersOf(const ProjectController& controller) {
     return controller.project().document().markers;
@@ -54,6 +56,43 @@ std::optional<int> colorParam(const Json& params) {
     return color;
 }
 
+core::Ticks checkedLength(core::Ticks length) {
+    if (length < 0) {
+        throw AppError("length must be 0 or more, and end at or after the marker");
+    }
+    return length;
+}
+
+model::Marker withRole(const model::Marker& marker, model::PartRole role) {
+    auto parted = model::withPartRole(marker, role);
+    if (!parted) {
+        throw AppError(parted.error());
+    }
+    return *parted;
+}
+
+model::PartRole roleParam(const Json& params) {
+    const auto id = param<std::string>(params, "role");
+    const auto role = model::partRoleFromId(id);
+    if (!role) {
+        throw AppError("role must be loop, fill, stinger, intro or ending");
+    }
+    return *role;
+}
+
+bool isPart(const ProjectController& controller, const Nav& nav, const Json& params) {
+    return model::findMarker(controller.project().document(), targetMarker(controller, nav, params))->length > 0;
+}
+
+std::vector<MenuChoice> roleChoices() {
+    return model::kPartRoles | std::views::transform([](const model::PartRoleName& role) {
+               return MenuChoice{.id = std::string{role.id},
+                                 .title = std::string{role.title},
+                                 .params = {{"role", std::string{role.id}}}};
+           }) |
+           std::ranges::to<std::vector>();
+}
+
 Json editMarker(ProjectController& controller, const model::MarkerId& id, std::string name,
                 const std::function<void(model::Marker&)>& edit) {
     auto markers = markersOf(controller);
@@ -77,6 +116,11 @@ Json addMarker(ProjectController& controller, Nav& nav, const Json& params) {
                                      .value_or("Marker " + std::to_string(markersOf(controller).size() + 1)),
                          .at = at,
                          .color = colorParam(params)};
+    model::setPartLength(marker,
+                         checkedLength(optionalLength(params, at, controller.project().document().tempo).value_or(0)));
+    if (params.contains("role")) {
+        marker = withRole(marker, roleParam(params));
+    }
     const model::MarkerId id = marker.id;
     auto markers = markersOf(controller);
     markers.push_back(std::move(marker));
@@ -158,16 +202,83 @@ void registerMarkerNavigation(Registry& registry, ProjectController& controller,
 
 void registerMarkerEdits(Registry& registry, ProjectController& controller, Nav& nav) {
     const Json markerOnly = {{"properties", {{"marker", {{"type", "string"}}}}}};
+    registry.addAction({.id = "marker.add",
+                        .title = "Add marker",
+                        .aliases = {"create marker", "new marker", "add section marker"},
+                        .category = "Markers",
+                        .shortcut = "Alt+M",
+                        .schema = {{"properties",
+                                    {{"at", Json::object()},
+                                     {"name", {{"type", "string"}}},
+                                     {"color", {{"type", "integer"}}},
+                                     {"length", {{"type", "integer"}}},
+                                     {"end", Json::object()},
+                                     {"role", {{"type", "string"}}}}}},
+                        .run = [&controller, &nav](const Json& params) { return addMarker(controller, nav, params); },
+                        .menus = {kTransportMenu, kMarkerLaneContextMenu}});
     registry.addAction(
-        {.id = "marker.add",
-         .title = "Add marker",
-         .aliases = {"create marker", "new marker", "add section marker"},
+        {.id = "marker.setLength",
+         .title = "Set part length",
+         .aliases = {"make part", "marker range", "resize part"},
          .category = "Markers",
-         .shortcut = "Alt+M",
          .schema = {{"properties",
-                     {{"at", Json::object()}, {"name", {{"type", "string"}}}, {"color", {{"type", "integer"}}}}}},
-         .run = [&controller, &nav](const Json& params) { return addMarker(controller, nav, params); },
-         .menus = {kTransportMenu, kMarkerLaneContextMenu}});
+                     {{"marker", {{"type", "string"}}}, {"length", {{"type", "integer"}}}, {"end", Json::object()}}}},
+         .run = [&controller, &nav](const Json& params) {
+             const model::MarkerId id = targetMarker(controller, nav, params);
+             const model::Marker& marker = *model::findMarker(controller.project().document(), id);
+             const auto length = optionalLength(params, marker.at, controller.project().document().tempo);
+             if (!length) {
+                 throw AppError("pass length or end");
+             }
+             return editMarker(controller, id, "set part length",
+                               [&](model::Marker& edited) { model::setPartLength(edited, checkedLength(*length)); });
+         }});
+    registry.addAction(
+        {.id = "marker.makePart",
+         .title = "Make part up to next marker",
+         .aliases = {"part from marker", "loop region"},
+         .category = "Markers",
+         .appliesTo = [&controller, &nav](const Json& params) { return !isPart(controller, nav, params); },
+         .schema = markerOnly,
+         .run =
+             [&controller, &nav](const Json& params) {
+                 const model::MarkerId id = targetMarker(controller, nav, params);
+                 const model::Document& document = controller.project().document();
+                 const model::Marker& marker = *model::findMarker(document, id);
+                 if (marker.length > 0) {
+                     throw AppError("the marker is a part already, set its length with marker.setLength");
+                 }
+                 const auto next = std::ranges::find_if(
+                     document.markers, [&](const model::Marker& other) { return other.at > marker.at; });
+                 const core::Ticks length = next == document.markers.end()
+                                                ? kLastPartBars * document.tempo.ticksPerBar()
+                                                : next->at - marker.at;
+                 return editMarker(controller, id, "make part",
+                                   [&](model::Marker& edited) { model::setPartLength(edited, length); });
+             },
+         .menus = {kMarkerContextMenu}});
+    registry.addAction(
+        {.id = "marker.setRole",
+         .title = "Set part role",
+         .aliases = {"loop", "fill", "stinger", "intro", "ending"},
+         .category = "Markers",
+         .appliesTo = [&controller, &nav](const Json& params) { return isPart(controller, nav, params); },
+         .schema = {{"required", {"role"}},
+                    {"properties", {{"marker", {{"type", "string"}}}, {"role", {{"type", "string"}}}}}},
+         .run =
+             [&controller, &nav](const Json& params) {
+                 const model::MarkerId id = targetMarker(controller, nav, params);
+                 const model::PartRole role = roleParam(params);
+                 return editMarker(controller, id, "set part role",
+                                   [&](model::Marker& marker) { marker = withRole(marker, role); });
+             },
+         .menus = {kMarkerContextMenu},
+         .submenu = roleChoices,
+         .current =
+             [&controller, &nav](const Json& params) {
+                 return std::string{model::partRoleId(
+                     model::findMarker(controller.project().document(), targetMarker(controller, nav, params))->role)};
+             }});
     registry.addAction({.id = "marker.beginRename",
                         .title = "Rename marker",
                         .aliases = {"edit marker name"},

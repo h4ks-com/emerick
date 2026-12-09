@@ -250,6 +250,30 @@ TEST_CASE("a format 1 project loads with no markers") {
     CHECK(loaded.tracks.size() == 2);
 }
 
+TEST_CASE("parts round trip, a format 12 marker loads as a point and a role always matches the length") {
+    Document document;
+    document.markers = {Marker{.name = "Fight", .at = 0, .length = 3840, .role = PartRole::stinger}};
+    CHECK(documentFromJson(toJson(document)).markers == document.markers);
+
+    auto json = toJson(document);
+    json["format"] = 12;
+    json["markers"][0].erase("length");
+    json["markers"][0].erase("role");
+    const Marker point = documentFromJson(json).markers.front();
+    CHECK(point.length == 0);
+    CHECK(point.role == PartRole::none);
+
+    json["markers"][0]["role"] = "fill";
+    CHECK(documentFromJson(json).markers.front().role == PartRole::none);
+    json["markers"][0]["length"] = -5;
+    CHECK(documentFromJson(json).markers.front().length == 0);
+    json["markers"][0]["length"] = 960;
+    json["markers"][0]["role"] = "";
+    CHECK(documentFromJson(json).markers.front().role == PartRole::loop);
+    json["markers"][0]["role"] = "chorus";
+    CHECK_THROWS_AS(documentFromJson(json), std::runtime_error);
+}
+
 TEST_CASE("a format 2 project loads with every track centered and saves its pan") {
     auto json = toJson(sampleDocument());
     json["format"] = 2;

@@ -100,6 +100,50 @@ TEST_CASE("markers survive saving and opening the project") {
     CHECK(rig.controller->project().document().markers.front().color == 4);
 }
 
+TEST_CASE("a marker with a length is a part with a role that survives saving") {
+    ProjectRig rig;
+    const std::string fight =
+        rig.run("marker.add", {{"at", "4.1.0"}, {"end", "8.1.0"}, {"name", "Fight"}, {"role", "fill"}}).at("id");
+    const std::string calm = rig.run("marker.add", {{"at", "1.1.0"}, {"name", "Calm"}}).at("id");
+    CHECK(rig.registry.appliesTo("marker.makePart", {{"marker", QString::fromStdString(calm)}}));
+    CHECK_FALSE(rig.registry.appliesTo("marker.setRole", {{"marker", QString::fromStdString(calm)}}));
+    CHECK_THROWS_AS(rig.run("marker.setRole", {{"marker", calm}, {"role", "loop"}}), AppError);
+
+    const Json part = rig.run("marker.makePart", {{"marker", calm}});
+    CHECK(part.at("length") == 3 * kBar);
+    CHECK(part.at("lengthText") == "3.0.0");
+    CHECK(part.at("role") == "loop");
+    const Json intro = rig.run("marker.setRole", {{"marker", calm}, {"role", "intro"}});
+    CHECK(intro.at("role") == "intro");
+    CHECK(intro.at("roleTitle") == "Intro");
+    CHECK_THROWS_AS(rig.run("marker.setRole", {{"marker", calm}, {"role", "chorus"}}), AppError);
+    CHECK_THROWS_AS(rig.run("marker.setLength", {{"marker", calm}, {"length", -1}}), AppError);
+
+    CHECK_THROWS_AS(rig.run("marker.add", {{"role", "fill"}}), AppError);
+    CHECK_THROWS_AS(rig.run("marker.setLength", {{"marker", fight}, {"end", "2.1.0"}}), AppError);
+    rig.run("marker.move", {{"marker", fight}, {"at", "6.1.0"}});
+    CHECK(model::findMarker(rig.controller->project().document(), model::MarkerId{fight})->length == 4 * kBar);
+    rig.run("project.undo");
+    rig.nav.setSelectedMarker({});
+    CHECK_FALSE(rig.registry.appliesTo("marker.makePart", {}));
+    CHECK_THROWS_AS(rig.run("marker.makePart", {{"marker", fight}}), AppError);
+    const std::string last = rig.run("marker.add", {{"at", "9.1.0"}, {"name", "Last"}}).at("id");
+    CHECK(rig.run("marker.makePart", {{"marker", last}}).at("length") == 4 * kBar);
+    rig.run("marker.delete", {{"marker", last}});
+
+    const Json point = rig.run("marker.setLength", {{"marker", fight}, {"length", 0}});
+    CHECK(point.at("role") == "");
+    rig.run("project.undo");
+    CHECK(model::findMarker(rig.controller->project().document(), model::MarkerId{fight})->role ==
+          model::PartRole::fill);
+
+    rig.controller->saveAs(rig.path("Song"));
+    rig.controller->open(rig.path("Song.erk"));
+    const model::Marker& saved = rig.controller->project().document().markers.back();
+    CHECK(saved.length == 4 * kBar);
+    CHECK(saved.role == model::PartRole::fill);
+}
+
 TEST_CASE("export for Logic writes the project's markers into the MIDI file") {
     ProjectRig rig;
     rig.run("track.addMidi", {{"name", "Keys"}});

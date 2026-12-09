@@ -6,6 +6,7 @@ add_library(emerick_model
     document.cpp
     json.cpp
     midi_notes.cpp
+    part.cpp
     project.cpp)
 target_include_directories(emerick_model PUBLIC include)
 target_link_libraries(emerick_model PUBLIC emerick_core nlohmann_json::nlohmann_json)

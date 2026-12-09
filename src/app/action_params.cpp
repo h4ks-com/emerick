@@ -84,6 +84,13 @@ core::Ticks positionParam(const Json& params, const std::string& key, const core
     throw AppError("missing param " + key);
 }
 
+std::optional<core::Ticks> optionalLength(const Json& params, core::Ticks start, const core::TempoMap& tempo) {
+    if (const auto end = optionalPosition(params, "end", tempo)) {
+        return *end - start;
+    }
+    return optionalParam<core::Ticks>(params, "length");
+}
+
 const engine::EffectSpec& effectType(const std::string& type) {
     const engine::EffectSpec* spec = engine::findEffect(type);
     if (spec == nullptr) {

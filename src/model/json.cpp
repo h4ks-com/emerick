@@ -15,6 +15,7 @@
 #include "emerick/core/overloaded.hpp"
 #include "emerick/model/automation.hpp"
 #include "emerick/model/midi_notes.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::model {
 
@@ -331,16 +332,33 @@ Track trackFromJson(const nlohmann::json& json) {
 }
 
 nlohmann::json markerToJson(const Marker& marker) {
-    return {{"id", marker.id.value},
-            {"name", marker.name},
-            {"at", marker.at},
-            {"color", marker.color ? nlohmann::json(*marker.color) : nlohmann::json(nullptr)}};
+    return {
+        {"id", marker.id.value},   {"name", marker.name},
+        {"at", marker.at},         {"color", marker.color ? nlohmann::json(*marker.color) : nlohmann::json(nullptr)},
+        {"length", marker.length}, {"role", partRoleId(marker.role)}};
+}
+
+PartRole partRoleFromJson(const nlohmann::json& json) {
+    const std::string id = json.value("role", std::string{});
+    if (id.empty()) {
+        return PartRole::none;
+    }
+    const auto role = partRoleFromId(id);
+    if (!role) {
+        throw std::runtime_error("unknown part role: " + id);
+    }
+    return *role;
 }
 
 Marker markerFromJson(const nlohmann::json& json) {
     const auto& color = json.at("color");
-    return {MarkerId{json.at("id")}, json.at("name"), json.at("at"),
-            color.is_null() ? std::nullopt : std::optional<int>{color.get<int>()}};
+    Marker marker{.id = MarkerId{json.at("id")},
+                  .name = json.at("name"),
+                  .at = json.at("at"),
+                  .color = color.is_null() ? std::nullopt : std::optional<int>{color.get<int>()},
+                  .role = partRoleFromJson(json)};
+    setPartLength(marker, json.value("length", Ticks{0}));
+    return marker;
 }
 
 Cycle cycleFromJson(const nlohmann::json& json) {

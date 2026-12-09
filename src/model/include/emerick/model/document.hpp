@@ -211,13 +211,18 @@ struct Track {
     bool operator==(const Track&) const = default;
 };
 
+// A stinger plays once over the part that is playing, and the other roles play one after another.
+enum class PartRole : std::uint8_t { none, loop, fill, stinger, intro, ending };
+
 // A named position on the timeline, as on Logic's marker track. The color indexes the track colors; a marker without
-// one shows in the lane's own color.
+// one shows in the lane's own color. A marker with a length marks a part, and only a part has a role.
 struct Marker {
     MarkerId id = MarkerId::make();
     std::string name;
     Ticks at = 0;
     std::optional<int> color;
+    Ticks length = 0;
+    PartRole role = PartRole::none;
 
     bool operator==(const Marker&) const = default;
 };

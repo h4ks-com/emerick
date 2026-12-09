@@ -13,6 +13,7 @@
 #include "emerick/engine/effects.hpp"
 #include "emerick/model/controls.hpp"
 #include "emerick/model/midi_notes.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
@@ -63,7 +64,11 @@ Json markerState(const model::Marker& marker, int number, const core::TempoMap& 
             {"number", number},
             {"at", marker.at},
             {"position", tempo.toBarBeatTick(marker.at).format()},
-            {"color", marker.color ? Json(*marker.color) : Json(nullptr)}};
+            {"color", marker.color ? Json(*marker.color) : Json(nullptr)},
+            {"length", marker.length},
+            {"lengthText", tempo.durationText(marker.length)},
+            {"role", model::partRoleId(marker.role)},
+            {"roleTitle", model::partRoleTitle(marker.role)}};
 }
 
 Json markersState(const model::Document& document) {

@@ -15,6 +15,10 @@ Rectangle {
     color: Theme.slate
     clip: true
 
+    function tint(marker) {
+        return marker.color === null ? Theme.lift : Theme.trackColors[marker.color % Project.trackColorCount]
+    }
+
     function ticksAt(x, modifiers) {
         return Project.placed(Math.round(scrollTicks + x / pixelsPerTick), modifiers)
     }
@@ -44,6 +48,42 @@ Rectangle {
             }
         }
         onDoubleClicked: mouse => Registry.runAction("marker.add", {at: lane.ticksAt(mouse.x, mouse.modifiers)})
+    }
+
+    Repeater {
+        model: Project.markers.length
+        delegate: Item {
+            id: band
+            required property int index
+            readonly property var marker: Project.markers[index] ?? {id: "", name: "", at: 0, color: null, length: 0, roleTitle: ""}
+            readonly property color tint: lane.tint(marker)
+            objectName: "part:" + marker.id
+            visible: marker.length > 0
+            x: (marker.at - lane.scrollTicks) * lane.pixelsPerTick
+            width: marker.length * lane.pixelsPerTick
+            height: lane.height
+
+            Rectangle {
+                anchors.fill: parent
+                color: band.tint
+                opacity: 0.3
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 2 * Theme.hairline
+                color: band.tint
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.clipGrip
+                anchors.verticalCenter: parent.verticalCenter
+                visible: implicitWidth + 2 * Theme.space2 < band.width
+                text: band.marker.roleTitle
+                color: Theme.inkDim
+                font.pixelSize: Theme.textSmall
+            }
+        }
     }
 
     // We count the markers rather than list them, so an edit keeps the flags and a drag survives it.
@@ -76,7 +116,7 @@ Rectangle {
                 anchors.topMargin: Theme.hairline
                 anchors.bottomMargin: Theme.hairline + Theme.hairline
                 radius: Theme.radiusClip / 2
-                color: flag.marker.color === null ? Theme.lift : Theme.trackColors[flag.marker.color % Project.trackColorCount]
+                color: lane.tint(flag.marker)
                 border.width: flag.selected ? Theme.hairline : 0
                 border.color: Theme.tape
             }
@@ -178,6 +218,66 @@ Rectangle {
                 }
                 onActiveFocusChanged: if (!activeFocus && visible) Nav.renamingMarker = ""
                 Keys.onEscapePressed: Nav.renamingMarker = ""
+            }
+        }
+    }
+
+    // We stack the part ends over the flags, so a short part stays resizable while its flag is raised.
+    Repeater {
+        model: Project.markers.length
+        delegate: Item {
+            id: part
+            required property int index
+            readonly property var marker: Project.markers[index] ?? {id: "", name: "", at: 0, length: 0}
+            z: 2
+            visible: marker.length > 0
+
+            MouseArea {
+                id: resize
+                objectName: "marker.setLength:" + part.marker.id
+                enabled: !Registry.readOnly
+                x: (part.marker.at + part.marker.length - lane.scrollTicks) * lane.pixelsPerTick - width
+                width: Theme.clipGrip
+                height: lane.height
+                hoverEnabled: true
+                cursorShape: Qt.SizeHorCursor
+                property string markerId
+                property real pressX
+                property real pressEnd
+                ToolTip.text: Registry.actionInfo("marker.setLength").title + ": " + part.marker.name
+                ToolTip.visible: containsMouse && !pressed
+                ToolTip.delay: Theme.tooltipDelay
+
+                onPressed: mouse => {
+                    markerId = part.marker.id
+                    pressX = resize.mapToItem(null, mouse.x, 0).x
+                    pressEnd = part.marker.at + part.marker.length
+                }
+                onPositionChanged: mouse => {
+                    if (!pressed) {
+                        return
+                    }
+                    const dx = resize.mapToItem(null, mouse.x, 0).x - pressX
+                    const end = Project.placed(Math.round(pressEnd + dx / lane.pixelsPerTick), mouse.modifiers)
+                    Registry.updateGesture(Registry.actionInfo("marker.setLength").title, [{
+                        id: "marker.setLength",
+                        params: {marker: markerId, end: Math.max(end, part.marker.at + 1)}
+                    }])
+                }
+                onReleased: Registry.endGesture()
+                onCanceled: {
+                    Registry.cancelGesture()
+                    Registry.endGesture()
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 2 * Theme.hairline
+                    height: parent.height - 2 * Theme.space1
+                    radius: Theme.hairline
+                    color: Theme.ink
+                    visible: resize.containsMouse || resize.pressed
+                }
             }
         }
     }

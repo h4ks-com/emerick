@@ -20,6 +20,8 @@ model::ClipId clipParam(const model::Project& project, const Json& params, const
 // Accepts ticks or a "bar.beat.tick" string.
 std::optional<core::Ticks> optionalPosition(const Json& params, const std::string& key, const core::TempoMap& tempo);
 core::Ticks positionParam(const Json& params, const std::string& key, const core::TempoMap& tempo);
+// A length from start to the end param as a position, else the length param in ticks.
+std::optional<core::Ticks> optionalLength(const Json& params, core::Ticks start, const core::TempoMap& tempo);
 
 // The index of the choice the text names: the exact match, else the only case-insensitive match. Throws AppError naming
 // up to three close choices when there is neither, and hint, such as where to read the choices.

@@ -86,9 +86,7 @@ Json setLoopLength(ProjectController& controller, const Json& params) {
     const auto id = clipParam(controller.project(), params);
     const model::Clip& clip = *existing(controller, id).clip;
     const core::TempoMap& tempo = controller.project().document().tempo;
-    const auto end = optionalPosition(params, "end", tempo);
-    const auto length =
-        end ? std::optional{*end - model::clipStart(clip)} : optionalParam<core::Ticks>(params, "length");
+    const auto length = optionalLength(params, model::clipStart(clip), tempo);
     if (!length) {
         throw AppError("pass length or end");
     }

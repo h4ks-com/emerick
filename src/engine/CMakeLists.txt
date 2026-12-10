@@ -13,6 +13,7 @@ add_library(emerick_engine
     src/null_audio_backend.cpp
     src/pitch.cpp
     src/pitch_needle.cpp
+    src/plugin.cpp
     src/rt_clap.cpp
     src/rt_vst3.cpp
     src/spectrum.cpp

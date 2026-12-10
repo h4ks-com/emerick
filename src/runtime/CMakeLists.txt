@@ -20,7 +20,6 @@ add_library(emerick_runtime
     src/part_change.cpp
     src/player.cpp
     src/player_c.cpp
-    src/plugin.cpp
     src/rt_amp.cpp
     src/rt_effects.cpp
     src/rt_limiter.cpp

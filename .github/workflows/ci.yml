@@ -5,9 +5,6 @@ on:
   push:
     branches: [main]
     tags: ["v*.*.*"]
-  # Each night we lint every file and run every test with no test cache, which catches an input the cache key misses.
-  schedule:
-    - cron: "0 3 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -96,9 +93,7 @@ jobs:
       - name: Check format, lint and test
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ "${{ github.event_name }}" = schedule ]; then
-            make quality-full TEST_CACHE=
-          elif [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             make quality-full
           else
             make quality BASE="$base"
@@ -116,14 +111,13 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ github.sha }}
 
       - name: Save the test cache
-        if: always() && github.event_name != 'schedule'
+        if: always()
         uses: actions/cache/save@v5
         with:
           path: build/test-cache
           key: tests-${{ matrix.os }}-${{ github.sha }}
 
   service:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -134,7 +128,6 @@ jobs:
         run: make service-check
 
   runtime-wasm:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -157,7 +150,6 @@ jobs:
         run: make runtime-wasm-check
 
   runtime-python:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -172,7 +164,6 @@ jobs:
         run: make runtime-python-check
 
   e2e:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

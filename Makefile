@@ -16,6 +16,10 @@ LEAF_CHANGES := $(filter $(addsuffix /%,$(LEAF_MODULES)),$(CHANGED_FILES))
 OTHER_CHANGES := $(filter-out $(LEAF_CHANGES),$(CHANGED_FILES))
 FAST_TEST_DIRS := $(if $(and $(LEAF_CHANGES),$(if $(OTHER_CHANGES),,leaf)),app $(LEAF_MODULES))
 JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc)
+# The test cache keys each test binary on its bytes, so we keep link and resource timestamps out of the binaries.
+TEST_CACHE ?= build/test-cache
+export ZERO_AR_DATE := 1
+export QT_RCC_SOURCE_DATE_OVERRIDE := 1
 # We pin LLVM because every release adds clang-tidy checks and changes formatting.
 LLVM_VERSION := 22
 ifeq ($(shell uname),Darwin)
@@ -43,7 +47,7 @@ build: configure
 	cmake --build --preset dev
 
 test: build
-	ctest --preset dev -j $(JOBS)
+	$(if $(TEST_CACHE),python3 -I scripts/cached_ctest.py --cache $(TEST_CACHE) -j $(JOBS),ctest --preset dev -j $(JOBS))
 
 run: build
 	@bin=build/dev/app/emerick; [ -x $$bin ] || bin=build/dev/app/emerick.app/Contents/MacOS/emerick; exec $$bin $(ARGS)

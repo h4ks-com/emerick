@@ -14,7 +14,7 @@ Emerick is a small native DAW in C++23 and Qt 6.11 QML. It records and plays aud
 
 ## Commands (the Makefile is the single interface)
 - `make build` configure and build with the `dev` preset
-- `make test` build and run all unit tests
+- `make test` build and run all unit tests, skipping each test binary whose inputs match a run where it passed; `TEST_CACHE=` runs every test
 - `make run ARGS="--audio=null --midi=virtual"` run the app
 - `make run-release` build with the `release` preset and run the optimized app
 - `--profile <folder>` keeps settings and new projects in that folder; every test or agent run passes one

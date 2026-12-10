@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
     tags: ["v*.*.*"]
+  # Each night we lint every file and run every test with no test cache, which catches an input the cache key misses.
+  schedule:
+    - cron: "0 3 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -82,11 +85,20 @@ jobs:
           path: build/_deps
           key: deps-${{ matrix.os }}-${{ hashFiles('cmake/Dependencies.cmake', 'cmake/*.patch') }}
 
+      - name: Restore the test cache
+        uses: actions/cache/restore@v5
+        with:
+          path: build/test-cache
+          key: tests-${{ matrix.os }}-${{ github.sha }}
+          restore-keys: tests-${{ matrix.os }}-
+
       # A push lints the files it changed and the files that include a changed header.
       - name: Check format, lint and test
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          if [ "${{ github.event_name }}" = schedule ]; then
+            make quality-full TEST_CACHE=
+          elif [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             make quality-full
           else
             make quality BASE="$base"
@@ -103,7 +115,15 @@ jobs:
           path: .ccache
           key: ccache-${{ matrix.os }}-${{ github.sha }}
 
+      - name: Save the test cache
+        if: always() && github.event_name != 'schedule'
+        uses: actions/cache/save@v5
+        with:
+          path: build/test-cache
+          key: tests-${{ matrix.os }}-${{ github.sha }}
+
   service:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -114,6 +134,7 @@ jobs:
         run: make service-check
 
   runtime-wasm:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -136,6 +157,7 @@ jobs:
         run: make runtime-wasm-check
 
   runtime-python:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -150,6 +172,7 @@ jobs:
         run: make runtime-python-check
 
   e2e:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

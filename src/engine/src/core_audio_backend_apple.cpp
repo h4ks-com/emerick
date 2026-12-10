@@ -14,8 +14,9 @@
 #include <thread>
 
 #include "clock.hpp"
+#include "denormals.hpp"
 #include "device_list_listener.hpp"
-#include "emerick/engine/audio_backend.hpp"
+#include "emerick/engine/device_backends.hpp"
 #include "interleaved_io.hpp"
 #include "private_aggregate.hpp"
 

@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 
+#include "emerick/engine/disk_sound_files.hpp"
 #include "emerick/engine/engine.hpp"
 #include "emerick/engine/sound_file.hpp"
 
@@ -34,11 +35,12 @@ struct Rig {
           midiOwner(std::make_unique<VirtualMidiBackend>(std::vector{kPort1, kPort2}, std::vector{kPort1, kPort2})),
           audio(*audioOwner),
           midi(*midiOwner),
-          engine(std::move(audioOwner), std::move(midiOwner),
+          engine(std::move(audioOwner), std::move(midiOwner), std::make_unique<DiskSoundFiles>(),
                  {.sampleRate = kRate,
                   .blockFrames = blockFrames,
                   .recordingDelay = recordingDelay,
-                  .pipelineBuses = pipelineBuses}) {}
+                  .pipelineBuses = pipelineBuses,
+                  .workerThreads = true}) {}
 
     std::unique_ptr<OfflineBackend> audioOwner;
     std::unique_ptr<VirtualMidiBackend> midiOwner;

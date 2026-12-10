@@ -6,7 +6,7 @@
 #include <optional>
 #include <stdexcept>
 
-#include "emerick/engine/midi_backend.hpp"
+#include "emerick/engine/device_backends.hpp"
 
 namespace emerick::engine {
 

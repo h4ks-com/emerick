@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "emerick/engine/session.hpp"
+#include "emerick/engine/sound_files.hpp"
 
 namespace emerick::engine {
 
@@ -21,7 +22,8 @@ struct DrumSounds {
 DrumSounds synthesizeDrums(double sampleRate);
 
 // Reads the first seconds of a sound file as mono at sampleRate.
-std::expected<std::vector<float>, std::string> loadOneShot(const std::filesystem::path& path, double sampleRate);
+std::expected<std::vector<float>, std::string> loadOneShot(SoundFiles& files, const std::filesystem::path& path,
+                                                           double sampleRate);
 
 // One bar of a groove over four beats, a step per character: X a full hit, x a soft one, . a rest.
 struct Groove {

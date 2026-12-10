@@ -14,6 +14,7 @@
 #include "emerick/engine/midi_backend.hpp"
 #include "emerick/engine/part_change.hpp"
 #include "emerick/engine/session.hpp"
+#include "emerick/engine/sound_files.hpp"
 
 namespace emerick::engine {
 
@@ -59,9 +60,14 @@ public:
         // Mixes the buses of each block on a thread of their own while the tracks play the next block. A block then
         // waits for that thread and its output comes out a block late, so only an offline render sets it.
         bool pipelineBuses = false;
+        // Without worker threads, the thread that runs the audio callback also reads the clips ahead before each block
+        // and writes takes and sends MIDI after it, and every call applies at once, so a build with one thread plays
+        // the same.
+        bool workerThreads = true;
     };
 
-    Engine(std::unique_ptr<AudioBackend> audio, std::unique_ptr<MidiBackend> midi, Options options);
+    Engine(std::unique_ptr<AudioBackend> audio, std::unique_ptr<MidiBackend> midi, std::unique_ptr<SoundFiles> files,
+           Options options);
     ~Engine();
     Engine(const Engine&) = delete;
     Engine(Engine&&) = delete;

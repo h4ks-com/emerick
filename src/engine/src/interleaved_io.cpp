@@ -5,10 +5,6 @@
 
 #include "clock.hpp"
 
-#ifdef __x86_64__
-#include <xmmintrin.h>
-#endif
-
 namespace emerick::engine {
 
 namespace {
@@ -73,18 +69,6 @@ void PlanarAdapter::process(std::span<const InterleavedInput> inputs, std::span<
         interleave(outputs_, done, block, outputs);
         done += block;
     }
-}
-
-void flushDenormalsToZero() {
-#ifdef __aarch64__
-    constexpr std::uint64_t kFlushToZero = std::uint64_t{1} << 24;
-    std::uint64_t control = 0;
-    asm volatile("mrs %0, fpcr" : "=r"(control));
-    asm volatile("msr fpcr, %0" : : "r"(control | kFlushToZero));
-#elifdef __x86_64__
-    constexpr unsigned kFlushToZeroAndDenormalsAreZero = 0x8040;
-    _mm_setcsr(_mm_getcsr() | kFlushToZeroAndDenormalsAreZero);
-#endif
 }
 
 }  // namespace emerick::engine

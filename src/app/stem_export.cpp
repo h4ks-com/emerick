@@ -42,6 +42,7 @@
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/track_rows.hpp"
 #include "emerick/engine/audio_analysis.hpp"
+#include "emerick/engine/disk_sound_files.hpp"
 #include "emerick/engine/engine.hpp"
 #include "emerick/engine/sound_file.hpp"
 #include "emerick/model/clip_edit.hpp"
@@ -861,8 +862,12 @@ void OfflineRender::start(engine::Session session, double sampleRate, bool pipel
     engine_ = std::make_unique<engine::Engine>(
         std::move(backend),
         std::make_unique<engine::VirtualMidiBackend>(std::vector<std::string>{}, std::vector<std::string>{}),
-        engine::Engine::Options{
-            .sampleRate = sampleRate, .blockFrames = kBlock, .recordingDelay = 0, .pipelineBuses = pipelineBuses});
+        std::make_unique<engine::DiskSoundFiles>(),
+        engine::Engine::Options{.sampleRate = sampleRate,
+                                .blockFrames = kBlock,
+                                .recordingDelay = 0,
+                                .pipelineBuses = pipelineBuses,
+                                .workerThreads = true});
     try {
         engine_->setSession(std::move(session));
     } catch (const std::invalid_argument& error) {

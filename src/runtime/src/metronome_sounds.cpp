@@ -6,8 +6,6 @@
 #include <limits>
 #include <numbers>
 
-#include "emerick/engine/sound_file.hpp"
-
 namespace emerick::engine {
 
 namespace {
@@ -94,23 +92,24 @@ DrumSounds synthesizeDrums(double sampleRate) {
     return {{blip(1568.0, sampleRate), blip(1046.5, sampleRate), kick(sampleRate), snare(sampleRate), hat(sampleRate)}};
 }
 
-std::expected<std::vector<float>, std::string> loadOneShot(const std::filesystem::path& path, double sampleRate) {
-    SF_INFO info{};
-    const SndFile file{openSoundFile(path, SFM_READ, &info)};
-    if (!file) {
+std::expected<std::vector<float>, std::string> loadOneShot(SoundFiles& files, const std::filesystem::path& path,
+                                                           double sampleRate) {
+    const auto opened = files.open(path);
+    if (!opened) {
         return std::unexpected("cannot open metronome sample " + path.string());
     }
-    const auto frames = std::min<sf_count_t>(info.frames, std::llround(kMaxOneShotSeconds * info.samplerate));
-    std::vector<float> interleaved(static_cast<std::size_t>(frames * info.channels));
-    const sf_count_t read = sf_readf_float(file.get(), interleaved.data(), frames);
-    const auto channels = static_cast<std::size_t>(info.channels);
-    std::vector<float> mono(static_cast<std::size_t>(std::max<sf_count_t>(read, 0)));
+    SoundReader& reader = **opened;
+    const Frames frames =
+        std::min(reader.frames(), static_cast<Frames>(std::llround(kMaxOneShotSeconds * reader.sampleRate())));
+    const auto channels = static_cast<std::size_t>(reader.channels());
+    std::vector<float> interleaved(static_cast<std::size_t>(frames) * channels);
+    std::vector<float> mono(static_cast<std::size_t>(reader.read(interleaved)));
     for (std::size_t frame = 0; frame < mono.size(); ++frame) {
         for (std::size_t channel = 0; channel < channels; ++channel) {
             mono[frame] += interleaved[frame * channels + channel] / static_cast<float>(channels);
         }
     }
-    const double step = static_cast<double>(info.samplerate) / sampleRate;
+    const double step = reader.sampleRate() / sampleRate;
     if (step == 1.0 || mono.empty()) {
         return mono;
     }

@@ -112,22 +112,4 @@ private:
     std::map<std::string, std::vector<SentMidi>, std::less<>> sent_;
 };
 
-class LibremidiBackend final : public MidiBackend {
-public:
-    LibremidiBackend();
-    ~LibremidiBackend() override;
-    LibremidiBackend(const LibremidiBackend&) = delete;
-    LibremidiBackend& operator=(const LibremidiBackend&) = delete;
-    LibremidiBackend(LibremidiBackend&&) = delete;
-    LibremidiBackend& operator=(LibremidiBackend&&) = delete;
-
-    [[nodiscard]] std::vector<MidiPortInfo> ports() override;
-    std::unique_ptr<MidiInput> openInput(const std::string& portId, MidiReceive receive) override;
-    std::unique_ptr<MidiOutput> openOutput(const std::string& portId) override;
-
-private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
-};
-
 }  // namespace emerick::engine

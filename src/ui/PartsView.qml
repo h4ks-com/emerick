@@ -46,6 +46,9 @@ Rectangle {
             ChromeButton {
                 objectName: "dynamic.check"
             }
+            ChromeButton {
+                objectName: "dynamic.export"
+            }
         }
 
         Flow {

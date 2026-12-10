@@ -387,6 +387,18 @@ bool anyCovers(std::span<const ClipPlayback> later, Frames from, Frames to) {
         later, [&](const ClipPlayback& clip) { return solidStart(clip) < to && solidEnd(clip) > from; });
 }
 
+// With every slot ringing, the tail that has played longest, and so is quietest, gives way.
+void startRingOut(TrackState& track, const ClipPlayback& clip, Frames delay) {
+    RingOut& slot = *std::ranges::max_element(track.ringOuts, {}, [](const RingOut& ring) {
+        return ring.audio == nullptr ? std::numeric_limits<Frames>::max() : ring.played;
+    });
+    slot = {.audio = clip.tail.get(),
+            .channels = static_cast<std::size_t>(clip.stream->channels()),
+            .gain = clip.gain,
+            .played = 0,
+            .delay = delay};
+}
+
 // Plays frames from frame on into each track's mix, starting offset frames into the block.
 void playAudioClips(Snapshot& snapshot, Frames frame, Frames offset, Frames frames) {
     const bool soloActive = anySolo(snapshot);
@@ -421,6 +433,36 @@ void playAudioClips(Snapshot& snapshot, Frames frame, Frames offset, Frames fram
                     track.mix[channel][first + frameIndex] +=
                         samples[frameIndex * channels + std::min(channel, channels - 1)] * gain;
                 }
+            }
+            if (clip.tail && to == clip.start + clip.length) {
+                startRingOut(track, clip, static_cast<Frames>(first) + count);
+            }
+        }
+    }
+}
+
+// Tails ring on whether or not the transport plays, as an effect's tail does.
+void playRingOuts(Snapshot& snapshot, Frames blockFrames) {
+    const bool soloActive = anySolo(snapshot);
+    for (TrackState& track : snapshot.tracks) {
+        const bool plays = !track.mix.empty() && audible(track, soloActive);
+        for (RingOut& ring : track.ringOuts) {
+            if (ring.audio == nullptr) {
+                continue;
+            }
+            const Frames count = std::min(blockFrames - ring.delay, ring.audio->frames - ring.played);
+            for (Frames at = 0; plays && at < count; ++at) {
+                const auto source = static_cast<std::size_t>(ring.played + at) * ring.channels;
+                const auto target = static_cast<std::size_t>(ring.delay + at);
+                for (std::size_t channel = 0; channel < track.mix.size(); ++channel) {
+                    track.mix[channel][target] +=
+                        ring.audio->samples[source + std::min(channel, ring.channels - 1)] * ring.gain;
+                }
+            }
+            ring.played += count;
+            ring.delay = 0;
+            if (ring.played >= ring.audio->frames) {
+                ring = {};
             }
         }
     }
@@ -888,6 +930,7 @@ std::optional<std::pair<BlockTime, InstrumentTransport>> playBlock(RealtimeState
         sendClock(snapshot, state.stoppedClockFrame, block);
         state.stoppedClockFrame += block.frames;
     }
+    playRingOuts(snapshot, block.frames);
     renderMetronome(state, snapshot, block);
     monitorAndRecordAudio(snapshot, block, rollFrom);
     playInstruments(state, snapshot, block, blockStartFrame, time);

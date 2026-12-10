@@ -1,7 +1,5 @@
 #pragma once
 
-#include <sndfile.h>
-
 #include <atomic>
 #include <cstdint>
 #include <expected>
@@ -14,19 +12,16 @@
 #include <vector>
 
 #include "emerick/core/time.hpp"
-#include "emerick/engine/sound_file.hpp"
+#include "emerick/engine/sound_files.hpp"
 #include "spsc_ring.hpp"
 
 namespace emerick::engine {
 
 using core::Frames;
 
-struct ClipFile {
-    SndFile file;
-    SF_INFO info{};
-};
-
-std::expected<ClipFile, std::string> openClipFile(const std::filesystem::path& path, double sampleRate);
+std::expected<std::unique_ptr<SoundReader>, std::string> openClipFile(SoundFiles& files,
+                                                                      const std::filesystem::path& path,
+                                                                      double sampleRate);
 
 // Audio of a clip from start on, read while building a snapshot. A cycle or part jump plays it while the stream reads
 // ahead from its end.
@@ -37,13 +32,14 @@ struct Preload {
 };
 
 // Reads up to frames frames of the clip from local on, or nullopt when the file cannot be read.
-std::optional<Preload> preloadClip(const std::filesystem::path& path, double sampleRate, Frames sourceOffset,
-                                   Frames local, Frames frames);
+std::optional<Preload> preloadClip(SoundFiles& files, const std::filesystem::path& path, double sampleRate,
+                                   Frames sourceOffset, Frames local, Frames frames);
 
 // We call read and seek on the audio thread and poll on the reader thread, which fills the ring ahead of the playhead.
 class ClipStream {
 public:
-    ClipStream(ClipFile opened, Frames sourceOffset, Frames length, double sampleRate, Frames maxBlock);
+    ClipStream(std::unique_ptr<SoundReader> reader, Frames sourceOffset, Frames length, double sampleRate,
+               Frames maxBlock);
 
     [[nodiscard]] int channels() const { return channels_; }
     // True once the reader filled the ring after the last seek and after the last read that took data from it.
@@ -67,7 +63,7 @@ private:
     [[nodiscard]] std::size_t samplesFor(Frames frames) const;
     [[nodiscard]] std::size_t bytesFor(Frames frames) const;
 
-    SndFile file_;
+    std::unique_ptr<SoundReader> reader_;
     int channels_ = 0;
     Frames sourceOffset_ = 0;
     Frames length_ = 0;

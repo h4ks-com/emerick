@@ -41,7 +41,20 @@ struct ClipPlayback {
     core::FadeCurve fadeOutCurve;
     // One for each cycle or part start inside the clip or just before it.
     std::vector<std::shared_ptr<const Preload>> preloads;
+    std::shared_ptr<const Preload> tail;
 };
+
+// A clip's tail playing on after playback left the clip's end. It points into the snapshot's own clips, so a new
+// snapshot drops it.
+struct RingOut {
+    const Preload* audio = nullptr;
+    std::size_t channels = 1;
+    float gain = 1.0F;
+    Frames played = 0;
+    // Where in the block it starts, for the block playback left the clip in.
+    Frames delay = 0;
+};
+inline constexpr std::size_t kRingOuts = 4;
 
 struct ScheduledMidi {
     Frames frame = 0;
@@ -135,6 +148,7 @@ struct TrackState {
     bool thru = false;
     bool claimsSysex = false;
     std::vector<ClipPlayback> clips;
+    std::array<RingOut, kRingOuts> ringOuts{};
     // Never null.
     std::shared_ptr<const MidiSchedule> midi;
     std::array<std::bitset<kMidiNotes>, kMidiChannels> soundingNotes{};

@@ -47,6 +47,9 @@ struct AudioClip {
     Ticks fadeOut = 0;
     core::FadeCurve fadeInCurve;
     core::FadeCurve fadeOutCurve;
+    // The frames of the file past the clip's end, which play on whenever playback reaches the clip's end, so a frozen
+    // reverb rings out across a part jump or loop.
+    Frames tail = 0;
 };
 
 struct MidiEvent {

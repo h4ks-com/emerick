@@ -7,6 +7,7 @@
 #include <ranges>
 
 #include "emerick/core/lookup.hpp"
+#include "emerick/core/part_trigger.hpp"
 
 namespace emerick::model {
 
@@ -83,21 +84,11 @@ bool sameSource(const PartTrigger& trigger, std::string_view event, const std::o
 
 std::optional<PartMove> partForEvent(const std::vector<Marker>& markers, std::string_view event,
                                      const std::optional<MarkerId>& playing) {
-    std::optional<PartMove> fromAny;
-    for (const Marker& marker : markers) {
-        for (const PartTrigger& trigger : marker.triggers) {
-            if (trigger.event != event) {
-                continue;
-            }
-            if (playing && trigger.from == playing) {
-                return PartMove{.to = &marker, .trigger = &trigger};
-            }
-            if (!trigger.from && !fromAny) {
-                fromAny = PartMove{.to = &marker, .trigger = &trigger};
-            }
-        }
+    const auto match = core::triggerFor<Marker>(markers, event, playing);
+    if (!match) {
+        return std::nullopt;
     }
-    return fromAny;
+    return PartMove{.to = match->to, .trigger = match->trigger};
 }
 
 EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view event, const Marker* playing,

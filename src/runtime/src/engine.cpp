@@ -1,6 +1,7 @@
 // The reader thread fills every clip's ring ahead of the playhead.
 // The writer thread writes recorded audio to WAV files and collects recorded MIDI.
 // The sender thread sends every queued MIDI message when its timestamp is due.
+// Without worker threads, the thread that runs the audio callback does all three between blocks.
 
 #include "emerick/engine/engine.hpp"
 
@@ -72,8 +73,12 @@ std::vector<LevelReading> takeLevels(const SnapshotBuilder::Meters& meters) {
 }  // namespace
 
 struct Engine::Impl {
-    Impl(std::unique_ptr<AudioBackend> audioBackend, std::unique_ptr<MidiBackend> midiBackend, Options engineOptions)
-        : audio(std::move(audioBackend)), midi(std::move(midiBackend)), options(engineOptions) {
+    Impl(std::unique_ptr<AudioBackend> audioBackend, std::unique_ptr<MidiBackend> midiBackend,
+         std::unique_ptr<SoundFiles> soundFiles, Options engineOptions)
+        : audio(std::move(audioBackend)),
+          midi(std::move(midiBackend)),
+          files(std::move(soundFiles)),
+          options(engineOptions) {
         if (options.pipelineBuses) {
             pipeline = std::make_unique<RenderPipeline>();
             rt.pipeline = pipeline.get();
@@ -82,6 +87,7 @@ struct Engine::Impl {
 
     std::unique_ptr<AudioBackend> audio;
     std::unique_ptr<MidiBackend> midi;
+    std::unique_ptr<SoundFiles> files;
     Options options;
     TakeInbox inbox;
 
@@ -107,10 +113,10 @@ struct Engine::Impl {
     std::optional<std::chrono::steady_clock::time_point> calledBackAt;
     bool stalled = false;
 
-    PollingSet<ClipStream> reader{std::chrono::milliseconds(2)};
-    PollingSet<TakeRecorder> writer{std::chrono::milliseconds(5)};
-    PollingSet<MidiOutputPort> sender{std::chrono::microseconds(500)};
-    SnapshotBuilder builder{*midi, inbox, reader, writer, sender};
+    PollingSet<ClipStream> reader{std::chrono::milliseconds(2), options.workerThreads};
+    PollingSet<TakeRecorder> writer{std::chrono::milliseconds(5), options.workerThreads};
+    PollingSet<MidiOutputPort> sender{std::chrono::microseconds(500), options.workerThreads};
+    SnapshotBuilder builder{*midi, *files, inbox, reader, writer, sender};
 
     // NOLINTNEXTLINE(bugprone-exception-escape): a semaphore that cannot wait ends the process.
     ~Impl() {
@@ -172,13 +178,24 @@ struct Engine::Impl {
         if (!rt.commands.try_enqueue(command)) {
             throw std::runtime_error("engine command queue is full");
         }
-        if (!streamOpen) {
-            runIdleBlock();
+        applyAtOnce();
+    }
+
+    // With the stream closed the audio thread is gone, and without worker threads the caller is the audio thread, so
+    // the caller applies commands and swaps snapshots in at once.
+    void applyAtOnce() {
+        if (streamOpen && options.workerThreads) {
+            return;
+        }
+        runIdleBlock();
+        if (!options.workerThreads) {
+            reader.pollAll();
+            writer.pollAll();
+            sender.pollAll();
         }
     }
 
-    // With the stream closed the audio thread is gone, so the UI thread applies commands and swaps snapshots in with
-    // a block of no frames.
+    // Applies commands and swaps snapshots in with a block of no frames.
     void runIdleBlock() {
         float unused = 0.0F;
         const std::vector<const float*> inputs(static_cast<std::size_t>(layout.inputChannels), &unused);
@@ -254,9 +271,7 @@ struct Engine::Impl {
                          std::span<const std::uint8_t>(record))) {
             throw std::runtime_error("engine MIDI queue is full");
         }
-        if (!streamOpen) {
-            runIdleBlock();
-        }
+        applyAtOnce();
     }
 
     // The system can leave a stream that combines devices with a longer delay after an overload, and only a fresh
@@ -347,9 +362,7 @@ struct Engine::Impl {
         deleteSnapshot(rt.pending.exchange(built.snapshot.release(), std::memory_order_acq_rel));
         errors = std::move(built.errors);
         compensation = built.compensation;
-        if (!streamOpen) {
-            runIdleBlock();
-        }
+        applyAtOnce();
         freeRetired();
     }
 
@@ -405,7 +418,14 @@ struct Engine::Impl {
             useLayout(audio->open(request,
                                   [this](const AudioBlock& block) {
                                       callbacks.fetch_add(1, std::memory_order_relaxed);
+                                      if (!options.workerThreads) {
+                                          reader.pollAll();
+                                      }
                                       processBlock(rt, block);
+                                      if (!options.workerThreads) {
+                                          writer.pollAll();
+                                          sender.pollAll();
+                                      }
                                   }),
                       request);
         } catch (const std::runtime_error&) {
@@ -453,8 +473,9 @@ struct Engine::Impl {
     }
 };
 
-Engine::Engine(std::unique_ptr<AudioBackend> audio, std::unique_ptr<MidiBackend> midi, Options options)
-    : impl_(std::make_unique<Impl>(std::move(audio), std::move(midi), options)) {
+Engine::Engine(std::unique_ptr<AudioBackend> audio, std::unique_ptr<MidiBackend> midi,
+               std::unique_ptr<SoundFiles> files, Options options)
+    : impl_(std::make_unique<Impl>(std::move(audio), std::move(midi), std::move(files), options)) {
     impl_->refreshDevices();
 }
 

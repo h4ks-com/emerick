@@ -13,42 +13,45 @@ constexpr double kReadAheadSeconds = 2.0;
 
 }  // namespace
 
-std::expected<ClipFile, std::string> openClipFile(const std::filesystem::path& path, double sampleRate) {
-    ClipFile opened;
-    opened.file.reset(openSoundFile(path, SFM_READ, &opened.info));
-    if (!opened.file) {
-        return std::unexpected("cannot open audio clip " + path.string());
+std::expected<std::unique_ptr<SoundReader>, std::string> openClipFile(SoundFiles& files,
+                                                                      const std::filesystem::path& path,
+                                                                      double sampleRate) {
+    auto opened = files.open(path);
+    if (!opened) {
+        return std::unexpected("cannot open audio clip " + path.string() + ": " + opened.error());
     }
-    if (opened.info.samplerate != static_cast<int>(sampleRate)) {
-        return std::unexpected("audio clip " + path.string() + " is at " + std::to_string(opened.info.samplerate) +
+    if (const auto rate = static_cast<int>((*opened)->sampleRate()); rate != static_cast<int>(sampleRate)) {
+        return std::unexpected("audio clip " + path.string() + " is at " + std::to_string(rate) +
                                " Hz and the stream runs at " + std::to_string(static_cast<int>(sampleRate)) + " Hz");
     }
     return opened;
 }
 
-std::optional<Preload> preloadClip(const std::filesystem::path& path, double sampleRate, Frames sourceOffset,
-                                   Frames local, Frames frames) {
-    auto opened = openClipFile(path, sampleRate);
-    if (!opened || sf_seek(opened->file.get(), sourceOffset + local, SEEK_SET) < 0) {
+std::optional<Preload> preloadClip(SoundFiles& files, const std::filesystem::path& path, double sampleRate,
+                                   Frames sourceOffset, Frames local, Frames frames) {
+    auto opened = openClipFile(files, path, sampleRate);
+    if (!opened || !(*opened)->seek(sourceOffset + local)) {
         return std::nullopt;
     }
-    Preload preload{.start = local,
-                    .frames = 0,
-                    .samples = std::vector<float>(static_cast<std::size_t>(frames * opened->info.channels))};
-    preload.frames = std::max<sf_count_t>(sf_readf_float(opened->file.get(), preload.samples.data(), frames), 0);
-    preload.samples.resize(static_cast<std::size_t>(preload.frames * opened->info.channels));
+    SoundReader& reader = **opened;
+    const auto channels = static_cast<std::size_t>(reader.channels());
+    Preload preload{
+        .start = local, .frames = 0, .samples = std::vector<float>(static_cast<std::size_t>(frames) * channels)};
+    preload.frames = reader.read(preload.samples);
+    preload.samples.resize(static_cast<std::size_t>(preload.frames) * channels);
     return preload;
 }
 
-ClipStream::ClipStream(ClipFile opened, Frames sourceOffset, Frames length, double sampleRate, Frames maxBlock)
-    : file_(std::move(opened.file)),
-      channels_(opened.info.channels),
+ClipStream::ClipStream(std::unique_ptr<SoundReader> reader, Frames sourceOffset, Frames length, double sampleRate,
+                       Frames maxBlock)
+    : reader_(std::move(reader)),
+      channels_(reader_->channels()),
       sourceOffset_(sourceOffset),
-      length_(std::clamp<Frames>(opened.info.frames - sourceOffset, 0, length)),
+      length_(std::clamp<Frames>(reader_->frames() - sourceOffset, 0, length)),
       ring_(bytesFor(std::llround(kReadAheadSeconds * sampleRate))),
       scratch_(samplesFor(maxBlock)),
       readBuffer_(samplesFor(kReadChunkFrames)) {
-    sf_seek(file_.get(), sourceOffset_, SEEK_SET);
+    reader_->seek(sourceOffset_);
 }
 
 std::size_t ClipStream::samplesFor(Frames frames) const { return static_cast<std::size_t>(frames * channels_); }
@@ -132,7 +135,7 @@ void ClipStream::poll() {
     if (generation != readerGeneration_) {
         readerGeneration_ = generation;
         next_ = std::clamp<Frames>(seekTarget_.load(std::memory_order_relaxed), 0, length_);
-        sf_seek(file_.get(), sourceOffset_ + next_, SEEK_SET);
+        reader_->seek(sourceOffset_ + next_);
     }
     const auto current = [&] { return generation_.load(std::memory_order_acquire) == generation; };
     while (next_ < length_ && current()) {
@@ -140,7 +143,7 @@ void ClipStream::poll() {
         if (ring_.writable() < sizeof(Header) + bytesFor(frames)) {
             break;
         }
-        const sf_count_t got = sf_readf_float(file_.get(), readBuffer_.data(), frames);
+        const Frames got = reader_->read(std::span(readBuffer_).first(samplesFor(frames)));
         if (got <= 0) {
             length_ = next_;
             break;

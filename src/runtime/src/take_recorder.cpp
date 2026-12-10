@@ -36,7 +36,7 @@ std::vector<RecordedTake> TakeInbox::take() {
 }
 
 TakeRecorder::TakeRecorder(std::string trackId, TrackKind kind, int channels, double sampleRate, Frames maxBlock,
-                           Frames captureOffset, std::filesystem::path folder, TakeInbox& inbox)
+                           Frames captureOffset, std::filesystem::path folder, TakeInbox& inbox, SoundFiles& files)
     : trackId_(std::move(trackId)),
       trackKind_(kind),
       channels_(channels),
@@ -44,6 +44,7 @@ TakeRecorder::TakeRecorder(std::string trackId, TrackKind kind, int channels, do
       captureOffset_(captureOffset),
       folder_(std::move(folder)),
       inbox_(inbox),
+      files_(files),
       ring_(kind == TrackKind::audio ? static_cast<std::size_t>(std::llround(kRecordRingSeconds * sampleRate)) *
                                            static_cast<std::size_t>(channels) * sizeof(float)
                                      : kMidiRingBytes),
@@ -154,16 +155,13 @@ void TakeRecorder::start(Ticks startTick) {
     std::filesystem::path audioFile;
     if (trackKind_ == TrackKind::audio) {
         const std::filesystem::path path = freeTakePath(folder_, trackId_);
-        SF_INFO info{};
-        info.samplerate = static_cast<int>(sampleRate_);
-        info.channels = channels_;
-        info.format = SF_FORMAT_WAV | SF_FORMAT_FLOAT;
-        file_.reset(openSoundFile(path, SFM_WRITE, &info));
-        if (file_) {
+        auto created = files_.create(path, channels_, sampleRate_);
+        if (created) {
+            file_ = std::move(*created);
             audioFile = path;
             take_->audioFile = path;
         } else {
-            markDamaged("cannot write " + path.string() + ": " + sf_strerror(nullptr));
+            markDamaged("cannot write " + path.string() + ": " + created.error());
         }
     }
     const std::scoped_lock lock(progressMutex_);
@@ -228,7 +226,8 @@ void TakeRecorder::writeToFile(std::uint32_t frames) {
         return;
     }
     RecordedTake& take = *take_;
-    if (sf_writef_float(file_.get(), samples_.data(), frames) != frames) {
+    if (!file_->write(
+            std::span(samples_).first(static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels_)))) {
         markDamaged("cannot write all audio to " + take.audioFile.string());
     }
     addPeaks(frames, take.channelPeaks);

@@ -9,7 +9,8 @@
 #include <stdexcept>
 
 #include "clock.hpp"
-#include "emerick/engine/audio_backend.hpp"
+#include "denormals.hpp"
+#include "emerick/engine/device_backends.hpp"
 #include "interleaved_io.hpp"
 
 namespace emerick::engine {

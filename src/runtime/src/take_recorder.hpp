@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -9,7 +10,7 @@
 #include <vector>
 
 #include "emerick/engine/session.hpp"
-#include "emerick/engine/sound_file.hpp"
+#include "emerick/engine/sound_files.hpp"
 #include "spsc_ring.hpp"
 
 namespace emerick::engine {
@@ -30,7 +31,7 @@ private:
 class TakeRecorder {
 public:
     TakeRecorder(std::string trackId, TrackKind kind, int channels, double sampleRate, Frames maxBlock,
-                 Frames captureOffset, std::filesystem::path folder, TakeInbox& inbox);
+                 Frames captureOffset, std::filesystem::path folder, TakeInbox& inbox, SoundFiles& files);
     ~TakeRecorder();
     TakeRecorder(const TakeRecorder&) = delete;
     TakeRecorder& operator=(const TakeRecorder&) = delete;
@@ -78,6 +79,7 @@ private:
     Frames captureOffset_;
     std::filesystem::path folder_;
     TakeInbox& inbox_;
+    SoundFiles& files_;
     SpscRing ring_;
 
     bool recording_ = false;
@@ -87,7 +89,7 @@ private:
     std::vector<float> interleaved_;
 
     std::optional<RecordedTake> take_;
-    SndFile file_;
+    std::unique_ptr<SoundWriter> file_;
     std::vector<float> samples_;
     std::vector<std::uint8_t> bytes_;
 

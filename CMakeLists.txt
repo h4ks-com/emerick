@@ -24,7 +24,7 @@ endif()
 
 add_subdirectory(src/core)
 add_subdirectory(src/model)
-add_subdirectory(src/engine)
+add_subdirectory(src/runtime)
 if(EMERICK_VIEWER)
     # A static Qt's QML import scanner finds a module's imports only under a folder laid out by its URI.
     set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml)
@@ -43,6 +43,7 @@ if(EMERICK_VIEWER)
     add_subdirectory(src/viewer)
     return()
 endif()
+add_subdirectory(src/engine)
 # The CLAP bundles the app ships, laid out as they sit beside the app, so the tests scan them the same way.
 if(APPLE)
     set(emerick_bundled_app_folder ${CMAKE_BINARY_DIR}/bundled/MacOS)

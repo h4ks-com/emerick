@@ -26,6 +26,7 @@
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/view_state.hpp"
+#include "emerick/engine/disk_sound_files.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "emerick/model/json.hpp"
 #include "emerick/model/part.hpp"
@@ -124,7 +125,7 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
     : QObject(parent),
       registry_(registry),
       options_(options),
-      engine_(std::move(audio), std::move(midi), options),
+      engine_(std::move(audio), std::move(midi), std::make_unique<engine::DiskSoundFiles>(), options),
       projectsFolder_(normalizedPath(projectsFolder.empty() ? defaultProjectsFolder() : projectsFolder)) {
     engine_.setFollowSeed(QRandomGenerator::system()->generate64());
     project_.addListener([this](const model::Change&) {

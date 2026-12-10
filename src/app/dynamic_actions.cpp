@@ -14,6 +14,7 @@
 
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/audio_file.hpp"
+#include "emerick/app/dynamic_export.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/project_view.hpp"
@@ -300,6 +301,28 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
                         .category = "Parts",
                         .run = [&controller, &registry](const Json&) { return check(controller, registry); },
                         .notifies = true});
+    registry.addAction(
+        {.id = "dynamic.export",
+         .title = "Export dynamic song",
+         .description =
+             "Write the dynamic song to folder for the runtime's headless player: manifest.json and a 24-bit FLAC for "
+             "each part of each track that plays audio. Each file holds the track's signal up to and including its "
+             "last plugin insert, instrument and MIDI rendered, from the part's start to its end and then on until "
+             "every track falls silent, so a reverb or delay rings out past a part jump or loop. The built-in inserts "
+             "after that point, the fader, pan, sends, buses and the master stay live in the manifest with their "
+             "params, and lanes on them keep their curves. Time lanes on the frozen inserts play into the audio. A "
+             "game lane on a frozen insert, a plugin on a bus, overlapping parts or a song without parts fail the "
+             "export with a message naming them. The player releases notes at each part's end, so a note held from "
+             "one part into the part it runs on into stops there, and a part change before a part's end cuts its "
+             "frozen audio without a ring out.",
+         .aliases = {"export game music", "freeze dynamic song"},
+         .keywords = {"parts", "runtime", "game", "manifest", "flac"},
+         .category = "Parts",
+         .schema = {{"required", {"folder"}}, {"properties", {{"folder", {{"type", "string"}}}}}},
+         .run = [&controller,
+                 &registry](const Json& params) { return exportDynamicSong(controller, registry, params); },
+         .dialog = FileDialog{.param = "folder", .mode = FileDialogMode::Folder},
+         .notifies = true});
 }
 
 }  // namespace emerick::app

@@ -332,9 +332,9 @@ void addCycle(Snapshot& snapshot, const Session& session) {
 
 }  // namespace
 
-SnapshotBuilder::SnapshotBuilder(MidiBackend& midi, TakeInbox& inbox, PollingSet<ClipStream>& reader,
+SnapshotBuilder::SnapshotBuilder(MidiBackend& midi, SoundFiles& files, TakeInbox& inbox, PollingSet<ClipStream>& reader,
                                  PollingSet<TakeRecorder>& writer, PollingSet<MidiOutputPort>& sender)
-    : midi_(midi), inbox_(inbox), reader_(reader), writer_(writer), sender_(sender) {}
+    : midi_(midi), files_(files), inbox_(inbox), reader_(reader), writer_(writer), sender_(sender) {}
 
 BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout& layout, Frames captureOffset) {
     BuiltSnapshot built{std::make_unique<Snapshot>(), {}};
@@ -529,7 +529,7 @@ std::shared_ptr<const DrumSounds> SnapshotBuilder::drumSounds(const Metronome& m
                 if (path.empty()) {
                     return;
                 }
-                auto loaded = loadOneShot(path, sampleRate);
+                auto loaded = loadOneShot(files_, path, sampleRate);
                 if (loaded) {
                     sounds.voices[static_cast<std::size_t>(voice)] = std::move(*loaded);
                 } else {
@@ -565,7 +565,7 @@ void SnapshotBuilder::addClips(TrackState& state, const Track& track, const Sess
                                 std::to_string(clip.sourceOffset);
         std::shared_ptr<ClipStream> stream = clips_[key].lock();
         if (!stream) {
-            auto opened = openClipFile(clip.path, layout.sampleRate);
+            auto opened = openClipFile(files_, clip.path, layout.sampleRate);
             if (!opened) {
                 errors.push_back({track.id, std::move(opened.error())});
                 continue;
@@ -583,10 +583,17 @@ void SnapshotBuilder::addClips(TrackState& state, const Track& track, const Sess
                               .fadeOut = tempo.ticksToFrames(clip.fadeOut, layout.sampleRate),
                               .fadeInCurve = clip.fadeInCurve,
                               .fadeOutCurve = clip.fadeOutCurve,
-                              .preloads = {}};
+                              .preloads = {},
+                              .tail = nullptr};
         for (const Frames target : jumpTargets) {
             if (auto loaded = preload(key, clip, playback, target, layout.sampleRate)) {
                 playback.preloads.push_back(std::move(loaded));
+            }
+        }
+        if (clip.tail > 0) {
+            if (auto read = preloadClip(files_, clip.path, layout.sampleRate, clip.sourceOffset, length, clip.tail);
+                read && read->frames > 0) {
+                playback.tail = std::make_shared<const Preload>(*std::move(read));
             }
         }
         state.clips.push_back(std::move(playback));
@@ -606,7 +613,7 @@ std::shared_ptr<const Preload> SnapshotBuilder::preload(const std::string& key, 
     if (auto alive = preloads_[preloadKey].lock()) {
         return alive;
     }
-    auto read = preloadClip(clip.path, sampleRate, clip.sourceOffset, from - playback.start, to - from);
+    auto read = preloadClip(files_, clip.path, sampleRate, clip.sourceOffset, from - playback.start, to - from);
     if (!read) {
         return nullptr;
     }
@@ -662,7 +669,7 @@ void SnapshotBuilder::addRecorder(TrackState& state, const Track& track, const S
                             session.takeFolder.string();
     state.recorder = cached(recorders_, key, [&] {
         auto made = std::make_shared<TakeRecorder>(track.id, track.kind, channels, layout.sampleRate, layout.maxFrames,
-                                                   captureOffset, session.takeFolder, inbox_);
+                                                   captureOffset, session.takeFolder, inbox_, files_);
         writer_.add(made);
         return made;
     });

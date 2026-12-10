@@ -50,8 +50,9 @@ TEST_CASE("a take keeps its length and timing when the writer falls behind, and 
     constexpr Frames kFrames = 500;
     const TempFolder folder;
     TakeInbox inbox;
+    DiskSoundFiles files;
     {
-        TakeRecorder recorder("vox", TrackKind::audio, 1, kSlowRate, kFrames, 0, folder.path, inbox);
+        TakeRecorder recorder("vox", TrackKind::audio, 1, kSlowRate, kFrames, 0, folder.path, inbox, files);
         recorder.begin(0, 0);
         std::vector<float> block(static_cast<std::size_t>(kFrames));
         const std::array<const float*, 1> channels{block.data()};
@@ -122,8 +123,9 @@ TEST_CASE("a take records NaN and infinite input as zeros and counts them") {
 TEST_CASE("a MIDI take counts the events a full ring turned away") {
     const TempFolder folder;
     TakeInbox inbox;
+    DiskSoundFiles files;
     {
-        TakeRecorder recorder("keys", TrackKind::midi, 0, kRate, kBlock, 0, folder.path, inbox);
+        TakeRecorder recorder("keys", TrackKind::midi, 0, kRate, kBlock, 0, folder.path, inbox, files);
         recorder.begin(0, 0);
         const std::array<std::uint8_t, 3> note{0x90, 60, 100};
         for (int event = 0; event < 20000; ++event) {

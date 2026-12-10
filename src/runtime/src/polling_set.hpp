@@ -9,17 +9,21 @@
 
 namespace emerick::engine {
 
-// We hold members weakly, so each member's owners decide how long its worker thread polls it.
+// We hold members weakly, so each member's owners decide how long its worker thread polls it. A set without a thread
+// polls only when its owner calls pollAll.
 template <class T>
 class PollingSet {
 public:
-    explicit PollingSet(std::chrono::microseconds period)
-        : thread_([this, period](const std::stop_token& stop) {
-              while (!stop.stop_requested()) {
-                  pollAll();
-                  std::this_thread::sleep_for(period);
-              }
-          }) {}
+    PollingSet(std::chrono::microseconds period, bool threaded) {
+        if (threaded) {
+            thread_ = std::jthread([this, period](const std::stop_token& stop) {
+                while (!stop.stop_requested()) {
+                    pollAll();
+                    std::this_thread::sleep_for(period);
+                }
+            });
+        }
+    }
 
     void add(const std::shared_ptr<T>& member) {
         const std::scoped_lock lock(mutex_);

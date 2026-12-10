@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "emerick/app/params.hpp"
+#include "emerick/engine/device_backends.hpp"
 
 namespace emerick::app {
 

@@ -62,6 +62,7 @@ qt_add_library(emerick_app STATIC
     dexed.cpp
     dexed_actions.cpp
     dynamic_actions.cpp
+    dynamic_export.cpp
     game_param_actions.cpp
     effect_catalog.cpp
     fade_actions.cpp
@@ -241,6 +242,7 @@ if(EMERICK_BUILD_TESTS)
         tests/marker_test.cpp
         tests/part_test.cpp
         tests/dynamic_test.cpp
+        tests/dynamic_export_test.cpp
         tests/mcp_server_test.cpp
         tests/note_test.cpp
         tests/metronome_test.cpp

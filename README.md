@@ -84,4 +84,4 @@ Emerick is in early development. Get the [latest release](https://github.com/h4k
 
 ## License
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE). The playback runtime in `src/runtime` and the `src/core` it builds on are [MIT](src/runtime/LICENSE).

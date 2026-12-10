@@ -1,45 +1,21 @@
-# The built-in effects' param table, which the views read without the engine.
-add_library(emerick_effects src/effects.cpp)
-target_include_directories(emerick_effects PUBLIC include)
-target_link_libraries(emerick_effects PUBLIC emerick_core)
-emerick_target(emerick_effects)
-if(EMERICK_VIEWER)
-    return()
-endif()
-
 add_library(emerick_engine
     src/audio_analysis.cpp
-    src/audio_backend.cpp
     src/clap_plugin.cpp
     src/clap_library.cpp
     src/clap_params.cpp
+    src/disk_sound_files.cpp
     src/plugin_scan.cpp
-    src/clip_stream.cpp
-    src/engine.cpp
     src/interleaved_io.cpp
     src/libremidi_backend.cpp
     src/loudness_match.cpp
-    src/metronome_sounds.cpp
-    src/midi_ports.cpp
     src/mix_issues.cpp
     src/note_analysis.cpp
-    src/part_change.cpp
+    src/null_audio_backend.cpp
     src/pitch.cpp
     src/pitch_needle.cpp
-    src/plugin.cpp
-    src/rt_amp.cpp
     src/rt_clap.cpp
-    src/rt_metronome.cpp
-    src/rt_effects.cpp
-    src/rt_limiter.cpp
-    src/rt_midi.cpp
-    src/rt_process.cpp
-    src/rt_standard_effects.cpp
     src/rt_vst3.cpp
-    src/snapshot_builder.cpp
     src/spectrum.cpp
-    src/take_recorder.cpp
-    src/virtual_midi_backend.cpp
     src/vst3_plugin.cpp
     src/vst3_scan.cpp
     src/window_meter.cpp)
@@ -51,9 +27,9 @@ else()
     target_sources(emerick_engine PRIVATE src/miniaudio_backend.cpp)
     target_link_libraries(emerick_engine PRIVATE miniaudio)
 endif()
-target_include_directories(emerick_engine PUBLIC include)
+target_include_directories(emerick_engine PUBLIC include PRIVATE ${emerick_runtime_private_include})
 target_link_libraries(emerick_engine
-    PUBLIC emerick_core emerick_effects
+    PUBLIC emerick_runtime
     PRIVATE libremidi readerwriterqueue PkgConfig::SNDFILE clap-helpers vst3_sdk ${CMAKE_DL_LIBS})
 emerick_target(emerick_engine)
 
@@ -69,7 +45,7 @@ if(EMERICK_BUILD_TESTS)
     emerick_test(emerick_engine_tests tests/audio_analysis_test.cpp tests/automation_test.cpp tests/bus_test.cpp tests/clap_test.cpp tests/effects_test.cpp tests/engine_test.cpp tests/fade_test.cpp tests/gm_test.cpp tests/interleaved_io_test.cpp tests/latency_test.cpp tests/listed_devices_test.cpp
         tests/metronome_test.cpp tests/cycle_test.cpp tests/part_test.cpp tests/part_follow_test.cpp tests/midi_chase_test.cpp tests/midi_route_test.cpp tests/note_analysis_test.cpp tests/pitch_test.cpp tests/preview_test.cpp tests/signal_tap_test.cpp
         tests/recording_test.cpp tests/spectrum_test.cpp tests/standard_effects_test.cpp tests/stream_health_test.cpp tests/take_progress_test.cpp tests/vst3_test.cpp tests/window_meter_test.cpp)
-    target_include_directories(emerick_engine_tests PRIVATE src)
+    target_include_directories(emerick_engine_tests PRIVATE src ${emerick_runtime_private_include})
 
     # Test instruments as CLAP bundles: a sine synth, and copies whose entry crashes or hangs.
     set(test_clap_folder ${CMAKE_BINARY_DIR}/test-clap)

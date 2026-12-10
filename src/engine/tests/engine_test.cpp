@@ -7,6 +7,7 @@
 #include <limits>
 #include <ranges>
 
+#include "emerick/engine/disk_sound_files.hpp"
 #include "rig.hpp"
 
 using namespace emerick::engine;
@@ -313,7 +314,7 @@ TEST_CASE("a reopened stream drops the snapshot built for the old devices") {
     const EagerBackend& audio = *owner;
     Engine engine(std::move(owner),
                   std::make_unique<VirtualMidiBackend>(std::vector<std::string>{}, std::vector<std::string>{}),
-                  {kRate, kBlock});
+                  std::make_unique<DiskSoundFiles>(), {kRate, kBlock});
     Track monitored{.id = "vox", .kind = TrackKind::audio, .monitor = true};
     monitored.audioIn = {"interface", {1}};
     monitored.audioOut = {"interface", {1}};
@@ -333,7 +334,7 @@ TEST_CASE("panic reopens an open stream, which resets the delay a combined devic
     const EagerBackend& audio = *owner;
     Engine engine(std::move(owner),
                   std::make_unique<VirtualMidiBackend>(std::vector<std::string>{}, std::vector<std::string>{}),
-                  {kRate, kBlock});
+                  std::make_unique<DiskSoundFiles>(), {kRate, kBlock});
     engine.panic();
     CHECK(audio.opens == 0);
 
@@ -352,7 +353,7 @@ TEST_CASE("a session on a device that cannot run at the engine's rate throws and
     const EagerBackend& audio = *owner;
     Engine engine(std::move(owner),
                   std::make_unique<VirtualMidiBackend>(std::vector<std::string>{}, std::vector<std::string>{}),
-                  {kRate, kBlock});
+                  std::make_unique<DiskSoundFiles>(), {kRate, kBlock});
     Track vox{.id = "vox", .kind = TrackKind::audio, .monitor = true};
     vox.audioIn = {"interface", {1}};
     engine.setSession({.tempo = kTempo, .tracks = {vox}});

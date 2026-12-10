@@ -8,6 +8,7 @@
 #include "emerick/engine/audio_backend.hpp"
 #include "emerick/engine/midi_backend.hpp"
 #include "emerick/engine/session.hpp"
+#include "emerick/engine/sound_files.hpp"
 #include "polling_set.hpp"
 #include "snapshot.hpp"
 
@@ -24,7 +25,7 @@ struct BuiltSnapshot {
 // streams, recorders and ports while a snapshot holds them, so a swap keeps read-ahead and takes in flight.
 class SnapshotBuilder {
 public:
-    SnapshotBuilder(MidiBackend& midi, TakeInbox& inbox, PollingSet<ClipStream>& reader,
+    SnapshotBuilder(MidiBackend& midi, SoundFiles& files, TakeInbox& inbox, PollingSet<ClipStream>& reader,
                     PollingSet<TakeRecorder>& writer, PollingSet<MidiOutputPort>& sender);
     ~SnapshotBuilder() = default;
     SnapshotBuilder(const SnapshotBuilder&) = delete;
@@ -67,6 +68,7 @@ private:
                                                  std::vector<SessionError>& errors);
 
     MidiBackend& midi_;
+    SoundFiles& files_;
     TakeInbox& inbox_;
     PollingSet<ClipStream>& reader_;
     PollingSet<TakeRecorder>& writer_;

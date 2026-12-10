@@ -16,6 +16,7 @@
 #include <string>
 #endif
 
+using emerick::viewer::DynamicState;
 using emerick::viewer::Viewer;
 
 namespace {
@@ -65,6 +66,45 @@ void followMix(Viewer& viewer, QObject* owner) {
         }
     });
 }
+
+constexpr int kRuntimePollMs = 30;
+
+// The page's emerickDynamic object wraps the runtime player and only exists once the song has loaded, so every call
+// waits for it.
+emscripten::val dynamicPlayer() { return emscripten::val::global("emerickDynamic"); }
+
+DynamicState runtimeState(const emscripten::val& player) {
+    const emscripten::val state = player.call<emscripten::val>("state");
+    return {.playing = state["playing"].as<bool>(),
+            .playingPart = state["playingPart"].as<std::string>(),
+            .queuedPart = state["queuedPart"].as<std::string>(),
+            .queuedAt = static_cast<qint64>(state["queuedAtTicks"].as<double>()),
+            .positionTicks = static_cast<qint64>(state["positionTicks"].as<double>())};
+}
+
+void followRuntime(Viewer& viewer, QObject* owner) {
+    auto* timer = new QTimer(owner);
+    QObject::connect(timer, &QTimer::timeout, owner, [&viewer] {
+        if (const emscripten::val player = dynamicPlayer(); !player.isUndefined()) {
+            viewer.project.setDynamicState(runtimeState(player));
+        }
+    });
+    timer->start(kRuntimePollMs);
+    const auto call = [](const char* method, const auto&... arguments) {
+        if (const emscripten::val player = dynamicPlayer(); !player.isUndefined()) {
+            player.call<void>(method, arguments...);
+        }
+    };
+    auto& registry = viewer.registry;
+    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::partPlayRequested, owner,
+                     [call](const QString& part) { call("play", part.toStdString()); });
+    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::partEventRequested, owner,
+                     [call](const QString& event) { call("event", event.toStdString()); });
+    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::gameParamRequested, owner,
+                     [call](const QString& param, double value) { call("setParam", param.toStdString(), value); });
+    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::playToggled, owner, [call] { call("toggle"); });
+    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::pauseRequested, owner, [call] { call("stop"); });
+}
 #endif
 
 void reportLoadError(const QString& error) {
@@ -95,6 +135,8 @@ int run(int argc, char** argv) {
     parser.addPositionalArgument("project", "URL or path of the project.json to show.");
     const QCommandLineOption bundle("bundle", "URL of the bundle folder the peak files sit in.", "url");
     parser.addOption(bundle);
+    const QCommandLineOption dynamic("dynamic", "Play the song through the page's runtime in place of its mix.");
+    parser.addOption(dynamic);
     parser.process(application);
 
     const QUrl project = QUrl::fromUserInput(parser.positionalArguments().value(0, QStringLiteral("project.json")),
@@ -111,7 +153,11 @@ int run(int argc, char** argv) {
     }
     view.resize(kWidth, kHeight);
 #ifdef Q_OS_WASM
-    followMix(viewer, &view);
+    if (parser.isSet(dynamic)) {
+        followRuntime(viewer, &view);
+    } else {
+        followMix(viewer, &view);
+    }
 #endif
     QNetworkAccessManager network;
     loadProject(viewer, network, project);

@@ -102,6 +102,16 @@ ViewerRegistry::ViewerRegistry(const ViewerProject& project, app::Nav& nav, QObj
               });
     addAction(kEditClipKeys.id, kEditClipKeys.title, {},
               [this](const QVariantMap& params) { openInPianoRoll(params.value("clip").toString()); });
+    using app::kPartEventKeys, app::kPlayPartKeys, app::kSetGameParamKeys, app::kTogglePartsKeys;
+    addAction(kTogglePartsKeys.id, kTogglePartsKeys.title, keys(kTogglePartsKeys.shortcut),
+              [this](const QVariantMap&) { nav_.setPartsOpen(!nav_.partsOpen()); });
+    addAction(kPlayPartKeys.id, kPlayPartKeys.title, {},
+              [this](const QVariantMap& params) { emit partPlayRequested(params.value("part").toString()); });
+    addAction(kPartEventKeys.id, kPartEventKeys.title, {},
+              [this](const QVariantMap& params) { emit partEventRequested(params.value("event").toString()); });
+    addAction(kSetGameParamKeys.id, kSetGameParamKeys.title, {}, [this](const QVariantMap& params) {
+        emit gameParamRequested(params.value("param").toString(), params.value("value").toDouble());
+    });
     addAction("automation.showLane", "Show automation lane", {}, [this](const QVariantMap& params) {
         nav_.showLane(params.value("track").toString(), params.value("param").toString(), params.value("add").toBool(),
                       params.value("replace").toString());

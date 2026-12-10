@@ -75,10 +75,21 @@ def test_the_queued_part_becomes_the_playing_part_at_the_bar(audio_folder: Path)
     render_quanta(player, SCENARIO["quantaBeforeEvent"])
     player.event(SCENARIO["event"])
     assert (player.playing, player.playing_part, player.queued_part) == (True, "calm", "fight")
+    assert player.queued_at_ticks == 3840
     render_quanta(player, 70 - SCENARIO["quantaBeforeEvent"])
     assert (player.playing_part, player.queued_part) == ("fight", None)
     player.stop()
     assert player.playing is False
+
+
+def test_the_player_reports_its_playhead_in_ticks(audio_folder: Path) -> None:
+    player = load(audio_folder)
+    assert player.position_ticks == 0
+    player.play(SCENARIO["part"])
+    render_quanta(player, 10)
+    assert player.position_ticks > 0
+    player.stop()
+    assert player.position_ticks == 0
 
 
 def test_the_player_reports_what_it_refuses() -> None:

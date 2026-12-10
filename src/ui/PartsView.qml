@@ -28,7 +28,7 @@ Rectangle {
 
         RowLayout {
             spacing: Theme.space2
-            visible: view.parts.pads.length > 0
+            visible: view.parts.pads.length > 0 && !Registry.readOnly
             SearchCombo {
                 objectName: "part.play:when"
                 model: view.parts.whens
@@ -56,6 +56,7 @@ Rectangle {
             spacing: Theme.space3
             ChromeButton {
                 objectName: "gameParam.add"
+                visible: !Registry.readOnly
                 iconName: "plus"
                 params: ({name: view.nextGameParamName()})
             }
@@ -66,7 +67,14 @@ Rectangle {
                     required property int index
                     readonly property var game: Project.gameParams[index] ?? {id: "", name: "", min: 0, max: 1, default: 0, value: 0}
                     spacing: Theme.space2
+                    Label {
+                        visible: Registry.readOnly
+                        text: paramSlider.game.name
+                        color: Theme.ink
+                        font.pixelSize: Theme.textLabel
+                    }
                     TextField {
+                        visible: !Registry.readOnly
                         objectName: "gameParam.edit:" + paramSlider.game.id + ":name"
                         text: paramSlider.game.name
                         placeholderText: "Name the game parameter"
@@ -90,6 +98,7 @@ Rectangle {
                     }
                     DragNumber {
                         objectName: "gameParam.edit:" + paramSlider.game.id + ":min"
+                        visible: !Registry.readOnly
                         actionId: "gameParam.edit"
                         toolTip: "Set the lowest value"
                         step: 0.1
@@ -100,6 +109,7 @@ Rectangle {
                     }
                     DragNumber {
                         objectName: "gameParam.edit:" + paramSlider.game.id + ":default"
+                        visible: !Registry.readOnly
                         actionId: "gameParam.edit"
                         toolTip: "Set the starting value"
                         step: 0.1
@@ -114,6 +124,7 @@ Rectangle {
                     }
                     DragNumber {
                         objectName: "gameParam.edit:" + paramSlider.game.id + ":max"
+                        visible: !Registry.readOnly
                         actionId: "gameParam.edit"
                         toolTip: "Set the highest value"
                         step: 0.1
@@ -124,6 +135,7 @@ Rectangle {
                     }
                     ChromeButton {
                         objectName: "gameParam.remove:" + paramSlider.game.id
+                        visible: !Registry.readOnly
                         actionId: "gameParam.remove"
                         params: ({param: paramSlider.game.id})
                         iconName: "x"

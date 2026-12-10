@@ -24,7 +24,8 @@ export class EmerickPlayer extends EventTarget {
   #node;
   #pending = new Map();
   #nextId = 0;
-  #state = { playing: false, playingPart: null, queuedPart: null };
+  #positionTicks = 0;
+  #state = { playing: false, playingPart: null, queuedPart: null, queuedAtTicks: null };
 
   // Loads the song a dynamic.export wrote. manifest is the URL of its manifest.json or the parsed manifest, whose audio
   // then loads from baseUrl. The context's sample rate must equal the song's, which a context made here does.
@@ -79,6 +80,14 @@ export class EmerickPlayer extends EventTarget {
     return this.#state.queuedPart;
   }
 
+  get queuedAtTicks() {
+    return this.#state.queuedAtTicks;
+  }
+
+  get positionTicks() {
+    return this.#state.playing ? this.#positionTicks : 0;
+  }
+
   connect(destination = this.context.destination) {
     this.#node.connect(destination);
     return this;
@@ -115,7 +124,11 @@ export class EmerickPlayer extends EventTarget {
     });
   }
 
-  #receive({ id, result, error, state }) {
+  #receive({ id, result, error, state, positionTicks }) {
+    if (positionTicks !== undefined) {
+      this.#positionTicks = positionTicks;
+      return;
+    }
     if (state) {
       this.#state = state;
       this.dispatchEvent(new CustomEvent('statechange', { detail: state }));

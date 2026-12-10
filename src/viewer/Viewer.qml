@@ -33,6 +33,13 @@ Rectangle {
                 activeColor: Theme.ink
             }
             ChromeButton {
+                objectName: "view.toggleParts"
+                iconName: "squares-four"
+                visible: Project.hasParts
+                active: Nav.partsOpen
+                activeColor: Theme.ink
+            }
+            ChromeButton {
                 objectName: "view.togglePianoRoll"
                 iconName: "music-notes"
                 active: Nav.pianoRollOpen
@@ -61,9 +68,18 @@ Rectangle {
     }
 
     TrackList {
+        visible: !Nav.partsOpen
         anchors.top: controlBar.bottom
         anchors.bottom: pianoRollDock.top
         width: parent.width
+    }
+
+    Loader {
+        active: Nav.partsOpen
+        anchors.top: controlBar.bottom
+        anchors.bottom: pianoRollDock.top
+        width: parent.width
+        sourceComponent: PartsView {}
     }
 
     // The open docks split the app's share of the height between them.

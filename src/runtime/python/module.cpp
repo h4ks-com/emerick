@@ -123,6 +123,17 @@ public:
         return text(emerick_player_queued_part(player_.get()));
     }
 
+    [[nodiscard]] std::int64_t positionTicks() const {
+        const std::scoped_lock lock(mutex_);
+        return emerick_player_position_ticks(player_.get());
+    }
+
+    [[nodiscard]] std::optional<std::int64_t> queuedAtTicks() const {
+        const std::scoped_lock lock(mutex_);
+        const std::int64_t at = emerick_player_queued_at_ticks(player_.get());
+        return at < 0 ? std::nullopt : std::optional<std::int64_t>(at);
+    }
+
 private:
     int check(int result) const {
         if (result == -1) {
@@ -156,5 +167,7 @@ NB_MODULE(emerick_runtime, module) {
         .def("render", &Player::render, "frames"_a)
         .def_prop_ro("playing", &Player::playing)
         .def_prop_ro("playing_part", &Player::playingPart)
-        .def_prop_ro("queued_part", &Player::queuedPart);
+        .def_prop_ro("queued_part", &Player::queuedPart)
+        .def_prop_ro("position_ticks", &Player::positionTicks)
+        .def_prop_ro("queued_at_ticks", &Player::queuedAtTicks);
 }

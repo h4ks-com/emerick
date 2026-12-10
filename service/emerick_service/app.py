@@ -42,7 +42,7 @@ from emerick_service.sessions import (
     UnknownSessionError,
 )
 from emerick_service.storage import LocalStorage, PathEscapeError, S3Storage, Storage, contained, file_chunks
-from emerick_service.viewer import Renderer, choose_bundle
+from emerick_service.viewer import DYNAMIC_FOLDER, Renderer, choose_bundle, has_parts, read_all
 
 log = logging.getLogger(__name__)
 
@@ -237,6 +237,21 @@ def create_app(settings: Settings, storage: Storage | None = None) -> FastAPI:
             path = state.path
         return await stored_file(request, project_id, path, {"Cache-Control": "no-cache"})
 
+    @app.get("/projects/{project_id}/dynamic/{bundle:path}/viewer-dynamic/{name:path}")
+    async def dynamic_song(request: Request, project_id: str, bundle: str, name: str) -> Response:
+        project_or_404(project_id)
+        if name == "manifest.json":
+            state = await renderer.mix(project_id, bundle)
+            if state.error is not None:
+                raise FileNotFoundError(f"the project has no dynamic song and rendering one failed: {state.error}")
+            if state.rendering:
+                return JSONResponse(
+                    {"detail": "rendering the dynamic song, retry soon"}, status_code=202, headers={"Retry-After": "5"}
+                )
+        return await stored_file(
+            request, project_id, f"{bundle}/{DYNAMIC_FOLDER}/{name}", {"Cache-Control": "no-cache"}
+        )
+
     @app.get("/projects/{project_id}/viewer/")
     async def viewer_page(
         request: Request, project_id: str, bundle: str | None = None, project: str | None = None
@@ -248,16 +263,17 @@ def create_app(settings: Settings, storage: Storage | None = None) -> FastAPI:
         files = await asyncio.to_thread(manager.storage.files, project_id)
         folder = f"{base_url(settings.public_url, request)}/projects/{project_id}"
         chosen = quote(choose_bundle(files, bundle))
-        query = urlencode(
-            {
-                "project": f"{folder}/files/{chosen}/project.json",
-                "mix": f"{folder}/mix?bundle={chosen}",
-                "bundle": f"{folder}/files/{chosen}",
-            }
-        )
-        return RedirectResponse(f"{request.url.path}?{query}", status_code=307)
+        project_json = await asyncio.to_thread(read_all, manager.storage, project_id, f"{chosen}/project.json")
+        urls = {
+            "project": f"{folder}/files/{chosen}/project.json",
+            "mix": f"{folder}/mix?bundle={chosen}",
+            "bundle": f"{folder}/files/{chosen}",
+        }
+        if has_parts(project_json):
+            urls["dynamic"] = f"{folder}/dynamic/{chosen}/viewer-dynamic/"
+        return RedirectResponse(f"{request.url.path}?{urlencode(urls)}", status_code=307)
 
-    @app.get("/projects/{project_id}/viewer/{name}")
+    @app.get("/projects/{project_id}/viewer/{name:path}")
     def viewer_asset(request: Request, name: str) -> Response:
         file = viewer_file(settings.viewer_dir, name)
         stat = file.stat()

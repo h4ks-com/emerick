@@ -33,6 +33,8 @@ void showAutomation(const model::Document& document, app::Nav& nav) {
 Viewer::Viewer() {
     QObject::connect(&registry, &ViewerRegistry::seekRequested, &project,
                      [this](double seconds) { project.setPositionSeconds(seconds); });
+    QObject::connect(&registry, &ViewerRegistry::gameParamRequested, &project,
+                     [this](const QString& param, double value) { project.setGameValue(param, value); });
     const auto showPosition = [this] { clock.show(project.document().tempo, project.positionTicks()); };
     QObject::connect(&project, &ViewerProject::transportChanged, &clock, showPosition);
     QObject::connect(&project, &ViewerProject::projectChanged, &clock, showPosition);
@@ -66,6 +68,7 @@ QString Viewer::load(const QByteArray& json, const QString& name) {
     } else {
         app::applyViewState(nav, project.document().view);
     }
+    nav.setPartsOpen(project.hasParts());
     return {};
 }
 

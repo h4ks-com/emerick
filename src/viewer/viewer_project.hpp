@@ -4,13 +4,25 @@
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
+#include <map>
+#include <string>
 
 #include "emerick/model/document.hpp"
 
 namespace emerick::viewer {
 
+// What the wasm runtime reports about the song it plays: the part that plays, the part a waiting change leads to and
+// the tick it plays at (-1 while none waits), and the playhead.
+struct DynamicState {
+    bool playing = false;
+    std::string playingPart;
+    std::string queuedPart;
+    qint64 queuedAt = -1;
+    qint64 positionTicks = 0;
+};
+
 // The read-only half of the app's Project singleton: the document loaded from project.json and a playhead that the
-// page's audio element moves. QML binds to it by the same names as to ProjectController.
+// page's audio element or the runtime moves. QML binds to it by the same names as to ProjectController.
 class ViewerProject : public QObject {
     Q_OBJECT
     Q_PROPERTY(qint64 positionTicks READ positionTicks NOTIFY transportChanged)
@@ -29,6 +41,9 @@ class ViewerProject : public QObject {
     Q_PROPERTY(QVariantMap routeDevices READ routeDevices CONSTANT)
     Q_PROPERTY(int trackColorCount READ trackColorCount CONSTANT)
     Q_PROPERTY(QString name READ name NOTIFY projectChanged)
+    Q_PROPERTY(bool hasParts READ hasParts NOTIFY projectChanged)
+    Q_PROPERTY(QVariantMap parts READ parts NOTIFY partsChanged)
+    Q_PROPERTY(QVariantList gameParams READ gameParams NOTIFY gameParamsChanged)
 
 public:
     using QObject::QObject;
@@ -60,6 +75,14 @@ public:
     void setPositionSeconds(double seconds);
     [[nodiscard]] double positionSeconds() const { return document_.tempo.ticksToSeconds(positionTicks_); }
 
+    // A part is a marker with a length, so a song with one plays through the runtime.
+    [[nodiscard]] bool hasParts() const;
+    [[nodiscard]] QVariantMap parts() const;
+    [[nodiscard]] QVariantList gameParams() const;
+    // The playhead only follows the runtime while it plays.
+    void setDynamicState(const DynamicState& state);
+    void setGameValue(const QString& id, double value);
+
     Q_INVOKABLE static qint64 placed(qint64 ticks, int modifiers);
     Q_INVOKABLE QString ticksText(qint64 ticks, bool duration) const;
     Q_INVOKABLE static QVariantList fadeCurve(const QString& shape, double curve);
@@ -70,12 +93,18 @@ public:
 signals:
     void transportChanged();
     void projectChanged();
+    void partsChanged();
+    void gameParamsChanged();
 
 private:
+    void setPositionTicks(qint64 ticks);
+
     model::Document document_;
     QString name_;
     qint64 positionTicks_ = 0;
     bool playing_ = false;
+    DynamicState dynamic_;
+    std::map<std::string, double> gameValues_;
 };
 
 }  // namespace emerick::viewer

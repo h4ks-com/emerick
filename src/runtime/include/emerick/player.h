@@ -44,6 +44,10 @@ int emerick_player_playing(const EmerickPlayer* player);
 const char* emerick_player_playing_part(const EmerickPlayer* player);
 /* The id of the part a waiting change leads to, or NULL. */
 const char* emerick_player_queued_part(const EmerickPlayer* player);
+/* The playhead in the song's ticks, 960 to a quarter note, as the parts' ranges count them, or 0 while nothing plays. */
+int64_t emerick_player_position_ticks(const EmerickPlayer* player);
+/* The tick at which a waiting change plays, in the same ticks, or -1 while none waits. */
+int64_t emerick_player_queued_at_ticks(const EmerickPlayer* player);
 const char* emerick_player_last_error(const EmerickPlayer* player);
 
 #ifdef __cplusplus

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -203,6 +204,23 @@ Json partsView(const model::Document& document, const PartsNow& now, core::Ticks
                           return choice(when.id, when.title);
                       }) | std::ranges::to<Json::array_t>()},
             {"when", model::partSyncId(model::PartTrigger{}.when)}};
+}
+
+double gameParamValue(const model::GameParam& param, const std::map<std::string, double>& live) {
+    const auto found = live.find(param.id.value);
+    return found == live.end() ? param.defaultValue : std::clamp(found->second, param.min, param.max);
+}
+
+QVariantList gameParamsList(const model::Document& document, const std::map<std::string, double>& live) {
+    return document.gameParams | std::views::transform([&live](const model::GameParam& param) {
+               return QVariant{QVariantMap{{"id", QString::fromStdString(param.id.value)},
+                                           {"name", QString::fromStdString(param.name)},
+                                           {"min", param.min},
+                                           {"max", param.max},
+                                           {"default", param.defaultValue},
+                                           {"value", gameParamValue(param, live)}}};
+           }) |
+           std::ranges::to<QVariantList>();
 }
 
 Json markersState(const model::Document& document) {

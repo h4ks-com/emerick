@@ -1,6 +1,7 @@
 #include "viewer_project.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 #include "emerick/app/project_view.hpp"
@@ -11,7 +12,11 @@ namespace emerick::viewer {
 void ViewerProject::setDocument(model::Document document, QString name) {
     document_ = std::move(document);
     name_ = std::move(name);
+    gameValues_.clear();
+    dynamic_ = {};
     emit projectChanged();
+    emit partsChanged();
+    emit gameParamsChanged();
 }
 
 QString ViewerProject::positionText() const { return app::positionText(document_.tempo, positionTicks_); }
@@ -32,11 +37,47 @@ QVariantList ViewerProject::markers() const { return app::toVariant(app::markers
 QVariantMap ViewerProject::cycle() const { return app::cycleEntry(document_.cycle); }
 
 void ViewerProject::setPositionSeconds(double seconds) {
-    const qint64 ticks = document_.tempo.secondsToTicks(std::max(0.0, seconds));
+    setPositionTicks(document_.tempo.secondsToTicks(std::max(0.0, seconds)));
+}
+
+void ViewerProject::setPositionTicks(qint64 ticks) {
     if (ticks != positionTicks_) {
         positionTicks_ = ticks;
         emit transportChanged();
     }
+}
+
+bool ViewerProject::hasParts() const {
+    return std::ranges::any_of(document_.markers, [](const model::Marker& marker) { return marker.length > 0; });
+}
+
+QVariantMap ViewerProject::parts() const {
+    const app::PartsNow now{
+        .playing = playing_ ? model::findMarker(document_, model::MarkerId{dynamic_.playingPart}) : nullptr,
+        .queued = dynamic_.queuedPart.empty()
+                      ? std::nullopt
+                      : std::optional{app::QueuedPart{model::MarkerId{dynamic_.queuedPart}, dynamic_.queuedAt}}};
+    return app::toVariant(app::partsView(document_, now, positionTicks_, ticksPerBeat(), playing_)).toMap();
+}
+
+QVariantList ViewerProject::gameParams() const { return app::gameParamsList(document_, gameValues_); }
+
+void ViewerProject::setDynamicState(const DynamicState& state) {
+    const bool changed = state.playing != dynamic_.playing || state.playingPart != dynamic_.playingPart ||
+                         state.queuedPart != dynamic_.queuedPart || state.queuedAt != dynamic_.queuedAt;
+    dynamic_ = state;
+    setPlaying(state.playing);
+    if (state.playing) {
+        setPositionTicks(state.positionTicks);
+    }
+    if (changed || state.playing) {
+        emit partsChanged();
+    }
+}
+
+void ViewerProject::setGameValue(const QString& id, double value) {
+    gameValues_[id.toStdString()] = value;
+    emit gameParamsChanged();
 }
 
 qint64 ViewerProject::placed(qint64 ticks, int /*modifiers*/) { return ticks; }

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from emerick_service.app import RangeNotSatisfiableError, byte_span
 from emerick_service.config import Settings
-from emerick_service.viewer import render_args
+from emerick_service.viewer import has_parts, render_args
 
 
 def put(client: TestClient, project_id: str, path: str, content: bytes) -> None:
@@ -188,6 +188,75 @@ def test_failed_render_answers_404_and_does_not_retry(make_client: MakeClient) -
     failed = client.get(f"/projects/{project_id}/mix")
     assert failed.status_code == 404
     assert "emerick exited with code 1" in failed.json()["detail"]
+
+
+PARTS = b'{"markers": [{"length": 3840}]}'
+
+
+def wait_for_song(client: TestClient, url: str, timeout: float = 10) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if client.get(url).status_code != 202:
+            return
+        time.sleep(0.1)
+    raise AssertionError("the song never exported")
+
+
+def test_has_parts_needs_a_marker_with_a_length() -> None:
+    assert has_parts(PARTS)
+    assert not has_parts(b'{"markers": [{"length": 0}, {}]}')
+    assert not has_parts(b'{"tracks": []}')
+    assert not has_parts(b"not json")
+
+
+def test_viewer_page_names_the_song_folder_of_a_project_with_parts(make_client: MakeClient, viewer_dir: Path) -> None:
+    client = make_client(viewer_dir=viewer_dir)
+    project_id = new_project(client)
+    put(client, project_id, "song.erk/project.json", PARTS)
+    page = client.get(f"/projects/{project_id}/viewer/", follow_redirects=False)
+    query = parse_qs(urlsplit(page.headers["location"]).query)
+    assert query["dynamic"] == [f"http://testserver/projects/{project_id}/dynamic/song.erk/viewer-dynamic/"]
+
+
+def test_viewer_assets_come_from_folders(make_client: MakeClient, viewer_dir: Path) -> None:
+    (viewer_dir / "runtime").mkdir()
+    (viewer_dir / "runtime" / "index.js").write_text("export {};")
+    client = make_client(viewer_dir=viewer_dir)
+    asset = client.get(f"/projects/{new_project(client)}/viewer/runtime/index.js")
+    assert (asset.status_code, asset.text) == (200, "export {};")
+
+
+def test_song_of_a_project_with_parts_exports_once_per_project_json(make_client: MakeClient, tmp_path: Path) -> None:
+    client = make_client()
+    project_id = new_project(client)
+    put(client, project_id, "song.erk/project.json", PARTS)
+    base = f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic"
+
+    first = client.get(f"{base}/manifest.json")
+    assert (first.status_code, first.headers["retry-after"]) == (202, "5")
+    wait_for_song(client, f"{base}/manifest.json")
+    assert client.get(f"{base}/manifest.json").json() == {"parts": []}
+    assert client.get(f"{base}/calm-music.flac", headers={"Range": "bytes=1-2"}).content == b"La"
+    folder = tmp_path / "data" / "projects" / project_id / "song.erk" / "viewer-dynamic"
+    modified = (folder / "manifest.json").stat().st_mtime_ns
+
+    assert client.get(f"{base}/manifest.json").status_code == 200
+    time.sleep(0.7)
+    assert (folder / "manifest.json").stat().st_mtime_ns == modified
+
+    put(client, project_id, "song.erk/project.json", b'{"markers": [{"length": 960}]}')
+    assert client.get(f"{base}/manifest.json").status_code == 202
+    wait_for_song(client, f"{base}/manifest.json")
+    assert (folder / "manifest.json").stat().st_mtime_ns != modified
+
+
+def test_project_without_parts_exports_no_song(make_client: MakeClient, tmp_path: Path) -> None:
+    client = make_client()
+    project_id = new_project(client)
+    put(client, project_id, "song.erk/project.json", b'{"tracks": []}')
+    wait_for_render(client, project_id)
+    assert client.get(f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic/manifest.json").status_code == 404
+    assert not (tmp_path / "data" / "projects" / project_id / "song.erk" / "viewer-dynamic").exists()
 
 
 def test_project_without_bundle_has_no_mix(make_client: MakeClient) -> None:

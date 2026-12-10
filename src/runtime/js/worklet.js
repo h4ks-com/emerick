@@ -1,13 +1,15 @@
 import { WasmPlayer } from './wasm.js';
 
 const channels = 2;
+const positionEvery = 8;
 const playerMethods = ['setAudio', 'play', 'stop', 'event', 'setParam', 'seed'];
 
 class EmerickPlayerProcessor extends AudioWorkletProcessor {
   #player = null;
   #queue = Promise.resolve();
   #scratch = new Float32Array(128 * channels);
-  #state = { playing: false, playingPart: null, queuedPart: null };
+  #quanta = 0;
+  #state = { playing: false, playingPart: null, queuedPart: null, queuedAtTicks: null };
 
   constructor() {
     super();
@@ -39,13 +41,14 @@ class EmerickPlayerProcessor extends AudioWorkletProcessor {
   }
 
   #publishState() {
-    const { playing, playingPart, queuedPart } = this.#player;
+    const { playing, playingPart, queuedPart, queuedAtTicks } = this.#player;
     const changed =
       playing !== this.#state.playing ||
       playingPart !== this.#state.playingPart ||
-      queuedPart !== this.#state.queuedPart;
+      queuedPart !== this.#state.queuedPart ||
+      queuedAtTicks !== this.#state.queuedAtTicks;
     if (changed) {
-      this.#state = { playing, playingPart, queuedPart };
+      this.#state = { playing, playingPart, queuedPart, queuedAtTicks };
       this.port.postMessage({ state: this.#state });
     }
   }
@@ -65,6 +68,10 @@ class EmerickPlayerProcessor extends AudioWorkletProcessor {
       right[frame] = this.#scratch[frame * channels + 1];
     }
     this.#publishState();
+    this.#quanta += 1;
+    if (this.#quanta % positionEvery === 0) {
+      this.port.postMessage({ positionTicks: this.#player.positionTicks });
+    }
     return true;
   }
 }

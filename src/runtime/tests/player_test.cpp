@@ -92,6 +92,32 @@ TEST_CASE("the player plays a part, rings its clip's tail into the next loop and
     CHECK(emerick_player_queued_part(player.get()) == nullptr);
 }
 
+TEST_CASE("the player reports its playhead in ticks while it plays") {
+    const PlayerHandle player = created(twoParts());
+    give(player.get(), "calm.flac", kBarFrames + kTail, 0.5F);
+    give(player.get(), "fight.flac", kBarFrames, 0.25F);
+    CHECK(emerick_player_position_ticks(player.get()) == 0);
+    REQUIRE(emerick_player_play(player.get(), "Fight") == 0);
+    CHECK(emerick_player_position_ticks(player.get()) == kBar);
+    rendered(player.get(), kBarFrames / 2);
+    CHECK(emerick_player_position_ticks(player.get()) == Approx(kBar + kBar / 2).margin(2));
+    REQUIRE(emerick_player_stop(player.get()) == 0);
+    CHECK(emerick_player_position_ticks(player.get()) == 0);
+}
+
+TEST_CASE("the player reports the tick a waiting change plays at") {
+    const PlayerHandle player = created(twoParts());
+    give(player.get(), "calm.flac", kBarFrames + kTail, 0.5F);
+    give(player.get(), "fight.flac", kBarFrames, 0.25F);
+    CHECK(emerick_player_queued_at_ticks(player.get()) == -1);
+    REQUIRE(emerick_player_play(player.get(), "Calm") == 0);
+    rendered(player.get(), kBarFrames / 4);
+    REQUIRE(emerick_player_event(player.get(), "danger") == 1);
+    CHECK(emerick_player_queued_at_ticks(player.get()) == kBar);
+    rendered(player.get(), kBarFrames);
+    CHECK(emerick_player_queued_at_ticks(player.get()) == -1);
+}
+
 TEST_CASE("the player fades a clip out when a part change leaves it before its end") {
     constexpr Frames kDeclick = kDeclickFrames;
     Song song = twoParts();

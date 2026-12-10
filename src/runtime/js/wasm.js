@@ -111,6 +111,15 @@ export class WasmPlayer {
     return this.#cachedString(this.#exports.emerick_player_queued_part(this.#player));
   }
 
+  get positionTicks() {
+    return Number(this.#exports.emerick_player_position_ticks(this.#player));
+  }
+
+  get queuedAtTicks() {
+    const at = Number(this.#exports.emerick_player_queued_at_ticks(this.#player));
+    return at < 0 ? null : at;
+  }
+
   setAudio(name, samples, channels, sampleRate) {
     const bytes = samples.length * Float32Array.BYTES_PER_ELEMENT;
     const copy = this.#exports.malloc(bytes);

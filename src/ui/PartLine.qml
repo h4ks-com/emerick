@@ -30,6 +30,7 @@ RowLayout {
     }
     ChromeButton {
         objectName: line.removeName
+        visible: !Registry.readOnly
         actionId: line.removeAction
         iconName: "x"
         implicitHeight: Theme.headerButton

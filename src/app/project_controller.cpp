@@ -24,6 +24,7 @@
 #include "emerick/app/project_files.hpp"
 #include "emerick/app/project_health.hpp"
 #include "emerick/app/project_state.hpp"
+#include "emerick/app/project_view.hpp"
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/view_state.hpp"
 #include "emerick/engine/disk_sound_files.hpp"
@@ -938,22 +939,9 @@ QVariantMap ProjectController::parts() const {
         .toMap();
 }
 
-QVariantList ProjectController::gameParams() const {
-    return project_.document().gameParams | std::views::transform([this](const model::GameParam& param) {
-               return QVariant{QVariantMap{{"id", qs(param.id.value)},
-                                           {"name", qs(param.name)},
-                                           {"min", param.min},
-                                           {"max", param.max},
-                                           {"default", param.defaultValue},
-                                           {"value", gameValue(param)}}};
-           }) |
-           std::ranges::to<QVariantList>();
-}
+QVariantList ProjectController::gameParams() const { return gameParamsList(project_.document(), gameValues_); }
 
-double ProjectController::gameValue(const model::GameParam& param) const {
-    const auto live = gameValues_.find(param.id.value);
-    return live == gameValues_.end() ? param.defaultValue : std::clamp(live->second, param.min, param.max);
-}
+double ProjectController::gameValue(const model::GameParam& param) const { return gameParamValue(param, gameValues_); }
 
 void ProjectController::setGameValue(const model::GameParam& param, double value) {
     flush();

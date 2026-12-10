@@ -9,6 +9,7 @@
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/automation_params.hpp"
 #include "emerick/app/project_actions.hpp"
+#include "emerick/app/view_actions.hpp"
 #include "emerick/model/automation.hpp"
 
 namespace emerick::app {
@@ -186,8 +187,8 @@ void registerGameParams(Registry& registry, ProjectController& controller) {
              },
          .notifies = true});
     registry.addAction(
-        {.id = "dynamic.setParam",
-         .title = "Set game parameter value",
+        {.id = kSetGameParamKeys.id,
+         .title = kSetGameParamKeys.title,
          .description = "Sets the live value of a game parameter within its range. Every param lane over it moves its "
                         "target to the lane's curve at the value, easing over a few tens of milliseconds.",
          .aliases = {"game value", "set rtpc"},

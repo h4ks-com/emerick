@@ -75,6 +75,7 @@ Rectangle {
             }
             ChromeButton {
                 objectName: "part.addTrigger:" + pad.part.id
+                visible: !Registry.readOnly
                 actionId: "part.addTrigger"
                 iconName: "plus"
                 implicitHeight: Theme.headerButton
@@ -83,6 +84,7 @@ Rectangle {
             }
             ChromeButton {
                 objectName: "part.addFollow:" + pad.part.id
+                visible: !Registry.readOnly
                 actionId: "part.addFollow"
                 iconName: "repeat"
                 implicitHeight: Theme.headerButton

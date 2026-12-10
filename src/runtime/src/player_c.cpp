@@ -163,6 +163,14 @@ const char* emerick_player_queued_part(const EmerickPlayer* player) {
     return player == nullptr ? nullptr : partId(player->player->queuedPart());
 }
 
+int64_t emerick_player_position_ticks(const EmerickPlayer* player) {
+    return player == nullptr ? 0 : player->player->positionTicks();
+}
+
+int64_t emerick_player_queued_at_ticks(const EmerickPlayer* player) {
+    return player == nullptr ? -1 : player->player->queuedAtTicks().value_or(-1);
+}
+
 const char* emerick_player_last_error(const EmerickPlayer* player) {
     return player == nullptr ? nullptr : player->error.c_str();
 }

@@ -46,16 +46,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def render() -> None:
-    bundle_arg, mix_arg, peaks = sys.argv[sys.argv.index("--") + 1 :]
+    bundle_arg, mix_arg, peaks, song_arg = sys.argv[sys.argv.index("--") + 1 :]
     bundle, mix = Path(bundle_arg), Path(mix_arg) if mix_arg else None
+    song = Path(song_arg) if song_arg else None
     root = Path(option("agent-write-root"))
     assert "--headless" not in sys.argv
-    assert all(path is None or path.is_relative_to(root) for path in (bundle, mix))
+    assert all(path is None or path.is_relative_to(root) for path in (bundle, mix, song))
     time.sleep(0.5)
     if "fail" in (bundle / "project.json").read_text():
         sys.exit(1)
     if mix:
         mix.write_bytes(b"ID3 rendered")
+    if song:
+        song.mkdir(parents=True, exist_ok=True)
+        (song / "manifest.json").write_text('{"parts": []}')
+        (song / "calm-music.flac").write_bytes(b"fLaC")
     if peaks:
         for audio in (bundle / "audio").glob("*.wav"):
             (audio.parent / ".peaks").mkdir(exist_ok=True)

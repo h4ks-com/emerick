@@ -4,7 +4,9 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <array>
+#include <map>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "emerick/app/variant.hpp"
@@ -42,6 +44,10 @@ struct PartsNow {
 // fills, the events and the timings to pick from.
 Json partsView(const model::Document& document, const PartsNow& now, core::Ticks position, core::Ticks ticksPerBeat,
                bool transportPlaying);
+// A game parameter's value: the live one clamped to its range, else its default.
+double gameParamValue(const model::GameParam& param, const std::map<std::string, double>& live);
+// The game parameters as {id, name, min, max, default, value} for the sliders.
+QVariantList gameParamsList(const model::Document& document, const std::map<std::string, double>& live);
 // The insert with its effect's title and every param by id; automation names a param as "<insert id>.<param id>".
 Json insertState(const model::Insert& insert);
 

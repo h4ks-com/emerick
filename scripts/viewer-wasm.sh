@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the read-only viewer for WebAssembly into <build dir>/site: viewer-wasm.sh [build dir]
+# Builds the read-only viewer for WebAssembly into <build dir>/site, with the runtime in site/runtime:
+# viewer-wasm.sh [build dir]
 # It installs Qt for WebAssembly and the emsdk that Qt version needs into EMERICK_WASM_TOOLCHAIN once. QT_HOST_PATH
 # names a desktop Qt of the same version; without it the script installs one too.
 set -euo pipefail
@@ -52,3 +53,9 @@ cp "$build_dir"/src/viewer/{index.html,emerick_viewer.js,emerick_viewer.wasm,qtl
 for file in "$site"/*.wasm "$site"/*.js; do
     printf '%-24s %9d bytes, %9d gzip\n' "$(basename "$file")" "$(wc -c < "$file")" "$(gzip -9c "$file" | wc -c)"
 done
+
+# The runtime plays the parts of a dynamic song, so the site carries it beside the viewer.
+runtime_build=${RUNTIME_BUILD:-$source_dir/build/runtime-wasm}
+"$source_dir/scripts/runtime-wasm.sh" "$runtime_build"
+mkdir -p "$site/runtime"
+cp "$runtime_build"/dist/* "$site/runtime/"

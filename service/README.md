@@ -98,6 +98,8 @@ A live session's `project_dir` is the folder its Emerick works in, with the bund
 
 Without `?bundle=`, the viewer and the mix use the `.erk` bundle whose `project.json` changed last. The mix is the newest audio file at the project root or in the bundle, or `?path=`. When there is none, we render `<bundle>/viewer-mix.mp3` with a one-shot `emerick --script` run on a copy of the stored project, outside the session pool, and write the peak files of the bundle's audio clips in the same run. We render again only when `project.json` changes.
 
+When the project has a marker with a length (a part of a dynamic song), the same run also writes `dynamic.export` into `<bundle>/viewer-dynamic/`, with the digest of `project.json` beside it, so the viewer plays the song live. `GET /projects/{id}/dynamic/{bundle}/viewer-dynamic/{file}` serves those files and answers 202 for `manifest.json` while the export runs, and the viewer redirect adds it as the page's `dynamic` URL.
+
 The `skills/` folder holds song production skills for the agent that drives a session; the agent loads them, and the image leaves them out.
 
 ## Example

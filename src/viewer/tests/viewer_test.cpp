@@ -7,6 +7,7 @@
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <algorithm>
@@ -413,5 +414,82 @@ TEST_CASE("the viewer draws a vocal track's lyrics and the pitch line its notes 
     CHECK_FALSE(find(view->rootObject(), "vocal.setPitchOffset")->property("enabled").toBool());
     viewer->nav.setPianoRollOpen(false);
     // We delete the closed piano roll now, because Qt crashes when it does so at process exit.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+}
+
+TEST_CASE("the viewer shows the Parts view for a song with parts, follows the runtime and passes clicks to it") {
+    ensureApplication();
+    const auto [viewer, view] = shownViewer();
+    REQUIRE(view->status() == QQuickView::Ready);
+    REQUIRE(QTest::qWaitForWindowExposed(view));
+    model::Document song;
+    song.markers.push_back(model::Marker{.name = "Calm", .at = 0, .length = kBar, .role = model::PartRole::loop});
+    song.markers.push_back(model::Marker{.name = "Fight", .at = kBar, .length = kBar, .role = model::PartRole::loop});
+    song.markers[1].triggers.push_back(model::PartTrigger{.event = "danger"});
+    song.gameParams.push_back(model::GameParam{.name = "Danger"});
+    REQUIRE(viewer->load(QByteArray::fromStdString(model::toJson(song).dump()), "Song").isEmpty());
+    REQUIRE(viewer->project.hasParts());
+    const QString calm = QString::fromStdString(song.markers[0].id.value);
+    const QString fight = QString::fromStdString(song.markers[1].id.value);
+    const QString param = QString::fromStdString(song.gameParams[0].id.value);
+
+    REQUIRE(processUntil([&] { return find(view->rootObject(), "part:" + fight) != nullptr; }));
+    CHECK(find(view->rootObject(), "parts")->isVisible());
+    CHECK(find(view->rootObject(), "part.event:danger") != nullptr);
+    CHECK_FALSE(find(view->rootObject(), "part.addTrigger:" + calm)->isVisible());
+    CHECK_FALSE(find(view->rootObject(), "gameParam.add")->isVisible());
+    CHECK_FALSE(find(view->rootObject(), "dynamic.export")->isVisible());
+
+    const auto padState = [&](const QString& id) {
+        for (const QVariant& pad : viewer->project.parts()["pads"].toList()) {
+            if (pad.toMap()["id"] == id) {
+                return pad.toMap();
+            }
+        }
+        return QVariantMap{};
+    };
+    CHECK(padState(calm)["state"] == "idle");
+    viewer->project.setDynamicState({.playing = true,
+                                     .playingPart = calm.toStdString(),
+                                     .queuedPart = fight.toStdString(),
+                                     .queuedAt = kBar,
+                                     .positionTicks = kBar / 2});
+    CHECK(padState(calm)["state"] == "playing");
+    CHECK(padState(calm)["progress"].toDouble() == Catch::Approx(0.5));
+    CHECK(padState(fight)["state"] == "queued");
+    CHECK(padState(fight)["queuedIn"] == "in 2 beats");
+    CHECK(viewer->project.playing());
+    CHECK(viewer->project.positionTicks() == kBar / 2);
+
+    viewer->project.setDynamicState({.playing = false, .positionTicks = 0});
+    CHECK(padState(calm)["state"] == "idle");
+    CHECK(padState(fight)["state"] == "idle");
+    CHECK(viewer->project.positionTicks() == kBar / 2);
+
+    QSignalSpy played(&viewer->registry, &viewer::ViewerRegistry::partPlayRequested);
+    QQuickItem* pad = find(view->rootObject(), "part.play:" + fight);
+    REQUIRE(pad != nullptr);
+    QTest::mouseClick(view, Qt::LeftButton, {},
+                      pad->mapToScene(QPointF{pad->width() / 2, pad->height() / 2}).toPoint());
+    REQUIRE(played.count() == 1);
+    CHECK(played.takeFirst().at(0) == fight);
+
+    QSignalSpy sent(&viewer->registry, &viewer::ViewerRegistry::partEventRequested);
+    QTest::mouseClick(view, Qt::LeftButton, {}, [&] {
+        QQuickItem* button = find(view->rootObject(), "part.event:danger");
+        return button->mapToScene(QPointF{button->width() / 2, button->height() / 2}).toPoint();
+    }());
+    REQUIRE(sent.count() == 1);
+    CHECK(sent.takeFirst().at(0) == "danger");
+
+    QSignalSpy moved(&viewer->registry, &viewer::ViewerRegistry::gameParamRequested);
+    viewer->registry.runAction("dynamic.setParam", {{"param", param}, {"value", 0.75}});
+    REQUIRE(moved.count() == 1);
+    CHECK(viewer->project.gameParams()[0].toMap()["value"].toDouble() == Catch::Approx(0.75));
+
+    REQUIRE(viewer->load(QByteArray::fromStdString(model::toJson(sampleDocument()).dump()), "Tracks").isEmpty());
+    CHECK_FALSE(viewer->project.hasParts());
+    CHECK_FALSE(viewer->nav.partsOpen());
+    // We delete the closed Parts view now, because Qt crashes when it does so at process exit.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }

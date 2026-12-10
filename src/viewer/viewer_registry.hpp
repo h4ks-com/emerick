@@ -51,6 +51,10 @@ signals:
     void playToggled();
     void pauseRequested();
     void settingsChanged();
+    // A dynamic song plays through the runtime, which the page drives.
+    void partPlayRequested(const QString& part);
+    void partEventRequested(const QString& event);
+    void gameParamRequested(const QString& param, double value);
 
 private:
     struct Action {

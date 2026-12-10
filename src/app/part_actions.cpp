@@ -10,6 +10,7 @@
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/session_mapping.hpp"
+#include "emerick/app/view_actions.hpp"
 #include "emerick/core/part_sync.hpp"
 #include "emerick/model/json.hpp"
 #include "emerick/model/part.hpp"
@@ -63,8 +64,8 @@ Json partProperty() { return {{"type", "string"}, {"description", "a part's mark
 void registerPartActions(Registry& registry, ProjectController& controller) {
     registry.addStateProvider("parts", [&controller] { return partsState(controller); });
     registry.addAction(
-        {.id = "part.play",
-         .title = "Play part",
+        {.id = kPlayPartKeys.id,
+         .title = kPlayPartKeys.title,
          .description = "Plays a part of a dynamic song: now while stopped, else at the next beat, bar or part end, "
                         "optionally through another part such as a fill. A loop part repeats until the next change.",
          .aliases = {"queue part", "switch part", "go to part"},
@@ -170,8 +171,8 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
              return followsState(controller, part);
          }});
     registry.addAction(
-        {.id = "part.event",
-         .title = "Send part event",
+        {.id = kPartEventKeys.id,
+         .title = kPartEventKeys.title,
          .description = "Sends a game event: the trigger for it from the playing part, else from any part, moves "
                         "playback to its part. An event with no trigger, or one leading to the part that already "
                         "plays, changes nothing, and moved says which happened.",

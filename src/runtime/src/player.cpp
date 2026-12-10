@@ -179,6 +179,10 @@ void Player::render(std::span<float> out) {
 
 bool Player::playing() const { return built_ && engine_->playing(); }
 
+Ticks Player::positionTicks() const { return playing() ? engine_->position().ticks : 0; }
+
+std::optional<Ticks> Player::queuedAtTicks() const { return built_ ? engine_->pendingPartChange() : std::nullopt; }
+
 const SongPart* Player::playingPart() const {
     return playing() ? songPartAt(song_, engine_->position().ticks) : nullptr;
 }

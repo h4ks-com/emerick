@@ -47,11 +47,14 @@ function playerHost() {
   const processor = new (processors.get('emerick-player'))();
   const port = globalThis.hostPort;
   const states = [];
+  const positions = [];
   const pending = new Map();
   let nextId = 0;
   port.onmessage = ({ data }) => {
     if (data.state) {
       states.push(data.state);
+    } else if (data.positionTicks !== undefined) {
+      positions.push(data.positionTicks);
     } else {
       pending.get(data.id)(data);
     }
@@ -90,7 +93,7 @@ function playerHost() {
     assert.equal(await call('event', [scenario.event]), true);
     return new Float32Array([...first, ...render(scenario.quantaAfterEvent)]);
   };
-  return { call, render, loaded, playScenario, states, port };
+  return { call, render, loaded, playScenario, states, positions, port };
 }
 
 const maxDifference = (left, right) => left.reduce((worst, sample, at) => Math.max(worst, Math.abs(sample - right[at])), 0);
@@ -129,12 +132,22 @@ describe('the player in an audio worklet', () => {
     await host.call('play', [scenario.part]);
     host.render(scenario.quantaBeforeEvent);
     await host.call('event', [scenario.event]);
-    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'calm', queuedPart: 'fight' });
+    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'calm', queuedPart: 'fight', queuedAtTicks: 3840 });
     host.render(Math.ceil((2 * barFrames) / scenario.quantum) - scenario.quantaBeforeEvent - 10);
     await setImmediate();
-    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'fight', queuedPart: null });
+    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'fight', queuedPart: null, queuedAtTicks: null });
     await host.call('stop');
     assert.equal(host.states.at(-1).playing, false);
+  });
+
+  test('posts the playhead in ticks while it plays', async () => {
+    const host = hostOf();
+    await host.loaded();
+    await host.call('play', [scenario.part]);
+    host.render(32);
+    await setImmediate();
+    assert.ok(host.positions.length >= 3);
+    assert.ok(host.positions.every((ticks, at) => ticks > 0 && (at === 0 || ticks > host.positions[at - 1])));
   });
 
   test('reports what the player refuses', async () => {

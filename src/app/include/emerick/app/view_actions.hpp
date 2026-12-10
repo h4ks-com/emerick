@@ -27,6 +27,9 @@ inline constexpr ActionKeys kToggleMixerKeys{"view.toggleMixer", "Show or hide m
 inline constexpr ActionKeys kTogglePartsKeys{"view.toggleParts", "Show or hide parts", "G", ""};
 inline constexpr ActionKeys kTogglePianoRollKeys{"view.togglePianoRoll", "Show or hide piano roll", "P", "E"};
 inline constexpr ActionKeys kEditClipKeys{"midi.editClip", "Open in piano roll", "", ""};
+inline constexpr ActionKeys kPlayPartKeys{"part.play", "Play part", "", ""};
+inline constexpr ActionKeys kPartEventKeys{"part.event", "Send part event", "", ""};
+inline constexpr ActionKeys kSetGameParamKeys{"dynamic.setParam", "Set game parameter value", "", ""};
 
 struct BarStep {
     const char* id;

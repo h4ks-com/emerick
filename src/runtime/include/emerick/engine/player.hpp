@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,6 +53,10 @@ public:
     [[nodiscard]] const SongPart* playingPart() const;
     // The part the waiting change leads to, the via part first while it waits.
     [[nodiscard]] const SongPart* queuedPart() const;
+    // The tick at which the waiting change plays, or none.
+    [[nodiscard]] std::optional<Ticks> queuedAtTicks() const;
+    // The playhead in the song's ticks, which is 0 while nothing plays.
+    [[nodiscard]] Ticks positionTicks() const;
 
 private:
     void ensureSession();

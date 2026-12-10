@@ -7,7 +7,7 @@ set_target_properties(emerick_runtime_wasm PROPERTIES OUTPUT_NAME emerick_runtim
 
 set(exported_functions _malloc _free)
 foreach(function create destroy sample_rate audio_count audio_name set_audio play stop event set_param set_seed render
-        playing playing_part queued_part last_error)
+        playing playing_part queued_part position_ticks queued_at_ticks last_error)
     list(APPEND exported_functions _emerick_player_${function})
 endforeach()
 list(JOIN exported_functions "," exported_functions)

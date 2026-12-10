@@ -32,7 +32,7 @@ Emerick is a small native DAW in C++23 and Qt 6.11 QML. It records and plays aud
 - `--install-voice <path|url|singer id>` (repeatable) installs a singing voicebank, and the vocoder a DiffSinger voice names, with no window and exits, 1 on a failure, and `--list-voices` prints the installed voices as JSON; `EMERICK_VOICE_DIR` moves the voice folder, which a `--profile` run keeps in the profile, and a `--headless` run refuses `voice.import`, `voice.install`, `voice.installVocoder` and `voice.remove` unless `EMERICK_VOICE_INSTALL=1`
 - Broadcasting (`plugins/broadcast`) is off until `broadcast.enabled` is on, and a `--headless` run refuses `broadcast.start` unless `EMERICK_BROADCAST=1`
 - `video.render` needs `ffmpeg` beside the app or on PATH (Homebrew's on macOS); the image ships a minimal static one in `/opt/emerick`
-- `make viewer-wasm` build the read-only viewer for WebAssembly into `build/viewer-wasm/site`; it installs Qt for WebAssembly and emsdk into `~/.cache/emerick/wasm-toolchain` once
+- `make viewer-wasm` build the read-only viewer for WebAssembly into `build/viewer-wasm/site`, with the runtime in `site/runtime`; it installs Qt for WebAssembly and emsdk into `~/.cache/emerick/wasm-toolchain` once
 - `make runtime-wasm` build the runtime for WebAssembly into `build/runtime-wasm/dist`, and `make runtime-wasm-check` runs its Node tests; `make runtime-python-check` builds the runtime's Python module and runs its pytest tests (`src/runtime/README.md`)
 - `make docker-build` build the image (Qt 6.11, builds the `release` preset, then a slim runtime with the service)
 - `make e2e` build the Docker image and drive the headless app and the service over MCP

@@ -225,7 +225,8 @@ int run(int argc, char** argv) {
     const QCommandLineOption installVoice(
         "install-voice",
         "Install this singing voice with no window and exit: a local .zip or folder, a .zip url, or a singer id of "
-        "OpenUtau's index; repeat it for more voices.",
+        "OpenUtau's index; repeat it for more voices. A bank that keeps its dsconfig.yaml in a subfolder installs "
+        "whole, and a voice already installed with the same files stays as it is and counts as a success.",
         "source");
     const QCommandLineOption listVoices("list-voices", "Print the installed singing voices as JSON and exit.");
     parser.addOptions({headlessOption, scriptOption, mcpPort, mcpBindAny, noLuaMcp, audio, midi, profile, agentReadRoot,

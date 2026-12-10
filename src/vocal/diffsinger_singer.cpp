@@ -25,8 +25,8 @@ bool isFile(const std::filesystem::path& path) {
     return std::filesystem::is_regular_file(path, ignored);
 }
 
-std::optional<ModelConfig> optionalConfig(const std::filesystem::path& folder) {
-    return isFile(folder / "dsconfig.yaml") ? std::optional{readModelConfig(folder)} : std::nullopt;
+std::optional<ModelConfig> optionalConfig(const std::filesystem::path& folder, const std::filesystem::path& bank) {
+    return isFile(folder / "dsconfig.yaml") ? std::optional{readModelConfig(folder, bank)} : std::nullopt;
 }
 
 void checkFrames(const ModelConfig& config, const MelFormat& acoustic) {
@@ -128,7 +128,7 @@ DiffSinger::Models& DiffSinger::models() {
                    .pitch = optionalPredictor(pitch_, pitch_ ? pitch_->pitch : "", "pitch"),
                    .variance = optionalPredictor(variance_, variance_ ? variance_->variance : "", "variance"),
                    .acoustic = {.phonemes = readModelPhonemes(root_, "acoustic"),
-                                .model = OnnxModel(root_.folder / root_.acoustic),
+                                .model = OnnxModel(configFile(root_, root_.acoustic)),
                                 .maxDepth = root_.maxDepth,
                                 .keyShiftRange = root_.keyShiftRange},
                    .vocoder = OnnxModel(vocoder_.model)});
@@ -325,26 +325,30 @@ std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder, co
 }  // namespace
 
 std::unique_ptr<Singer> openDiffSinger(const std::filesystem::path& voiceFolder,
-                                       const std::filesystem::path& dependencyFolder) {
+                                       const std::filesystem::path& dependencyFolder,
+                                       const std::filesystem::path& bankFolder) {
     if (!isFile(voiceFolder / "dsconfig.yaml")) {
         throw SingError(voiceFolder.string() + " holds no DiffSinger voicebank; it has no dsconfig.yaml");
     }
-    ModelConfig root = readModelConfig(voiceFolder);
+    const std::filesystem::path& bank = bankFolder.empty() ? voiceFolder : bankFolder;
+    ModelConfig root = readModelConfig(voiceFolder, bank);
     if (root.acoustic.empty()) {
         throw SingError(voiceFolder.filename().string() + " names no acoustic model in its dsconfig.yaml");
     }
-    std::optional<ModelConfig> duration = optionalConfig(voiceFolder / "dsdur");
+    std::optional<ModelConfig> duration = optionalConfig(voiceFolder / "dsdur", bank);
     if (!duration) {
         throw SingError(voiceFolder.filename().string() + " has no dsdur duration model");
     }
-    std::optional<ModelConfig> pitch = optionalConfig(voiceFolder / "dspitch");
-    std::optional<ModelConfig> variance = optionalConfig(voiceFolder / "dsvariance");
+    std::optional<ModelConfig> pitch = optionalConfig(voiceFolder / "dspitch", bank);
+    std::optional<ModelConfig> variance = optionalConfig(voiceFolder / "dsvariance", bank);
     for (const std::optional<ModelConfig>& config : {duration, pitch, variance}) {
         if (config) {
             checkFrames(*config, root.mel);
         }
     }
-    VocoderConfig vocoder = readVocoderConfig(vocoderFolder(voiceFolder, root, dependencyFolder));
+    const std::filesystem::path vocoderRoot = vocoderFolder(voiceFolder, root, dependencyFolder);
+    const bool ownVocoder = vocoderRoot == voiceFolder / "dsvocoder";
+    VocoderConfig vocoder = readVocoderConfig(vocoderRoot, ownVocoder ? bank : vocoderRoot);
     if (vocoder.mel.sampleRate != root.mel.sampleRate || vocoder.mel.hopSize != root.mel.hopSize ||
         vocoder.mel.melBins != root.mel.melBins || vocoder.mel.melScale != root.mel.melScale) {
         throw SingError("the vocoder " + root.vocoder + " reads another mel spectrogram than " +

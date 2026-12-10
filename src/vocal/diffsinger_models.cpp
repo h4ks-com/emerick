@@ -138,7 +138,7 @@ std::vector<float> filled(std::int64_t count, float value) {
 
 ModelPhonemes readModelPhonemes(const ModelConfig& config, std::string role) {
     return {.role = std::move(role),
-            .tokens = readPhonemeTokens(config.folder / config.phonemes),
+            .tokens = readPhonemeTokens(configFile(config, config.phonemes)),
             .languages = readLanguageIds(config),
             .speaker = readSpeakerEmbedding(config, "")};
 }
@@ -181,8 +181,8 @@ Predictor loadPredictor(const ModelConfig& config, const std::string& model, std
         throw SingError(config.folder.string() + "/dsconfig.yaml names no linguistic or " + role + " model");
     }
     return {.phonemes = readModelPhonemes(config, std::move(role)),
-            .linguistic = OnnxModel(config.folder / config.linguistic),
-            .model = OnnxModel(config.folder / model)};
+            .linguistic = OnnxModel(configFile(config, config.linguistic)),
+            .model = OnnxModel(configFile(config, model))};
 }
 
 std::vector<double> predictDurations(Predictor& duration, const Sentence& sentence, double frame) {

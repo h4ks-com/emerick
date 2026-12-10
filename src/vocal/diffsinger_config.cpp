@@ -74,35 +74,63 @@ MelFormat melFormatAt(ryml::ConstNodeRef map, const std::string& defaultBase) {
 
 }  // namespace
 
-ModelConfig readModelConfig(const std::filesystem::path& folder) {
+std::filesystem::path pathInside(const std::filesystem::path& bank, const std::filesystem::path& base,
+                                 const std::string& relative) {
+    std::error_code unreadable;
+    const std::filesystem::path file = std::filesystem::weakly_canonical(base / relative, unreadable);
+    const std::filesystem::path root = std::filesystem::weakly_canonical(bank, unreadable);
+    const std::filesystem::path inside = file.lexically_relative(root);
+    if (inside.empty() || *inside.begin() == "..") {
+        throw SingError(relative + " in " + base.string() + " leads outside the voice folder " + bank.string());
+    }
+    return base / relative;
+}
+
+std::filesystem::path configFile(const ModelConfig& config, const std::string& relative) {
+    return pathInside(config.bank.empty() ? config.folder : config.bank, config.folder, relative);
+}
+
+ModelConfig readModelConfig(const std::filesystem::path& folder, const std::filesystem::path& bank) {
     const std::filesystem::path file = folder / "dsconfig.yaml";
     std::string yaml = readFile(file);
     const ryml::Tree tree = parseYaml(yaml, file.string());
     const ryml::ConstNodeRef root = tree.crootref();
     const std::array<double, 2> keyShiftRange = keyShiftRangeAt(root);
-    return {.folder = folder,
-            .phonemes = scalarAt(root, "phonemes").value_or("phonemes.txt"),
-            .languages = scalarAt(root, "languages").value_or(""),
-            .acoustic = scalarAt(root, "acoustic").value_or(""),
-            .vocoder = scalarAt(root, "vocoder").value_or(""),
-            .linguistic = scalarAt(root, "linguistic").value_or(""),
-            .duration = scalarAt(root, "dur").value_or(""),
-            .pitch = scalarAt(root, "pitch").value_or(""),
-            .variance = scalarAt(root, "variance").value_or(""),
-            .speakers = scalarsAt(root, "speakers"),
-            .expressionFields = expressionFieldsAt(root, keyShiftRange),
-            .keyShiftRange = keyShiftRange,
-            .hiddenSize = integerAt(root, "hidden_size", 256),
-            .maxDepth = numberAt(root, "max_depth", 0.0),
-            .mel = melFormatAt(root, "10")};
+    ModelConfig config{.folder = folder,
+                       .bank = bank,
+                       .phonemes = scalarAt(root, "phonemes").value_or("phonemes.txt"),
+                       .languages = scalarAt(root, "languages").value_or(""),
+                       .acoustic = scalarAt(root, "acoustic").value_or(""),
+                       .vocoder = scalarAt(root, "vocoder").value_or(""),
+                       .linguistic = scalarAt(root, "linguistic").value_or(""),
+                       .duration = scalarAt(root, "dur").value_or(""),
+                       .pitch = scalarAt(root, "pitch").value_or(""),
+                       .variance = scalarAt(root, "variance").value_or(""),
+                       .speakers = scalarsAt(root, "speakers"),
+                       .expressionFields = expressionFieldsAt(root, keyShiftRange),
+                       .keyShiftRange = keyShiftRange,
+                       .hiddenSize = integerAt(root, "hidden_size", 256),
+                       .maxDepth = numberAt(root, "max_depth", 0.0),
+                       .mel = melFormatAt(root, "10")};
+    for (const std::string& name : {config.phonemes, config.languages, config.acoustic, config.linguistic,
+                                    config.duration, config.pitch, config.variance}) {
+        if (!name.empty()) {
+            static_cast<void>(configFile(config, name));
+        }
+    }
+    for (const std::string& speaker : config.speakers) {
+        static_cast<void>(configFile(config, speaker + ".emb"));
+    }
+    return config;
 }
 
-VocoderConfig readVocoderConfig(const std::filesystem::path& folder) {
+VocoderConfig readVocoderConfig(const std::filesystem::path& folder, const std::filesystem::path& bank) {
     const std::filesystem::path file = folder / "vocoder.yaml";
     std::string yaml = readFile(file);
     const ryml::Tree tree = parseYaml(yaml, file.string());
     const ryml::ConstNodeRef root = tree.crootref();
-    return {.model = folder / scalarAt(root, "model").value_or("model.onnx"), .mel = melFormatAt(root, "10")};
+    return {.model = pathInside(bank, folder, scalarAt(root, "model").value_or("model.onnx")),
+            .mel = melFormatAt(root, "10")};
 }
 
 PhonemeTokens readPhonemeTokens(const std::filesystem::path& file) {
@@ -135,7 +163,7 @@ PhonemeTokens readLanguageIds(const ModelConfig& config) {
     if (config.languages.empty()) {
         return {};
     }
-    return readPhonemeTokens(config.folder / config.languages);
+    return readPhonemeTokens(configFile(config, config.languages));
 }
 
 std::vector<std::string> speakerNames(const ModelConfig& config) {
@@ -193,7 +221,7 @@ std::optional<std::vector<float>> readSpeakerEmbedding(const ModelConfig& config
         throw SingError(config.folder.string() + " has no speaker " + speaker);
     }
     const std::filesystem::path file =
-        config.folder / (config.speakers[static_cast<std::size_t>(found - names.begin())] + ".emb");
+        configFile(config, config.speakers[static_cast<std::size_t>(found - names.begin())] + ".emb");
     const std::string bytes = readFile(file);
     std::vector<float> embedding(static_cast<std::size_t>(config.hiddenSize));
     if (bytes.size() < embedding.size() * sizeof(float)) {

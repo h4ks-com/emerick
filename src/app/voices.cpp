@@ -274,14 +274,19 @@ Voice Voices::place(const Voice& staged, bool replace) {
     const std::string id = voiceId(staged.name);
     const std::filesystem::path target = folder_ / id;
     std::error_code failed;
+    unchangedId_.clear();
     if (std::filesystem::exists(target, failed)) {
+        if (sameFiles(staged.bank, target)) {
+            unchangedId_ = id;
+            return find(id);
+        }
         if (!replace) {
             throw AppError("a voice " + id + " is installed already; pass replace: true to replace it");
         }
         std::filesystem::remove_all(target, failed);
     }
     if (!failed) {
-        std::filesystem::rename(staged.folder, target, failed);
+        std::filesystem::rename(staged.bank, target, failed);
     }
     if (failed) {
         throw AppError("cannot move " + staged.name + " into place: " + failed.message());
@@ -297,7 +302,7 @@ void Voices::install(const std::string& key, const std::string& name, const QUrl
     }
     createFolder();
     Placement placement{.stage = [](const std::filesystem::path& zip, const std::filesystem::path& target,
-                                    const std::atomic<bool>& stop) { return stageVoice(zip, target, stop).folder; },
+                                    const std::atomic<bool>& stop) { return stageVoice(zip, target, stop).bank; },
                         .place =
                             [this, replace](const std::filesystem::path& staged) {
                                 const std::optional<Voice> voice = readVoice(staged);
@@ -391,7 +396,7 @@ void Voices::cancel(const std::string& key) {
 void Voices::remove(const std::string& id) {
     const Voice& voice = find(id);
     std::error_code failed;
-    std::filesystem::remove_all(voice.folder, failed);
+    std::filesystem::remove_all(voice.bank, failed);
     rescan();
     if (failed) {
         throw AppError("cannot remove " + (folder_ / id).string() + ": " + failed.message());

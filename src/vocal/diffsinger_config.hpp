@@ -24,9 +24,11 @@ struct MelFormat {
 };
 
 // One dsconfig.yaml of a voicebank: the root one names the acoustic model and its vocoder, those in dsdur, dspitch
-// and dsvariance name a linguistic encoder and the model it feeds. File names are relative to folder.
+// and dsvariance name a linguistic encoder and the model it feeds. File names are relative to folder and may climb out
+// of it, but never out of bank, the folder of the whole voicebank (folder itself when bank is empty).
 struct ModelConfig {
     std::filesystem::path folder;
+    std::filesystem::path bank;
     std::string phonemes;
     std::string languages;
     std::string acoustic;
@@ -52,9 +54,15 @@ struct VocoderConfig {
     MelFormat mel;
 };
 
-// Throws SingError when folder has no dsconfig.yaml or it does not parse.
-[[nodiscard]] ModelConfig readModelConfig(const std::filesystem::path& folder);
-[[nodiscard]] VocoderConfig readVocoderConfig(const std::filesystem::path& folder);
+// The file that relative names inside base, which must lie inside bank. Throws SingError for one that leads outside.
+[[nodiscard]] std::filesystem::path pathInside(const std::filesystem::path& bank, const std::filesystem::path& base,
+                                               const std::string& relative);
+// The file that relative names in config, which must lie inside its bank.
+[[nodiscard]] std::filesystem::path configFile(const ModelConfig& config, const std::string& relative);
+
+// Throws SingError when folder has no dsconfig.yaml, it does not parse, or a file it names lies outside bank.
+[[nodiscard]] ModelConfig readModelConfig(const std::filesystem::path& folder, const std::filesystem::path& bank);
+[[nodiscard]] VocoderConfig readVocoderConfig(const std::filesystem::path& folder, const std::filesystem::path& bank);
 
 // The ids of a phonemes.json, or of a phonemes.txt by line.
 [[nodiscard]] PhonemeTokens readPhonemeTokens(const std::filesystem::path& file);

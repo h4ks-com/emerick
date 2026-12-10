@@ -37,7 +37,7 @@ void checkChangesAllowed(const Registry& registry) {
 
 Json imported(const Voices& voices, const Voice& voice) {
     Json result = voices.voiceState(voice);
-    result["message"] = "Installed " + voice.name;
+    result["message"] = voices.unchanged(voice.id) ? voice.name + " is installed already" : "Installed " + voice.name;
     return result;
 }
 

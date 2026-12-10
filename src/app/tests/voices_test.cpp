@@ -177,12 +177,74 @@ TEST_CASE("a zip without a voicebank is refused and leaves nothing behind") {
     CHECK_THROWS_WITH(rig.import(rig.path("song.zip").parent_path() / "missing.zip"), ContainsSubstring("no file"));
 }
 
-TEST_CASE("importing a voice whose id is installed is refused unless replace is true") {
+TEST_CASE("importing a different voice of an installed id is refused unless replace is true") {
     VoiceRig rig;
     rig.import(rig.zip("teto.zip", kTeto));
-    CHECK_THROWS_WITH(rig.import(rig.path("teto.zip")), ContainsSubstring("replace: true"));
-    CHECK(rig.import(rig.path("teto.zip"), true).at("id") == "kasane-teto");
+    Entries changed = kTeto;
+    changed.emplace_back("Teto/A4/extra.wav", "x");
+    const std::filesystem::path update = rig.zip("teto-2.zip", changed);
+    CHECK_THROWS_WITH(rig.import(update), ContainsSubstring("replace: true"));
+    CHECK(rig.import(update, true).at("id") == "kasane-teto");
+    CHECK(std::filesystem::exists(rig.folder() / "kasane-teto" / "A4" / "extra.wav"));
     CHECK(entries(rig.folder()) == std::vector<std::string>{"kasane-teto"});
+}
+
+TEST_CASE("importing the same voice again leaves the installed one alone and says so") {
+    VoiceRig rig;
+    CHECK(rig.import(rig.zip("teto.zip", kTeto)).at("message") == "Installed Kasane Teto");
+    const Json again = rig.import(rig.path("teto.zip"));
+    CHECK(again.at("id") == "kasane-teto");
+    CHECK(again.at("message") == "Kasane Teto is installed already");
+    CHECK(std::filesystem::exists(rig.folder() / "kasane-teto" / "C5" / "oto.ini"));
+    CHECK(entries(rig.folder()) == std::vector<std::string>{"kasane-teto"});
+}
+
+TEST_CASE("a bank with its configs in a subfolder installs whole from a zip and from a folder") {
+    VoiceRig rig;
+    const Entries lunai = {
+        {"aka-subaru-v170/credits.txt", "credits"},
+        {"aka-subaru-v170/license.txt", "license"},
+        {"aka-subaru-v170/configs/character.yaml", "name: Aka Subaru\nauthor: lunai\n"},
+        {"aka-subaru-v170/configs/dsconfig.yaml", "acoustic: ../files/acoustic.onnx\n"},
+        {"aka-subaru-v170/configs/dsdur/dsconfig.yaml", "languages: ../../files/languages.json\n"},
+        {"aka-subaru-v170/configs/dspitch/dsconfig.yaml", "phonemes: ../../files/phonemes.json\n"},
+        {"aka-subaru-v170/configs/dsvocoder/vocoder.yaml", "model: ../../tgm_hifigan/tgm_hifigan_v110.onnx\n"},
+        {"aka-subaru-v170/files/languages.json", "{}"},
+        {"aka-subaru-v170/files/phonemes.json", "{}"},
+        {"aka-subaru-v170/files/acoustic.onnx", "model"},
+        {"aka-subaru-v170/tgm_hifigan/tgm_hifigan_v110.onnx", "model"}};
+    const auto checkInstalled = [&](const Json& voice) {
+        const std::filesystem::path bank = rig.folder() / "aka-subaru";
+        CHECK(voice.at("kind") == "diffsinger");
+        CHECK(voice.at("id") == "aka-subaru");
+        CHECK(voice.at("author") == "lunai");
+        CHECK(voice.at("folder") == bank.string());
+        CHECK(std::filesystem::exists(bank / "configs" / "dsdur" / ".." / ".." / "files" / "languages.json"));
+        CHECK(std::filesystem::exists(bank / "configs" / "dsvocoder" / ".." / ".." / "tgm_hifigan" /
+                                      "tgm_hifigan_v110.onnx"));
+        CHECK(std::filesystem::exists(bank / "license.txt"));
+        CHECK(rig.voices->find("aka-subaru").folder == bank / "configs");
+        CHECK(rig.voices->find("aka-subaru").bank == bank);
+    };
+    checkInstalled(rig.import(rig.zip("aka.zip", lunai)));
+
+    rig.registry.run("voice.remove", {{"voice", "aka-subaru"}, {"confirm", true}});
+    CHECK(entries(rig.folder()).empty());
+    writeFiles(rig.path("source"), lunai);
+    checkInstalled(
+        rig.registry.run("voice.importFolder", {{"path", (rig.path("source") / "aka-subaru-v170").string()}}));
+
+    rig.registry.run("voice.remove", {{"voice", "aka-subaru"}, {"confirm", true}});
+    CHECK(entries(rig.folder()).empty());
+}
+
+TEST_CASE("a bank with two subfolders that hold a dsconfig.yaml is refused and both are named") {
+    VoiceRig rig;
+    CHECK_THROWS_WITH(rig.import(rig.zip("twins.zip", {{"twins/alpha/dsconfig.yaml", "x"},
+                                                       {"twins/beta/dsconfig.yaml", "x"},
+                                                       {"twins/alpha/dsdur/dsconfig.yaml", "x"}})),
+                      ContainsSubstring("several voicebanks (alpha, beta)"));
+    CHECK(entries(rig.folder()).empty());
 }
 
 TEST_CASE("removing a voice asks for confirm and deletes its folder") {

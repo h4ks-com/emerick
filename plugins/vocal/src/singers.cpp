@@ -14,7 +14,7 @@ SingerFactory installedSingers(const std::filesystem::path& voicesFolder) {
             case app::VoiceKind::Utau:
                 return openUtauSinger(voice.folder);
             case app::VoiceKind::DiffSinger:
-                return openDiffSinger(voice.folder, vocoders);
+                return openDiffSinger(voice.folder, vocoders, voice.bank);
         }
         throw SingError(voice.name + " is a kind of voice Emerick cannot sing");
     };

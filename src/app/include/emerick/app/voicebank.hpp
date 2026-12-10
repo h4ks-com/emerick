@@ -22,6 +22,8 @@ inline constexpr std::array<std::string_view, 2> kVoiceKindNames{"utau", "diffsi
 // Every field has a default so designated initializers can skip it. NOLINTBEGIN(readability-redundant-member-init)
 
 // A singing voicebank in a folder: DiffSinger when it holds dsconfig.yaml, UTAU when it or a subbank holds oto.ini.
+// folder is where its dsconfig.yaml or oto.ini sits and bank is the whole installed tree, which holds folder and the
+// files the configs in it name, so the two differ for a bank that keeps its configs in a subfolder.
 // terms is its readme, which carries the terms of use voicebank authors set. vocoder is the vocoder a DiffSinger
 // voice's dsconfig.yaml names, which it sings through unless it holds its own in dsvocoder.
 struct Voice {
@@ -32,6 +34,7 @@ struct Voice {
     std::string image = {};
     std::string terms = {};
     std::filesystem::path folder = {};
+    std::filesystem::path bank = {};
     std::string vocoder = {};
 };
 
@@ -62,14 +65,22 @@ std::filesystem::path findVocoderRoot(const std::filesystem::path& folder);
 // EMERICK_VOICE_DIR, else the voices folder of a --profile run, else the user's app data folder.
 std::filesystem::path voiceFolder(const QString& profileFolder);
 
-// The voice in folder, named by the folder, or nothing when folder holds no voicebank.
-std::optional<Voice> readVoice(const std::filesystem::path& folder);
+// The folders in bank that hold a voicebank: bank itself when it holds dsconfig.yaml or oto.ini, else the shallowest
+// subfolders, two levels down at most, that hold a dsconfig.yaml.
+std::vector<std::filesystem::path> voiceRoots(const std::filesystem::path& bank);
+
+// The voice in bank, named by the folder, or nothing when bank holds no voicebank or several.
+std::optional<Voice> readVoice(const std::filesystem::path& bank);
+
+// Whether both folders hold the same files at the same paths and sizes.
+bool sameFiles(const std::filesystem::path& first, const std::filesystem::path& second);
 
 // The folder of the voicebank inside an extracted zip or a copied folder, stepping into the folders that wrap it.
 std::filesystem::path findVoiceRoot(const std::filesystem::path& folder);
 
 // Extracts the .zip or copies the folder at source, leaving out its symlinks, into the empty folder staging and
-// returns the voicebank found in it, or throws AppError when it holds none. An extraction stops once stop is set.
+// returns the voicebank found in it, or throws AppError when it holds none or several. The voicebank keeps its whole
+// tree, so a bank with its configs in a subfolder keeps the files beside it. An extraction stops once stop is set.
 Voice stageVoice(const std::filesystem::path& source, const std::filesystem::path& staging,
                  const std::atomic<bool>& stop);
 

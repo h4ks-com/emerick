@@ -47,7 +47,11 @@ public:
     [[nodiscard]] QVariantMap stateMap() const;
     // Reads the voice folder again, for voices added or removed by hand.
     void rescan();
+    // Whether the last voice we installed held the same files as the installed voice of that id, so we left it alone.
+    [[nodiscard]] bool unchanged(const std::string& id) const { return id == unchangedId_; }
 
+    // Installs the voice, or leaves the installed one of the same id alone when it holds the same files. A different
+    // voice of an installed id needs replace.
     Voice importVoice(const std::filesystem::path& source, bool replace);
     // Starts the download; voice.list shows its progress and any error under downloads.
     void install(const std::string& key, const std::string& name, const QUrl& url, const std::string& sha256,
@@ -90,6 +94,7 @@ private:
     std::map<std::string, std::unique_ptr<VoiceDownload>> downloads_;
     std::map<std::string, FailedDownload> failed_;
     std::map<std::string, std::string> installed_;
+    std::string unchangedId_;
 };
 
 // Registers the voices.openUtauIndex setting, voice.list, voice.import, voice.importFolder, voice.install,

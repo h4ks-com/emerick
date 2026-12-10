@@ -136,6 +136,37 @@ TEST_CASE("a DiffSinger singer takes no gender without the key shift range its a
           std::vector<std::string>{"velocity"});
 }
 
+TEST_CASE("a bank with its configs in a subfolder resolves the files they name anywhere inside the bank") {
+    const TemporaryFolder folder;
+    folder.write("bank/configs/dsconfig.yaml", "acoustic: ../files/acoustic.onnx\nvocoder: v\n");
+    folder.write("bank/configs/dsdur/dsconfig.yaml",
+                 "linguistic: linguistic.onnx\ndur: dur.onnx\nlanguages: ../../files/languages.json\n");
+    folder.write("bank/configs/dsvocoder/vocoder.yaml", "model: ../../tgm_hifigan/tgm.onnx\n");
+    folder.write("bank/files/languages.json", R"({"ja": 2, "en": 1})");
+    folder.write("bank/tgm_hifigan/tgm.onnx", "model");
+    const std::filesystem::path bank = folder.path / "bank";
+    CHECK(openDiffSinger(bank / "configs", folder.path, bank)->languages() == std::vector<std::string>{"en", "ja"});
+    CHECK(readVocoderConfig(bank / "configs" / "dsvocoder", bank).model ==
+          bank / "configs" / "dsvocoder" / ".." / ".." / "tgm_hifigan" / "tgm.onnx");
+}
+
+TEST_CASE("a file a config names outside the bank is refused when the singer opens") {
+    const TemporaryFolder folder;
+    folder.write("secret.json", "{}");
+    folder.write("bank/configs/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: v\n");
+    folder.write("bank/configs/dsdur/dsconfig.yaml",
+                 "linguistic: linguistic.onnx\ndur: dur.onnx\nlanguages: ../../../secret.json\n");
+    folder.write("bank/configs/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    const std::filesystem::path bank = folder.path / "bank";
+    CHECK_THROWS_WITH(openDiffSinger(bank / "configs", folder.path, bank),
+                      ContainsSubstring("outside the voice folder"));
+
+    folder.write("bank/configs/dsdur/dsconfig.yaml", "linguistic: linguistic.onnx\ndur: dur.onnx\n");
+    folder.write("bank/configs/dsvocoder/vocoder.yaml", "model: ../../../secret.json\n");
+    CHECK_THROWS_WITH(openDiffSinger(bank / "configs", folder.path, bank),
+                      ContainsSubstring("outside the voice folder"));
+}
+
 TEST_CASE("English words use CMUdict for English and for a voice with no language list, and no other language does") {
     CHECK(cmudictFor("en") == &bundledCmuDict());
     CHECK(cmudictFor("") == &bundledCmuDict());

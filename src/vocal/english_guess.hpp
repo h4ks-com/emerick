@@ -20,10 +20,8 @@ struct GuessedWord {
 // Whether the voice sings every one of these CMUdict phonemes.
 using Singable = std::function<bool(const std::vector<std::string>&)>;
 
-// The text with curly apostrophes as ' and accented Latin letters as their base letter.
 [[nodiscard]] std::string plainEnglish(std::string_view text);
 
-// The text from its first letter to its last letter or apostrophe.
 [[nodiscard]] std::string trimmedWord(std::string_view text);
 
 // The pronunciation of a lower case English word that dictionary lacks, from the first of these that the voice

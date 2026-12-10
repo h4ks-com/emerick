@@ -79,7 +79,13 @@ std::optional<std::vector<std::string>> dictionaryEntry(const std::string& word,
     return arpabet;
 }
 
-std::optional<SungWord> guessedWord(const std::string& word, const Lexicon& lexicon) {
+std::string unsungPhoneme(const std::vector<std::string>& entry, const Lexicon& lexicon) {
+    const auto unsung = std::ranges::find_if(
+        entry, [&](const std::string& phoneme) { return !voicePhoneme(phoneme, lexicon).has_value(); });
+    return unsung == entry.end() ? std::string{} : *unsung;
+}
+
+std::optional<SungWord> guessedWord(const std::string& word, const Lexicon& lexicon, const std::string& lacking) {
     const Singable singable = [&](const std::vector<std::string>& arpabet) {
         return voicePhonemes(arpabet, lexicon).has_value();
     };
@@ -91,7 +97,8 @@ std::optional<SungWord> guessedWord(const std::string& word, const Lexicon& lexi
     if (!sung) {
         return std::nullopt;
     }
-    return SungWord{.phonemes = *std::move(sung), .notice = trimmedWord(word) + " " + guess->how};
+    const std::string opening = lacking.empty() ? " " : ": the voice lacks " + lacking + ", ";
+    return SungWord{.phonemes = *std::move(sung), .notice = trimmedWord(word) + opening + guess->how};
 }
 
 std::optional<SungWord> englishWord(const std::string& word, const Lexicon& lexicon);
@@ -124,22 +131,23 @@ std::optional<SungWord> englishWord(const std::string& word, const Lexicon& lexi
     if (lexicon.cmudict == nullptr) {
         return std::nullopt;
     }
+    std::string lacking;
     if (const std::optional<std::vector<std::string>> entry = dictionaryEntry(word, lexicon)) {
         if (std::optional<std::vector<std::string>> sung = voicePhonemes(*entry, lexicon)) {
             return SungWord{.phonemes = *std::move(sung), .notice = {}};
         }
+        lacking = unsungPhoneme(*entry, lexicon);
     }
     if (std::optional<SungWord> parts = hyphenatedWord(word, lexicon)) {
         return parts;
     }
-    return guessedWord(word, lexicon);
+    return guessedWord(word, lexicon, lacking);
 }
 
 [[noreturn]] void refuseUnsungEntry(const std::vector<std::string>& entry, const std::string& word,
                                     const Lexicon& lexicon) {
-    const auto unsung = std::ranges::find_if(
-        entry, [&](const std::string& phoneme) { return !voicePhoneme(phoneme, lexicon).has_value(); });
-    throw SingError("the voice cannot sing the phoneme \"" + *unsung + "\" of the word \"" + word + "\"");
+    throw SingError("the voice cannot sing the phoneme \"" + unsungPhoneme(entry, lexicon) + "\" of the word \"" +
+                    word + "\"");
 }
 
 std::string languageName(const Lexicon& lexicon) {

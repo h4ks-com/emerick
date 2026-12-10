@@ -78,6 +78,7 @@ constexpr std::array<Suffix, 9> kSuffixes{{
 }};
 
 constexpr std::size_t kShortestPart = 3;
+constexpr std::size_t kShortestStem = 2;
 
 bool endsDoubledConsonant(std::string_view stem) {
     return stem.size() >= 2 && stem.back() == stem[stem.size() - 2] && !isVowelLetter(stem.back());
@@ -95,7 +96,7 @@ std::vector<std::string> stemSpellings(std::string_view stem, bool reshapes) {
     const std::string withE = plain + "e";
     std::vector<std::string> spellings{plain, withE};
     if (endsDoubledConsonant(stem)) {
-        spellings = {plain.substr(0, plain.size() - 1), plain, withE};
+        spellings = {plain, plain.substr(0, plain.size() - 1), withE};
     } else if (endsVowelAndConsonant(stem)) {
         spellings = {withE, plain};
     }
@@ -105,7 +106,7 @@ std::vector<std::string> stemSpellings(std::string_view stem, bool reshapes) {
     return spellings;
 }
 
-std::vector<Found> inflections(const CmuDict& dictionary, std::string_view word) {
+std::vector<Found> inflections(const CmuDict& dictionary, std::string_view word, std::size_t shortestStem) {
     std::vector<Found> found;
     for (const Suffix& suffix : kSuffixes) {
         if (word.size() <= suffix.ending.size() || !word.ends_with(suffix.ending)) {
@@ -114,7 +115,7 @@ std::vector<Found> inflections(const CmuDict& dictionary, std::string_view word)
         const std::string_view stem = word.substr(0, word.size() - suffix.ending.size());
         for (const std::string& spelling : stemSpellings(stem, suffix.reshapesStem)) {
             const std::optional<Phonemes> known =
-                spelling.size() < kShortestPart ? std::nullopt : dictionary.find(spelling);
+                spelling.size() < shortestStem ? std::nullopt : dictionary.find(spelling);
             if (!known) {
                 continue;
             }
@@ -135,7 +136,7 @@ std::vector<Found> readings(const CmuDict& dictionary, std::string_view word, bo
         found.push_back({.phonemes = *known, .pieces = {std::string{word}}});
     }
     if (withSuffixes) {
-        std::ranges::move(inflections(dictionary, word), std::back_inserter(found));
+        std::ranges::move(inflections(dictionary, word, kShortestPart), std::back_inserter(found));
     }
     return found;
 }
@@ -156,7 +157,7 @@ std::optional<GuessedWord> singableGuess(Found found, const Singable& singable) 
 }
 
 std::optional<GuessedWord> stemAndSuffix(const CmuDict& dictionary, std::string_view word, const Singable& singable) {
-    for (Found& found : inflections(dictionary, word)) {
+    for (Found& found : inflections(dictionary, word, kShortestStem)) {
         if (std::optional<GuessedWord> guess = singableGuess(std::move(found), singable)) {
             return guess;
         }

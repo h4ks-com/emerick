@@ -231,7 +231,8 @@ const std::string kGuessWords =
     "want W AA1 N T\ndog D AO1 G\ncat K AE1 T\nquick K W IH1 K\nfast F AE1 S T\ntall T AO1 L\nsing S IH1 NG\n"
     "ride R AY1 D\nrid R IH1 D\nhope HH OW1 P\nhop HH AA1 P\nshine SH AY1 N\nshin SH IH1 N\n"
     "dog's D AO1 G Z\ndon't D OW1 N T\ncafe K AE1 F EY1\nrock R AA1 K\nn EH1 N\nroll R OW1 L\n"
-    "fizz F IH1 Z\nhappy HH AE1 P IY0\nbays B EY1 Z\n";
+    "fizz F IH1 Z\nhappy HH AE1 P IY0\nbays B EY1 Z\n"
+    "call K AO1 L\ncal K AE1 L\npass P AE1 S\npas P AE1 Z\nstill S T IH1 L\nex EH1 K S\noh OW1\n";
 
 struct GuessVoice {
     static constexpr std::string_view kVowels = " iy ay aa ih ey ao ae ah er eh ow ";
@@ -291,6 +292,21 @@ TEST_CASE("a stem that ends in a vowel and one consonant tries its silent e firs
     CHECK(voice.sing("shinin'").phonemes == Phonemes{"sh", "ay", "n", "ih", "n"});
 }
 
+TEST_CASE("a doubled stem that is a word stays doubled, and an undoubled stem is tried when it is not") {
+    const GuessVoice voice;
+    CHECK(voice.sing("callin'").phonemes == Phonemes{"k", "ao", "l", "ih", "n"});
+    CHECK(voice.sing("passin'").phonemes == Phonemes{"p", "ae", "s", "ih", "n"});
+    CHECK(voice.sing("stillest").phonemes == Phonemes{"s", "t", "ih", "l", "ah", "s", "t"});
+    CHECK(voice.sing("fogging").notice == "fogging spelled as fog + ing");
+}
+
+TEST_CASE("a stem of two letters takes a suffix") {
+    const GuessVoice voice;
+    CHECK(voice.sing("ex's").phonemes == Phonemes{"eh", "k", "s", "ih", "z"});
+    CHECK(voice.sing("ex's").notice == "ex's spelled as ex + 's");
+    CHECK(voice.sing("ohed").phonemes == Phonemes{"ow", "d"});
+}
+
 TEST_CASE("a stem that ends in i reads with its y, and a suffix needs a stem of three letters") {
     const GuessVoice voice;
     CHECK(voice.sing("happier").notice == "happier spelled as happy + er");
@@ -330,7 +346,7 @@ TEST_CASE("a dictionary word the voice cannot sing reads as the next guess that 
     const GuessVoice voice("z");
     const SungWord sung = voice.sing("bays");
     CHECK(sung.phonemes == Phonemes{"b", "ey", "s"});
-    CHECK(sung.notice == "bays guessed from spelling");
+    CHECK(sung.notice == "bays: the voice lacks z, guessed from spelling");
     CHECK_THROWS_WITH(GuessVoice("k").sing("cafe"), ContainsSubstring("\"k\""));
 }
 

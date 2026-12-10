@@ -121,6 +121,13 @@ class Storage(Protocol):
         """Return the bytes the project's files take."""
         ...
 
+    def remove(self, project_id: str, path: str) -> None:
+        """Delete one file of the project, and nothing when it is not there.
+
+        :raises PathEscapeError: when path leaves the project.
+        """
+        ...
+
 
 class LocalStorage:
     def __init__(self, root: Path) -> None:
@@ -169,6 +176,9 @@ class LocalStorage:
 
     def usage(self, project_id: str) -> int:
         return usage_bytes(self._dir(project_id))
+
+    def remove(self, project_id: str, path: str) -> None:
+        contained(self._dir(project_id), path).unlink(missing_ok=True)
 
 
 class S3Storage:
@@ -257,3 +267,6 @@ class S3Storage:
 
     def usage(self, project_id: str) -> int:
         return sum(size for size, _ in self._objects(project_id).values())
+
+    def remove(self, project_id: str, path: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=self._prefix(project_id) + relative_path(path).as_posix())

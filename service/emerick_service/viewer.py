@@ -162,8 +162,11 @@ class Renderer:
             wanted.append(key)
         if song and has_parts(project_json):
             key = (project_id, bundle, digest, "song")
-            if not song_ready and self._can_start(key, vanished=False):
-                self._jobs[key] = asyncio.create_task(self._render(key, render_mix=False, peaks=False, known=set()))
+            came_back = key in self._results and self._results[key] is None and not song_ready
+            if not song_ready and self._can_start(key, vanished=came_back):
+                known = {file.path for file in files}
+                job = self._render(key, render_mix=False, peaks=lacks_peaks(files, bundle), known=known)
+                self._jobs[key] = asyncio.create_task(job)
             wanted.append(key)
         errors = [error for key in wanted if (error := self._results.get(key)) is not None]
         return RenderState(
@@ -180,6 +183,7 @@ class Renderer:
         project_id, bundle, digest, kind = key
         work_dir = self.settings.work_dir / f"render-{uuid4()}"
         result = None
+        recorded = True
         try:
             async with self._slots:
                 work_dir.mkdir(parents=True)
@@ -189,18 +193,31 @@ class Renderer:
                 if song is not None:
                     shutil.rmtree(song, ignore_errors=True)
                 await self._run(work_dir, project_dir, bundle, mix, song, peaks=peaks)
+                if song is not None and await asyncio.to_thread(self._digest, project_id, bundle) != digest:
+                    recorded = False
+                    return
                 await asyncio.to_thread(self._store, key, project_dir, mix=mix, song=song, known=known)
                 if mix is not None:
                     self.db.set_rendered_hash(project_id, bundle, digest)
                 if song is not None:
                     self.db.set_dynamic_hash(project_id, bundle, digest)
+        except asyncio.CancelledError:
+            recorded = False
+            raise
         except (*StorageError, RenderError) as error:
             log.warning("rendering the %s of %s in project %s failed: %s", kind, bundle, project_id, error)
             result = str(error)
         finally:
-            self._results[key] = result
+            if recorded:
+                self._results[key] = result
             self._jobs.pop(key, None)
             shutil.rmtree(work_dir, ignore_errors=True)
+
+    def _digest(self, project_id: str, bundle: str) -> str:
+        try:
+            return hashlib.sha256(read_all(self.storage, project_id, f"{bundle}/project.json")).hexdigest()
+        except FileNotFoundError:
+            return ""
 
     def _checkout(self, project_id: str, bundle: str, work_dir: Path) -> Path:
         project_dir = self.storage.checkout(project_id, work_dir)
@@ -257,8 +274,12 @@ class Renderer:
             if path not in known:
                 self.storage.write(project_id, path, (peaks_dir / name).read_bytes())
         if song is not None and song.is_dir():
-            for name, _ in walk(song):
-                self.storage.write(project_id, f"{bundle}/{DYNAMIC_FOLDER}/{name}", (song / name).read_bytes())
+            written = {f"{bundle}/{DYNAMIC_FOLDER}/{name}" for name, _ in walk(song)}
+            for path in sorted(written):
+                self.storage.write(project_id, path, (project_dir / path).read_bytes())
+            for file in self.storage.files(project_id):
+                if file.path.startswith(f"{bundle}/{DYNAMIC_FOLDER}/") and file.path not in written:
+                    self.storage.remove(project_id, file.path)
 
     async def close(self) -> None:
         jobs = list(self._jobs.values())

@@ -509,6 +509,15 @@ TEST_CASE("the viewer shows the Parts view for a song with parts, follows the ru
     CHECK_FALSE(viewer->nav.partsOpen());
     viewer->registry.runAction("view.toggleParts", {});
     CHECK_FALSE(viewer->nav.partsOpen());
+
+    viewer->project.setSongFailed(true);
+    REQUIRE(viewer->load(QByteArray::fromStdString(model::toJson(song).dump()), "Song").isEmpty());
+    CHECK_FALSE(viewer->project.hasParts());
+    CHECK_FALSE(viewer->nav.partsOpen());
+    viewer->registry.runAction("view.toggleParts", {});
+    CHECK_FALSE(viewer->nav.partsOpen());
+    viewer->project.setSongFailed(false);
+    REQUIRE(viewer->load(QByteArray::fromStdString(model::toJson(sampleDocument()).dump()), "Tracks").isEmpty());
     // We delete the closed Parts view now, because Qt crashes when it does so at process exit.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }

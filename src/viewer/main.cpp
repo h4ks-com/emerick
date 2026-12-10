@@ -32,10 +32,18 @@ emscripten::val mixElement() {
 }
 
 // The page's emerickDynamic object wraps the runtime player and only exists once the song has loaded, so every call
-// waits for it.
+// waits for it. emerickSongState says whether the song is loading, ready or failed, and is unset without a song.
 emscripten::val dynamicPlayer() { return emscripten::val::global("emerickDynamic"); }
 
-bool playsSong() { return !dynamicPlayer().isUndefined(); }
+std::string songState() {
+    const emscripten::val state = emscripten::val::global("emerickSongState");
+    return state.isUndefined() ? std::string{} : state.as<std::string>();
+}
+
+bool mixPlays() {
+    const std::string state = songState();
+    return state.empty() || state == "failed";
+}
 
 // The page's <audio id="mix"> plays the mix the service renders; its time moves the playhead while it plays.
 // A paused or missing mix keeps its time at 0, so we leave the playhead where the person put it. A song that failed
@@ -43,12 +51,13 @@ bool playsSong() { return !dynamicPlayer().isUndefined(); }
 void followMix(Viewer& viewer, QObject* owner) {
     auto* timer = new QTimer(owner);
     QObject::connect(timer, &QTimer::timeout, owner, [&viewer, failureShown = false]() mutable {
-        if (playsSong()) {
-            return;
-        }
-        if (!failureShown && !emscripten::val::global("emerickSongFailed").isUndefined()) {
+        if (!failureShown && songState() == "failed") {
             failureShown = true;
+            viewer.project.setSongFailed(true);
             viewer.nav.setPartsOpen(false);
+        }
+        if (!mixPlays()) {
+            return;
         }
         if (const emscripten::val mix = mixElement(); !mix.isNull()) {
             const bool playing = !mix["paused"].as<bool>();
@@ -60,12 +69,12 @@ void followMix(Viewer& viewer, QObject* owner) {
     });
     timer->start(kAudioPollMs);
     QObject::connect(&viewer.registry, &emerick::viewer::ViewerRegistry::seekRequested, owner, [](double at) {
-        if (emscripten::val mix = mixElement(); !mix.isNull() && !playsSong()) {
+        if (emscripten::val mix = mixElement(); !mix.isNull() && mixPlays()) {
             mix.set("currentTime", at);
         }
     });
     QObject::connect(&viewer.registry, &emerick::viewer::ViewerRegistry::playToggled, owner, [&viewer] {
-        if (emscripten::val mix = mixElement(); !mix.isNull() && !playsSong()) {
+        if (emscripten::val mix = mixElement(); !mix.isNull() && mixPlays()) {
             if (mix["paused"].as<bool>()) {
                 mix.set("currentTime", viewer.project.positionSeconds());
                 mix.call<void>("play");
@@ -75,7 +84,7 @@ void followMix(Viewer& viewer, QObject* owner) {
         }
     });
     QObject::connect(&viewer.registry, &emerick::viewer::ViewerRegistry::pauseRequested, owner, [] {
-        if (emscripten::val mix = mixElement(); !mix.isNull() && !playsSong()) {
+        if (emscripten::val mix = mixElement(); !mix.isNull() && mixPlays()) {
             mix.call<void>("pause");
         }
     });

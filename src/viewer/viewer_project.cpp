@@ -48,6 +48,13 @@ void ViewerProject::setPositionTicks(qint64 ticks) {
     }
 }
 
+void ViewerProject::setSongFailed(bool failed) {
+    if (failed != songFailed_) {
+        songFailed_ = failed;
+        emit projectChanged();
+    }
+}
+
 const model::Marker* ViewerProject::playingPart() const {
     return playing_ ? model::findMarker(document_, model::MarkerId{dynamic_.playingPart}) : nullptr;
 }

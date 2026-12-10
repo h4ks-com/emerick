@@ -247,11 +247,12 @@ def test_song_of_a_project_with_parts_exports_once_per_project_json(make_client:
     first = client.get(f"{base}/manifest.json")
     assert (first.status_code, first.headers["retry-after"]) == (202, "5")
     wait_for_song(client, f"{base}/manifest.json")
-    assert client.get(f"{base}/manifest.json").json() == {"parts": []}
-    assert client.get(f"{base}/calm-music.flac", headers={"Range": "bytes=1-2"}).content == b"La"
+    assert client.get(f"{base}/manifest.json").json() == {"source": PARTS.decode()}
     bundle = tmp_path / "data" / "projects" / project_id / "song.erk"
+    flac = next(path for path in (bundle / "viewer-dynamic").glob("*.flac"))
+    assert client.get(f"{base}/{flac.name}", headers={"Range": "bytes=1-2"}).content == b"La"
     assert not (bundle / "viewer-mix.mp3").exists()
-    assert sorted(path.name for path in (bundle / "viewer-dynamic").iterdir()) == ["calm-music.flac", "manifest.json"]
+    assert sorted(path.name for path in (bundle / "viewer-dynamic").iterdir()) == ["manifest.json", flac.name]
     modified = (bundle / "viewer-dynamic" / "manifest.json").stat().st_mtime_ns
 
     restarted = make_client()
@@ -263,6 +264,49 @@ def test_song_of_a_project_with_parts_exports_once_per_project_json(make_client:
     assert restarted.get(f"{base}/manifest.json").status_code == 202
     wait_for_song(restarted, f"{base}/manifest.json")
     assert (bundle / "viewer-dynamic" / "manifest.json").stat().st_mtime_ns != modified
+
+
+def test_song_follows_the_project_json_back_and_forth_and_drops_old_files(
+    make_client: MakeClient, tmp_path: Path
+) -> None:
+    client = make_client()
+    project_id = new_project(client)
+    manifest = f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic/manifest.json"
+    versions = [b'{"markers": [{"length": 3840}], "v": "a"}', b'{"markers": [{"length": 3840}], "v": "b"}']
+    for version in [*versions, versions[0]]:
+        put(client, project_id, "song.erk/project.json", version)
+        assert client.get(manifest).status_code == 202
+        wait_for_song(client, manifest)
+        assert client.get(manifest).json() == {"source": version.decode()}
+    folder = tmp_path / "data" / "projects" / project_id / "song.erk" / "viewer-dynamic"
+    assert len(list(folder.glob("*.flac"))) == 1
+
+
+def test_song_of_an_older_project_json_that_finishes_late_is_dropped(make_client: MakeClient) -> None:
+    client = make_client(max_renders=2)
+    project_id = new_project(client)
+    manifest = f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic/manifest.json"
+    slow = b'{"markers": [{"length": 3840}], "v": "slow"}'
+    quick = b'{"markers": [{"length": 3840}], "v": "quick"}'
+    put(client, project_id, "song.erk/project.json", slow)
+    assert client.get(manifest).status_code == 202
+    put(client, project_id, "song.erk/project.json", quick)
+    assert client.get(manifest).status_code == 202
+    wait_for_song(client, manifest)
+    time.sleep(2.5)
+    assert client.get(manifest).json() == {"source": quick.decode()}
+
+
+def test_song_of_a_project_with_parts_renders_the_missing_peaks(make_client: MakeClient, tmp_path: Path) -> None:
+    client = make_client()
+    project_id = new_project(client)
+    put(client, project_id, "song.erk/project.json", PARTS)
+    put(client, project_id, "song.erk/audio/take.wav", b"RIFF")
+    manifest = f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic/manifest.json"
+    client.get(manifest)
+    wait_for_song(client, manifest)
+    peaks = tmp_path / "data" / "projects" / project_id / "song.erk" / "audio" / ".peaks" / "take.wav.peaks"
+    assert peaks.read_bytes() == b"peaks"
 
 
 def test_failed_export_keeps_the_old_song_unstamped_and_answers_404_with_the_reason(

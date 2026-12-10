@@ -76,8 +76,9 @@ public:
     void setPositionSeconds(double seconds);
     [[nodiscard]] double positionSeconds() const { return document_.tempo.ticksToSeconds(positionTicks_); }
 
-    // A part is a marker with a length, so a song with one plays through the runtime.
-    [[nodiscard]] bool hasParts() const { return model::hasParts(document_); }
+    // A song with parts shows the Parts view, until its export fails to load and the mix plays in its place.
+    [[nodiscard]] bool hasParts() const { return !songFailed_ && model::hasParts(document_); }
+    void setSongFailed(bool failed);
     [[nodiscard]] QVariantMap parts() const;
     [[nodiscard]] QVariantList gameParams() const;
     // The part the runtime plays, if any, and whether a change waits.
@@ -108,6 +109,7 @@ private:
     QString name_;
     qint64 positionTicks_ = 0;
     bool playing_ = false;
+    bool songFailed_ = false;
     DynamicState dynamic_;
     std::map<std::string, double> gameValues_;
 };

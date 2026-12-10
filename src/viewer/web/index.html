@@ -34,6 +34,15 @@
     let song = query.has("dynamic") ? "loading" : "none";
     let played = false;
     let failure = "";
+    // The viewer's C++ reads emerickSongState to know whether the song or the mix plays.
+    const setSong = state => {
+      song = state;
+      window.emerickSongState = state;
+      showStatus();
+    };
+    if (song === "loading") {
+      window.emerickSongState = song;
+    }
     const showStatus = () => {
       status.classList.toggle("corner", viewerReady);
       status.textContent = failure ? failure
@@ -69,7 +78,7 @@
     }
 
     // The viewer's C++ reads emerickDynamic by name to start parts, send events and set game parameters, and to follow
-    // what the player does, and emerickSongFailed to show the tracks when the song does not load.
+    // what the player does.
     async function loadSong(folder) {
       const manifestUrl = new URL("manifest.json", folder).href;
       if (!await waitFor(manifestUrl)) {
@@ -95,15 +104,13 @@
           positionTicks: player.positionTicks,
         }),
       };
-      song = "ready";
-      showStatus();
+      setSong("ready");
     }
 
     function start() {
       if (song === "loading") {
         loadSong(absolute(query.get("dynamic")).replace(/\/?$/, "/")).catch(() => {
-          song = "failed";
-          window.emerickSongFailed = true;
+          setSong("failed");
           waitForMix();
         });
       } else {

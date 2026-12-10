@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import sys
@@ -53,20 +54,26 @@ def render() -> None:
     assert "--headless" not in sys.argv
     assert all(path is None or path.is_relative_to(root) for path in (bundle, mix, song))
     time.sleep(0.5)
-    if "fail" in (bundle / "project.json").read_text():
+    text = (bundle / "project.json").read_text()
+    if "slow" in text:
+        time.sleep(1.5)
+    if "fail" in text:
         sys.exit(1)
     if mix:
         mix.write_bytes(b"ID3 rendered")
     if song:
         assert mix is None
-        assert not peaks
         assert not song.exists()
-        if "nosong" in (bundle / "project.json").read_text():
+        if "nosong" in text:
+            if "pcall" in Path(option("script")).read_text():
+                song.mkdir(parents=True)
+                (song / "manifest.json").write_text("{}")
+                return
             sys.stdout.write("dynamic.export: the song has overlapping parts\n")
             sys.exit(1)
         song.mkdir(parents=True)
-        (song / "manifest.json").write_text('{"parts": []}')
-        (song / "calm-music.flac").write_bytes(b"fLaC")
+        (song / "manifest.json").write_text(json.dumps({"source": text}))
+        (song / f"song-{hashlib.sha256(text.encode()).hexdigest()[:8]}.flac").write_bytes(b"fLaC")
     if peaks:
         for audio in (bundle / "audio").glob("*.wav"):
             (audio.parent / ".peaks").mkdir(exist_ok=True)

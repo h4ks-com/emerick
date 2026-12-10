@@ -33,6 +33,7 @@ Emerick is a small native DAW in C++23 and Qt 6.11 QML. It records and plays aud
 - Broadcasting (`plugins/broadcast`) is off until `broadcast.enabled` is on, and a `--headless` run refuses `broadcast.start` unless `EMERICK_BROADCAST=1`
 - `video.render` needs `ffmpeg` beside the app or on PATH (Homebrew's on macOS); the image ships a minimal static one in `/opt/emerick`
 - `make viewer-wasm` build the read-only viewer for WebAssembly into `build/viewer-wasm/site`; it installs Qt for WebAssembly and emsdk into `~/.cache/emerick/wasm-toolchain` once
+- `make runtime-wasm` build the runtime for WebAssembly into `build/runtime-wasm/dist`, and `make runtime-wasm-check` runs its Node tests; `make runtime-python-check` builds the runtime's Python module and runs its pytest tests (`src/runtime/README.md`)
 - `make docker-build` build the image (Qt 6.11, builds the `release` preset, then a slim runtime with the service)
 - `make e2e` build the Docker image and drive the headless app and the service over MCP
 - `make service-check` ruff, pyright strict and pytest for the session service in `service/`, and ruff for `tools/drummer`

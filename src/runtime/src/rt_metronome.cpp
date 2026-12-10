@@ -42,7 +42,8 @@ void trigger(RealtimeState& state, const Snapshot& snapshot, const AudioBlock& b
         }
         return;
     }
-    auto* slot = std::ranges::find(state.metronomeVoices, false, &MetronomeVoice::active);
+    // NOLINTNEXTLINE(readability-qualified-auto): the WebAssembly build wraps array iterators, which are not pointers.
+    auto slot = std::ranges::find(state.metronomeVoices, false, &MetronomeVoice::active);
     if (slot == state.metronomeVoices.end()) {
         slot = std::ranges::max_element(state.metronomeVoices, {}, &MetronomeVoice::position);
     }

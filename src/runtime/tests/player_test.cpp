@@ -100,6 +100,21 @@ TEST_CASE("the C API refuses a null player, an oversized buffer and a parameter 
     CHECK(emerick_player_set_param(player.get(), "danger", 0.5) == 0);
 }
 
+TEST_CASE("a game parameter set before the first play holds from the first frame") {
+    Song song = twoParts();
+    song.params = {{.id = "danger", .name = "Danger", .minimum = 0, .maximum = 1, .defaultValue = 0}};
+    song.tracks.front().track.gameLanes = {{.target = AutomationTarget::gain,
+                                            .gameParam = "danger",
+                                            .points = {{.at = 0.0, .value = 0.0F}, {.at = 1.0, .value = 1.0F}}}};
+    const PlayerHandle player = created(song);
+    give(player.get(), "calm.flac", kBarFrames + kTail, 0.5F);
+    give(player.get(), "fight.flac", kBarFrames, 0.25F);
+    REQUIRE(emerick_player_set_param(player.get(), "Danger", 0.5) == 0);
+    REQUIRE(emerick_player_set_param(player.get(), "nope", 0.5) == -1);
+    REQUIRE(emerick_player_play(player.get(), "calm") == 0);
+    CHECK(left(rendered(player.get(), 64), 0) > 0.1F);
+}
+
 TEST_CASE("the player plays a part, rings its clip's tail into the next loop and takes an event at the bar") {
     const PlayerHandle player = created(twoParts());
     give(player.get(), "calm.flac", kBarFrames + kTail, 0.5F);

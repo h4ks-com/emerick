@@ -113,6 +113,42 @@ jobs:
       - name: Check format, lint, types and tests of the service
         run: make service-check
 
+  runtime-wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Restore emsdk
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/emerick/wasm-toolchain
+          key: emsdk-${{ hashFiles('scripts/wasm-emsdk.sh') }}
+
+      - name: Install ninja
+        run: sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Build the runtime for WebAssembly and test it in Node
+        run: make runtime-wasm-check
+
+  runtime-python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Build the Python module and test it
+        run: make runtime-python-check
+
   e2e:
     runs-on: ubuntu-24.04
     steps:

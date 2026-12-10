@@ -1,0 +1,108 @@
+{
+  "audio": [
+    "calm.flac",
+    "fight.flac"
+  ],
+  "format": 1,
+  "gameParams": [
+    {
+      "default": 0.0,
+      "id": "danger",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "name": "Danger"
+    }
+  ],
+  "masterGain": 1.0,
+  "panLaw": "compensated",
+  "parts": [
+    {
+      "bpm": 240.0,
+      "end": 3840,
+      "follows": [],
+      "id": "calm",
+      "loops": true,
+      "meter": [
+        4,
+        4
+      ],
+      "name": "Calm",
+      "role": "loop",
+      "start": 0,
+      "triggers": []
+    },
+    {
+      "bpm": 240.0,
+      "end": 7680,
+      "follows": [],
+      "id": "fight",
+      "loops": true,
+      "meter": [
+        4,
+        4
+      ],
+      "name": "Fight",
+      "role": "loop",
+      "start": 3840,
+      "triggers": [
+        {
+          "event": "danger",
+          "from": null,
+          "via": null,
+          "when": "bar"
+        }
+      ]
+    }
+  ],
+  "sampleRate": 8000.0,
+  "tracks": [
+    {
+      "clips": [
+        {
+          "file": "calm.flac",
+          "gain": 1.0,
+          "length": 3840,
+          "start": 0,
+          "tail": 1000
+        },
+        {
+          "file": "fight.flac",
+          "gain": 1.0,
+          "length": 3840,
+          "start": 3840,
+          "tail": 0
+        }
+      ],
+      "gain": 1.0,
+      "gameLanes": [
+        {
+          "gameParam": "danger",
+          "points": [
+            {
+              "at": 0.0,
+              "curve": "linear",
+              "value": 1.0
+            },
+            {
+              "at": 1.0,
+              "curve": "linear",
+              "value": 0.5
+            }
+          ],
+          "target": "gain"
+        }
+      ],
+      "id": "music",
+      "inserts": [],
+      "kind": "audio",
+      "lanes": [],
+      "mute": false,
+      "name": "Music",
+      "outputBus": "",
+      "pan": 0.0,
+      "sends": [],
+      "solo": false,
+      "toMaster": true
+    }
+  ]
+}

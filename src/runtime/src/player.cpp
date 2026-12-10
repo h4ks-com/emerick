@@ -113,6 +113,9 @@ void Player::ensureSession() {
         const SessionError& error = engine_->sessionErrors().front();
         throw std::logic_error("track " + error.trackId + ": " + error.message);
     }
+    for (const auto& [id, value] : params_) {
+        engine_->setGameParam(id, value);
+    }
     engine_->keepWarm(true);
     built_ = true;
 }
@@ -157,7 +160,11 @@ void Player::setParam(std::string_view idOrName, double value) {
     if (!std::isfinite(value)) {
         throw std::invalid_argument("give game parameter " + std::string(idOrName) + " a finite value");
     }
-    engine_->setGameParam(param->id, static_cast<float>(std::clamp(value, param->minimum, param->maximum)));
+    const auto clamped = static_cast<float>(std::clamp(value, param->minimum, param->maximum));
+    params_.insert_or_assign(param->id, clamped);
+    if (built_) {
+        engine_->setGameParam(param->id, clamped);
+    }
 }
 
 void Player::setSeed(std::uint64_t seed) { engine_->setFollowSeed(seed); }

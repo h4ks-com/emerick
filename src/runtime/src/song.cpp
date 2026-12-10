@@ -45,7 +45,8 @@ std::string syncName(PartSync sync) {
 }
 
 PartSync syncOf(const std::string& name) {
-    const auto* const found = std::ranges::find(core::kPartSyncs, name, &core::PartSyncName::id);
+    // NOLINTNEXTLINE(readability-qualified-auto): the WebAssembly build wraps array iterators, which are not pointers.
+    const auto found = std::ranges::find(core::kPartSyncs, name, &core::PartSyncName::id);
     if (found == core::kPartSyncs.end()) {
         throw std::invalid_argument("the manifest names an unknown part timing " + name);
     }

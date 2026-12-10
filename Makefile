@@ -56,7 +56,8 @@ format:
 format-check:
 	$(CLANG_FORMAT) --dry-run --Werror $(SOURCES)
 
-TIDY_FILES = $(filter-out %_test.cpp $(OTHER_PLATFORM_SOURCES),$(filter %.cpp,$(1)))
+# The Python module builds only with the runtime, so the dev build has no compile command for it.
+TIDY_FILES = $(filter-out %_test.cpp $(OTHER_PLATFORM_SOURCES) src/runtime/python/%,$(filter %.cpp,$(1)))
 TIDY = printf '%s\n' $(call TIDY_FILES,$(1)) | xargs -P $(JOBS) -n 4 $(CLANG_TIDY) -p build/dev --quiet $(TIDY_ARGS) $(2)
 
 lint: build
@@ -88,6 +89,15 @@ check-fast: build
 
 viewer-wasm:
 	JOBS=$(JOBS) ./scripts/viewer-wasm.sh build/viewer-wasm
+
+runtime-wasm:
+	JOBS=$(JOBS) ./scripts/runtime-wasm.sh build/runtime-wasm
+
+runtime-wasm-check: runtime-wasm
+	node --test src/runtime/js/test/
+
+runtime-python-check:
+	cd src/runtime/python && uv run --group test pytest
 
 docker-build:
 	docker buildx build --load --build-arg JOBS=$(JOBS) $(DOCKER_BUILD_ARGS) -t emerick -f docker/Dockerfile .

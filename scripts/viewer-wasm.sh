@@ -5,8 +5,6 @@
 set -euo pipefail
 
 QT_VERSION=6.11.3
-# Each Qt minor version is built with one emscripten version; Qt 6.11 names 4.0.7 in its qconfig.pri.
-EMSDK_VERSION=4.0.7
 AQT_VERSION=3.3.0
 
 source_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -42,17 +40,8 @@ if [ -z "${QT_HOST_PATH:-}" ]; then
     fi
 fi
 
-emsdk=$toolchain/emsdk-$EMSDK_VERSION
-if [ ! -f "$emsdk/.emerick-ready" ]; then
-    mkdir -p "$emsdk"
-    curl -fsSL "https://github.com/emscripten-core/emsdk/archive/refs/tags/$EMSDK_VERSION.tar.gz" \
-        | tar xz -C "$emsdk" --strip-components=1
-    "$emsdk/emsdk" install "$EMSDK_VERSION"
-    "$emsdk/emsdk" activate "$EMSDK_VERSION"
-    touch "$emsdk/.emerick-ready"
-fi
 # shellcheck disable=SC1091
-source "$emsdk/emsdk_env.sh" > /dev/null 2>&1
+source "$source_dir/scripts/wasm-emsdk.sh"
 
 # The WebAssembly archives are packed on Windows, so qt-cmake lands without its executable bit.
 sh "$wasm_qt/bin/qt-cmake" -S "$source_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \

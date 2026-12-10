@@ -13,6 +13,17 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(EMERICK_BUILD_TESTS "Build unit tests" ON)
 option(EMERICK_VIEWER "Build only the read-only viewer and the layers it needs" OFF)
+option(EMERICK_RUNTIME_ONLY "Build only the MIT-licensed runtime, with no Qt" OFF)
+option(EMERICK_RUNTIME_PYTHON "With EMERICK_RUNTIME_ONLY, build the Python module" OFF)
+
+if(EMERICK_RUNTIME_PYTHON)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
+if(EMERICK_RUNTIME_ONLY AND EMSCRIPTEN)
+    # Native WebAssembly exceptions need no JavaScript glue, which the C API's error reporting relies on.
+    add_compile_options(-fwasm-exceptions -fexperimental-library)
+    add_link_options(-fwasm-exceptions)
+endif()
 
 include(cmake/Dependencies.cmake)
 include(cmake/Warnings.cmake)
@@ -23,8 +34,13 @@ if(EMERICK_BUILD_TESTS)
 endif()
 
 add_subdirectory(src/core)
-add_subdirectory(src/model)
+if(NOT EMERICK_RUNTIME_ONLY)
+    add_subdirectory(src/model)
+endif()
 add_subdirectory(src/runtime)
+if(EMERICK_RUNTIME_ONLY)
+    return()
+endif()
 if(EMERICK_VIEWER)
     # A static Qt's QML import scanner finds a module's imports only under a folder laid out by its URI.
     set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml)

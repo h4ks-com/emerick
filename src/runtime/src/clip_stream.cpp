@@ -91,7 +91,7 @@ std::span<const float> ClipStream::read(Frames local, Frames count,
         seek(local);
     }
     const auto zero = [&](Frames frames) {
-        std::fill_n(scratch_.begin() + produced * channels_, frames * channels_, 0.0F);
+        std::fill_n(scratch_.begin() + static_cast<std::ptrdiff_t>(samplesFor(produced)), samplesFor(frames), 0.0F);
         produced += frames;
         expected_ += frames;
     };

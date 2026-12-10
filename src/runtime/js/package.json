@@ -1,0 +1,10 @@
+{
+  "name": "emerick-runtime",
+  "description": "Plays the dynamic songs that Emerick exports",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./index.js",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

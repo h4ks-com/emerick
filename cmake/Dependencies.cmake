@@ -1,12 +1,14 @@
 include(FetchContent)
 set(FETCHCONTENT_QUIET ON)
 
-if(EMERICK_VIEWER)
-    find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Test)
-else()
-    find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui GuiPrivate Qml Quick QuickControls2 HttpServer Network Test)
+if(NOT EMERICK_RUNTIME_ONLY)
+    if(EMERICK_VIEWER)
+        find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network Test)
+    else()
+        find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui GuiPrivate Qml Quick QuickControls2 HttpServer Network Test)
+    endif()
+    qt_standard_project_setup(REQUIRES 6.11)
 endif()
-qt_standard_project_setup(REQUIRES 6.11)
 
 if(EMSCRIPTEN)
     # nlohmann_json's serializer trips our sign conversion warning against emscripten's libc++.
@@ -23,6 +25,19 @@ FetchContent_Declare(Catch2
     GIT_TAG v3.16.1
     GIT_SHALLOW TRUE)
 
+FetchContent_Declare(readerwriterqueue
+    GIT_REPOSITORY https://github.com/cameron314/readerwriterqueue.git
+    GIT_TAG v1.0.7
+    GIT_SHALLOW TRUE)
+
+if(EMERICK_RUNTIME_ONLY)
+    FetchContent_MakeAvailable(nlohmann_json readerwriterqueue)
+    if(EMERICK_BUILD_TESTS)
+        FetchContent_MakeAvailable(Catch2)
+    endif()
+    return()
+endif()
+
 if(EMERICK_VIEWER)
     FetchContent_MakeAvailable(nlohmann_json)
     if(EMERICK_BUILD_TESTS)
@@ -34,11 +49,6 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
 pkg_check_modules(FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth)
-
-FetchContent_Declare(readerwriterqueue
-    GIT_REPOSITORY https://github.com/cameron314/readerwriterqueue.git
-    GIT_TAG v1.0.7
-    GIT_SHALLOW TRUE)
 
 FetchContent_Declare(miniaudio
     GIT_REPOSITORY https://github.com/mackron/miniaudio.git

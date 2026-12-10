@@ -1,0 +1,68 @@
+import { WasmPlayer } from './wasm.js';
+
+const channels = 2;
+
+class EmerickPlayerProcessor extends AudioWorkletProcessor {
+  #player = null;
+  #queue = Promise.resolve();
+  #scratch = new Float32Array(128 * channels);
+  #state = { playing: false, playingPart: null, queuedPart: null };
+
+  constructor() {
+    super();
+    this.port.onmessage = ({ data }) => {
+      this.#queue = this.#queue.then(() => this.#handle(data));
+    };
+  }
+
+  async #handle({ id, method, args }) {
+    try {
+      this.port.postMessage({ id, result: await this.#call(method, args) });
+    } catch (failure) {
+      this.port.postMessage({ id, error: failure.message });
+    }
+  }
+
+  async #call(method, args) {
+    if (method === 'init') {
+      const [module, manifestText] = args;
+      this.#player = await WasmPlayer.create(module, manifestText);
+      return { sampleRate: this.#player.sampleRate, audioNames: this.#player.audioNames };
+    }
+    const result = this.#player[method](...args);
+    this.#publishState();
+    return result;
+  }
+
+  #publishState() {
+    const { playing, playingPart, queuedPart } = this.#player;
+    const changed =
+      playing !== this.#state.playing ||
+      playingPart !== this.#state.playingPart ||
+      queuedPart !== this.#state.queuedPart;
+    if (changed) {
+      this.#state = { playing, playingPart, queuedPart };
+      this.port.postMessage({ state: this.#state });
+    }
+  }
+
+  process(_inputs, outputs) {
+    const [left, right] = outputs[0];
+    if (this.#player === null || !this.#player.playing) {
+      return true;
+    }
+    const frames = left.length;
+    if (this.#scratch.length < frames * channels) {
+      this.#scratch = new Float32Array(frames * channels);
+    }
+    this.#player.render(this.#scratch, frames);
+    for (let frame = 0; frame < frames; frame += 1) {
+      left[frame] = this.#scratch[frame * channels];
+      right[frame] = this.#scratch[frame * channels + 1];
+    }
+    this.#publishState();
+    return true;
+  }
+}
+
+registerProcessor('emerick-player', EmerickPlayerProcessor);

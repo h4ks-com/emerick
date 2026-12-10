@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -42,7 +43,8 @@ public:
     // Moves to the part the event's trigger leads to, at the trigger's timing. Returns false when no trigger matches or
     // the event leads to the part that already plays.
     bool event(std::string_view name);
-    // Throws std::invalid_argument for an unknown parameter or a value that is not finite.
+    // Takes effect from the first frame when set before play. Throws std::invalid_argument for an unknown parameter or
+    // a value that is not finite.
     void setParam(std::string_view idOrName, double value);
     void setSeed(std::uint64_t seed);
     // Renders interleaved stereo frames in blocks of kBlockFrames from the start of out. Once play returned it neither
@@ -60,6 +62,7 @@ private:
     MemorySoundFiles* files_ = nullptr;
     PlayerBackend* backend_ = nullptr;
     std::unique_ptr<Engine> engine_;
+    std::map<std::string, float> params_;
     bool built_ = false;
 };
 

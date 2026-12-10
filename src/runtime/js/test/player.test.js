@@ -47,13 +47,15 @@ function playerHost() {
   const processor = new (processors.get('emerick-player'))();
   const port = globalThis.hostPort;
   const states = [];
+  const statePositions = [];
   const positions = [];
   const pending = new Map();
   let nextId = 0;
   port.onmessage = ({ data }) => {
-    if (data.state) {
+    if (data.type === 'state') {
       states.push(data.state);
-    } else if (data.positionTicks !== undefined) {
+      statePositions.push(data.positionTicks);
+    } else if (data.type === 'position') {
       positions.push(data.positionTicks);
     } else {
       pending.get(data.id)(data);
@@ -93,7 +95,7 @@ function playerHost() {
     assert.equal(await call('event', [scenario.event]), true);
     return new Float32Array([...first, ...render(scenario.quantaAfterEvent)]);
   };
-  return { call, render, loaded, playScenario, states, positions, port };
+  return { call, render, loaded, playScenario, states, statePositions, positions, port };
 }
 
 const maxDifference = (left, right) => left.reduce((worst, sample, at) => Math.max(worst, Math.abs(sample - right[at])), 0);
@@ -148,6 +150,27 @@ describe('the player in an audio worklet', () => {
     await setImmediate();
     assert.ok(host.positions.length >= 3);
     assert.ok(host.positions.every((ticks, at) => ticks > 0 && (at === 0 || ticks > host.positions[at - 1])));
+  });
+
+  test('sends the playhead with the state that confirms a play', async () => {
+    const host = hostOf();
+    await host.loaded();
+    await host.call('play', ['Fight']);
+    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'fight', queuedPart: null, queuedAtTicks: null });
+    assert.equal(host.statePositions.at(-1), 3840);
+  });
+
+  test('queues a requested part for its timing', async () => {
+    const host = hostOf();
+    await host.loaded();
+    await host.call('request', [scenario.part, 'bar', null]);
+    host.render(scenario.quantaBeforeEvent);
+    await host.call('request', ['Fight', 'bar', null]);
+    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'calm', queuedPart: 'fight', queuedAtTicks: 3840 });
+    host.render(Math.ceil((2 * barFrames) / scenario.quantum) - scenario.quantaBeforeEvent - 10);
+    await setImmediate();
+    assert.equal(host.states.at(-1).playingPart, 'fight');
+    await assert.rejects(host.call('request', ['Calm', 'later', null]), /when/);
   });
 
   test('reports what the player refuses', async () => {

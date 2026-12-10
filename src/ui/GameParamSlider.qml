@@ -27,7 +27,7 @@ Slider {
         width: slider.availableWidth
         height: Theme.faderGroove
         radius: height / 2
-        color: Theme.graphite
+        color: Theme.rule
         Rectangle {
             width: slider.visualPosition * parent.width
             height: parent.height

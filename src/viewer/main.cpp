@@ -31,11 +31,25 @@ emscripten::val mixElement() {
     return emscripten::val::global("document").call<emscripten::val>("getElementById", std::string{"mix"});
 }
 
+// The page's emerickDynamic object wraps the runtime player and only exists once the song has loaded, so every call
+// waits for it.
+emscripten::val dynamicPlayer() { return emscripten::val::global("emerickDynamic"); }
+
+bool playsSong() { return !dynamicPlayer().isUndefined(); }
+
 // The page's <audio id="mix"> plays the mix the service renders; its time moves the playhead while it plays.
-// A paused or missing mix keeps its time at 0, so we leave the playhead where the person put it.
+// A paused or missing mix keeps its time at 0, so we leave the playhead where the person put it. A song that failed
+// to load leaves the mix, so we show the tracks, once.
 void followMix(Viewer& viewer, QObject* owner) {
     auto* timer = new QTimer(owner);
-    QObject::connect(timer, &QTimer::timeout, owner, [&viewer] {
+    QObject::connect(timer, &QTimer::timeout, owner, [&viewer, failureShown = false]() mutable {
+        if (playsSong()) {
+            return;
+        }
+        if (!failureShown && !emscripten::val::global("emerickSongFailed").isUndefined()) {
+            failureShown = true;
+            viewer.nav.setPartsOpen(false);
+        }
         if (const emscripten::val mix = mixElement(); !mix.isNull()) {
             const bool playing = !mix["paused"].as<bool>();
             viewer.project.setPlaying(playing);
@@ -46,12 +60,12 @@ void followMix(Viewer& viewer, QObject* owner) {
     });
     timer->start(kAudioPollMs);
     QObject::connect(&viewer.registry, &emerick::viewer::ViewerRegistry::seekRequested, owner, [](double at) {
-        if (emscripten::val mix = mixElement(); !mix.isNull()) {
+        if (emscripten::val mix = mixElement(); !mix.isNull() && !playsSong()) {
             mix.set("currentTime", at);
         }
     });
     QObject::connect(&viewer.registry, &emerick::viewer::ViewerRegistry::playToggled, owner, [&viewer] {
-        if (emscripten::val mix = mixElement(); !mix.isNull()) {
+        if (emscripten::val mix = mixElement(); !mix.isNull() && !playsSong()) {
             if (mix["paused"].as<bool>()) {
                 mix.set("currentTime", viewer.project.positionSeconds());
                 mix.call<void>("play");
@@ -61,7 +75,7 @@ void followMix(Viewer& viewer, QObject* owner) {
         }
     });
     QObject::connect(&viewer.registry, &emerick::viewer::ViewerRegistry::pauseRequested, owner, [] {
-        if (emscripten::val mix = mixElement(); !mix.isNull()) {
+        if (emscripten::val mix = mixElement(); !mix.isNull() && !playsSong()) {
             mix.call<void>("pause");
         }
     });
@@ -69,16 +83,15 @@ void followMix(Viewer& viewer, QObject* owner) {
 
 constexpr int kRuntimePollMs = 30;
 
-// The page's emerickDynamic object wraps the runtime player and only exists once the song has loaded, so every call
-// waits for it.
-emscripten::val dynamicPlayer() { return emscripten::val::global("emerickDynamic"); }
+// The player reports null for the part that plays or waits and for the tick a change plays at, while none does.
+std::string textOf(const emscripten::val& value) { return value.isNull() ? std::string{} : value.as<std::string>(); }
 
 DynamicState runtimeState(const emscripten::val& player) {
     const emscripten::val state = player.call<emscripten::val>("state");
     return {.playing = state["playing"].as<bool>(),
-            .playingPart = state["playingPart"].as<std::string>(),
-            .queuedPart = state["queuedPart"].as<std::string>(),
-            .queuedAt = static_cast<qint64>(state["queuedAtTicks"].as<double>()),
+            .playingPart = textOf(state["playingPart"]),
+            .queuedPart = textOf(state["queuedPart"]),
+            .queuedAt = state["queuedAtTicks"].isNull() ? 0 : static_cast<qint64>(state["queuedAtTicks"].as<double>()),
             .positionTicks = static_cast<qint64>(state["positionTicks"].as<double>())};
 }
 
@@ -97,12 +110,15 @@ void followRuntime(Viewer& viewer, QObject* owner) {
     };
     auto& registry = viewer.registry;
     QObject::connect(&registry, &emerick::viewer::ViewerRegistry::partPlayRequested, owner,
-                     [call](const QString& part) { call("play", part.toStdString()); });
+                     [call](const QString& part, const QString& when, const QString& via) {
+                         call("play", part.toStdString(), when.toStdString(), via.toStdString());
+                     });
     QObject::connect(&registry, &emerick::viewer::ViewerRegistry::partEventRequested, owner,
                      [call](const QString& event) { call("event", event.toStdString()); });
     QObject::connect(&registry, &emerick::viewer::ViewerRegistry::gameParamRequested, owner,
                      [call](const QString& param, double value) { call("setParam", param.toStdString(), value); });
-    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::playToggled, owner, [call] { call("toggle"); });
+    QObject::connect(&registry, &emerick::viewer::ViewerRegistry::playToggled, owner,
+                     [call, &viewer] { call("toggle", viewer.project.firstPart().toStdString()); });
     QObject::connect(&registry, &emerick::viewer::ViewerRegistry::pauseRequested, owner, [call] { call("stop"); });
 }
 #endif
@@ -135,8 +151,6 @@ int run(int argc, char** argv) {
     parser.addPositionalArgument("project", "URL or path of the project.json to show.");
     const QCommandLineOption bundle("bundle", "URL of the bundle folder the peak files sit in.", "url");
     parser.addOption(bundle);
-    const QCommandLineOption dynamic("dynamic", "Play the song through the page's runtime in place of its mix.");
-    parser.addOption(dynamic);
     parser.process(application);
 
     const QUrl project = QUrl::fromUserInput(parser.positionalArguments().value(0, QStringLiteral("project.json")),
@@ -153,11 +167,8 @@ int run(int argc, char** argv) {
     }
     view.resize(kWidth, kHeight);
 #ifdef Q_OS_WASM
-    if (parser.isSet(dynamic)) {
-        followRuntime(viewer, &view);
-    } else {
-        followMix(viewer, &view);
-    }
+    followMix(viewer, &view);
+    followRuntime(viewer, &view);
 #endif
     QNetworkAccessManager network;
     loadProject(viewer, network, project);

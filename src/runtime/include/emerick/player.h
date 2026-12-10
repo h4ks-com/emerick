@@ -30,6 +30,9 @@ int emerick_player_set_audio(EmerickPlayer* player, const char* name, const floa
 /* Starts a part, by id or name, from its start. */
 int emerick_player_play(EmerickPlayer* player, const char* part);
 int emerick_player_stop(EmerickPlayer* player);
+/* Starts a part like emerick_player_play while nothing plays. While a part plays, the change waits for when, one of
+   "now", "beat", "bar" or "end" (the part's end), and via, a part to play once on the way, may be NULL. */
+int emerick_player_request(EmerickPlayer* player, const char* part, const char* when, const char* via);
 /* Sends a game event. Returns 1 when a trigger moves playback, 0 when nothing changes and -1 on an error. */
 int emerick_player_event(EmerickPlayer* player, const char* event);
 /* Sets a game parameter, by id or name, clamped to its range. */

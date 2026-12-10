@@ -7,8 +7,10 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "emerick/core/part_sync.hpp"
 #include "emerick/engine/player.hpp"
 #include "emerick/player.h"
 
@@ -56,6 +58,16 @@ void checkSize(std::size_t frames, std::size_t channels) {
 }
 
 const char* partId(const emerick::engine::SongPart* part) { return part == nullptr ? nullptr : part->id.c_str(); }
+
+emerick::core::PartSync syncNamed(const char* name) {
+    const std::string_view wanted = name == nullptr ? "" : name;
+    // NOLINTNEXTLINE(readability-qualified-auto): the WebAssembly build wraps array iterators, which are not pointers.
+    const auto found = std::ranges::find(emerick::core::kPartSyncs, wanted, &emerick::core::PartSyncName::id);
+    if (found == emerick::core::kPartSyncs.end()) {
+        throw std::invalid_argument("give when as now, beat, bar or end");
+    }
+    return found->sync;
+}
 
 }  // namespace
 
@@ -118,6 +130,13 @@ int emerick_player_play(EmerickPlayer* player, const char* part) {
 int emerick_player_stop(EmerickPlayer* player) {
     return guarded(player, [&] {
         player->player->stop();
+        return 0;
+    });
+}
+
+int emerick_player_request(EmerickPlayer* player, const char* part, const char* when, const char* via) {
+    return guarded(player, [&] {
+        player->player->request(part == nullptr ? "" : part, syncNamed(when), via == nullptr ? "" : via);
         return 0;
     });
 }

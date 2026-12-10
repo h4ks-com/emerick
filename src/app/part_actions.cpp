@@ -186,14 +186,7 @@ void registerPartActions(Registry& registry, ProjectController& controller) {
              const auto event = param<std::string>(params, "event");
              const model::EventMove eventMove =
                  model::moveForEvent(document.markers, event, playing, wasPlaying && !controller.queuedPart());
-             const auto& move = eventMove.move;
-             const std::string from = wasPlaying && playing != nullptr ? " from " + playing->name : "";
-             std::string message = "No trigger for " + event + from;
-             if (eventMove.stays) {
-                 message = "Already playing " + move->to->name;
-             } else if (move) {
-                 message = (wasPlaying ? "Playing " + move->to->name + " next" : "Playing " + move->to->name);
-             }
+             const std::string message = eventMessage(event, playing, wasPlaying, eventMove);
              if (const model::PartMove* moving = eventMove.moves()) {
                  controller.playPart(*moving->to, partChange(document, *moving));
              }

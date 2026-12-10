@@ -206,6 +206,18 @@ Json partsView(const model::Document& document, const PartsNow& now, core::Ticks
             {"when", model::partSyncId(model::PartTrigger{}.when)}};
 }
 
+std::string eventMessage(const std::string& event, const model::Marker* playing, bool wasPlaying,
+                         const model::EventMove& eventMove) {
+    const auto& move = eventMove.move;
+    if (!move) {
+        return "No trigger for " + event + (wasPlaying && playing != nullptr ? " from " + playing->name : "");
+    }
+    if (eventMove.stays) {
+        return "Already playing " + move->to->name;
+    }
+    return wasPlaying ? "Playing " + move->to->name + " next" : "Playing " + move->to->name;
+}
+
 double gameParamValue(const model::GameParam& param, const std::map<std::string, double>& live) {
     const auto found = live.find(param.id.value);
     return found == live.end() ? param.defaultValue : std::clamp(found->second, param.min, param.max);

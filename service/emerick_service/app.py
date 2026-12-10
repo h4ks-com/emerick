@@ -223,31 +223,32 @@ def create_app(settings: Settings, storage: Storage | None = None) -> FastAPI:
             request, project_id, path, {"Content-Disposition": f"attachment; filename*=utf-8''{name}"}
         )
 
+    def rendering_reply(what: str) -> JSONResponse:
+        return JSONResponse(
+            {"detail": f"rendering the {what}, retry soon"}, status_code=202, headers={"Retry-After": "5"}
+        )
+
     @app.get("/projects/{project_id}/mix")
     async def mix(request: Request, project_id: str, bundle: str | None = None, path: str | None = None) -> Response:
         project_or_404(project_id)
         if path is None:
-            state = await renderer.mix(project_id, bundle)
-            if state.path is None:
+            state = await renderer.ensure(project_id, bundle, mix=True)
+            if state.mix is None:
                 if state.error is not None:
                     raise FileNotFoundError(f"the project has no mix and rendering one failed: {state.error}")
-                return JSONResponse(
-                    {"detail": "rendering the mix, retry soon"}, status_code=202, headers={"Retry-After": "5"}
-                )
-            path = state.path
+                return rendering_reply("mix")
+            path = state.mix
         return await stored_file(request, project_id, path, {"Cache-Control": "no-cache"})
 
     @app.get("/projects/{project_id}/dynamic/{bundle:path}/viewer-dynamic/{name:path}")
     async def dynamic_song(request: Request, project_id: str, bundle: str, name: str) -> Response:
         project_or_404(project_id)
         if name == "manifest.json":
-            state = await renderer.mix(project_id, bundle)
+            state = await renderer.ensure(project_id, bundle, song=True)
             if state.error is not None:
-                raise FileNotFoundError(f"the project has no dynamic song and rendering one failed: {state.error}")
+                raise FileNotFoundError(f"the project has no dynamic song and exporting one failed: {state.error}")
             if state.rendering:
-                return JSONResponse(
-                    {"detail": "rendering the dynamic song, retry soon"}, status_code=202, headers={"Retry-After": "5"}
-                )
+                return rendering_reply("dynamic song")
         return await stored_file(
             request, project_id, f"{bundle}/{DYNAMIC_FOLDER}/{name}", {"Cache-Control": "no-cache"}
         )
@@ -262,15 +263,16 @@ def create_app(settings: Settings, storage: Storage | None = None) -> FastAPI:
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
         files = await asyncio.to_thread(manager.storage.files, project_id)
         folder = f"{base_url(settings.public_url, request)}/projects/{project_id}"
-        chosen = quote(choose_bundle(files, bundle))
+        chosen = choose_bundle(files, bundle)
         project_json = await asyncio.to_thread(read_all, manager.storage, project_id, f"{chosen}/project.json")
+        quoted = quote(chosen)
         urls = {
-            "project": f"{folder}/files/{chosen}/project.json",
-            "mix": f"{folder}/mix?bundle={chosen}",
-            "bundle": f"{folder}/files/{chosen}",
+            "project": f"{folder}/files/{quoted}/project.json",
+            "mix": f"{folder}/mix?bundle={quoted}",
+            "bundle": f"{folder}/files/{quoted}",
         }
         if has_parts(project_json):
-            urls["dynamic"] = f"{folder}/dynamic/{chosen}/viewer-dynamic/"
+            urls["dynamic"] = f"{folder}/dynamic/{quoted}/viewer-dynamic/"
         return RedirectResponse(f"{request.url.path}?{urlencode(urls)}", status_code=307)
 
     @app.get("/projects/{project_id}/viewer/{name:path}")

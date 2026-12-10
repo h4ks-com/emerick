@@ -6,7 +6,7 @@ target_link_libraries(emerick_runtime_wasm PRIVATE emerick_runtime)
 set_target_properties(emerick_runtime_wasm PROPERTIES OUTPUT_NAME emerick_runtime SUFFIX .wasm)
 
 set(exported_functions _malloc _free)
-foreach(function create destroy sample_rate audio_count audio_name set_audio play stop event set_param set_seed render
+foreach(function create destroy sample_rate audio_count audio_name set_audio play stop request event set_param set_seed render
         playing playing_part queued_part position_ticks queued_at_ticks last_error)
     list(APPEND exported_functions _emerick_player_${function})
 endforeach()

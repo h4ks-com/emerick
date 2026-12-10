@@ -15,6 +15,7 @@
 #include "emerick/app/view_actions.hpp"
 #include "emerick/model/automation.hpp"
 #include "emerick/model/clip_edit.hpp"
+#include "emerick/model/part.hpp"
 #include "emerick/vocal/track_phrases.hpp"
 
 namespace emerick::viewer {
@@ -103,12 +104,29 @@ ViewerRegistry::ViewerRegistry(const ViewerProject& project, app::Nav& nav, QObj
     addAction(kEditClipKeys.id, kEditClipKeys.title, {},
               [this](const QVariantMap& params) { openInPianoRoll(params.value("clip").toString()); });
     using app::kPartEventKeys, app::kPlayPartKeys, app::kSetGameParamKeys, app::kTogglePartsKeys;
-    addAction(kTogglePartsKeys.id, kTogglePartsKeys.title, keys(kTogglePartsKeys.shortcut),
-              [this](const QVariantMap&) { nav_.setPartsOpen(!nav_.partsOpen()); });
-    addAction(kPlayPartKeys.id, kPlayPartKeys.title, {},
-              [this](const QVariantMap& params) { emit partPlayRequested(params.value("part").toString()); });
-    addAction(kPartEventKeys.id, kPartEventKeys.title, {},
-              [this](const QVariantMap& params) { emit partEventRequested(params.value("event").toString()); });
+    addAction(kTogglePartsKeys.id, kTogglePartsKeys.title, keys(kTogglePartsKeys.shortcut), [this](const QVariantMap&) {
+        if (project_.hasParts()) {
+            nav_.setPartsOpen(!nav_.partsOpen());
+        }
+    });
+    addAction(kPlayPartKeys.id, kPlayPartKeys.title, {}, [this](const QVariantMap& params) {
+        emit partPlayRequested(params.value("part").toString(), params.value("when").toString(),
+                               params.value("via").toString());
+    });
+    actions_.push_back({QString::fromUtf8(kPartEventKeys.id),
+                        QString::fromUtf8(kPartEventKeys.title),
+                        {},
+                        [this](const QVariantMap& params) {
+                            const std::string event = params.value("event").toString().toStdString();
+                            const model::Marker* playing = project_.playingPart();
+                            const bool wasPlaying = project_.playing();
+                            const model::EventMove move = model::moveForEvent(
+                                project_.document().markers, event, playing, wasPlaying && !project_.changeQueued());
+                            emit partEventRequested(QString::fromStdString(event));
+                            return QVariant{QVariantMap{{"moved", move.moves() != nullptr},
+                                                        {"message", QString::fromStdString(app::eventMessage(
+                                                                        event, playing, wasPlaying, move))}}};
+                        }});
     addAction(kSetGameParamKeys.id, kSetGameParamKeys.title, {}, [this](const QVariantMap& params) {
         emit gameParamRequested(params.value("param").toString(), params.value("value").toDouble());
     });

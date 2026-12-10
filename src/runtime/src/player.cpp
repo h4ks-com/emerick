@@ -141,6 +141,26 @@ void Player::stop() {
     }
 }
 
+void Player::request(std::string_view part, PartSync sync, std::string_view via) {
+    const SongPart* found = findSongPart(song_, part);
+    if (found == nullptr) {
+        throw std::invalid_argument("the song has no part " + std::string(part));
+    }
+    const SongPart* viaPart = via.empty() ? nullptr : findSongPart(song_, via);
+    if (!via.empty() && viaPart == nullptr) {
+        throw std::invalid_argument("the song has no part " + std::string(via));
+    }
+    if (!playing()) {
+        play(part);
+        return;
+    }
+    PartChange change = songPartChange(*found, sync);
+    if (viaPart != nullptr) {
+        change.via = viaPart->range;
+    }
+    engine_->changePart(change);
+}
+
 bool Player::event(std::string_view name) {
     if (!built_ || !engine_->playing()) {
         return false;

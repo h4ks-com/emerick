@@ -39,6 +39,9 @@ public:
     // std::invalid_argument for an unknown part, and std::logic_error while audio is missing.
     void play(std::string_view part);
     void stop();
+    // Starts a part as play does while nothing plays. While a part plays, the change waits for sync, and via, when it
+    // names a part, plays once on the way. Throws std::invalid_argument for an unknown part.
+    void request(std::string_view part, PartSync sync, std::string_view via);
     // Moves to the part the event's trigger leads to, at the trigger's timing. Returns false when no trigger matches or
     // the event leads to the part that already plays.
     bool event(std::string_view name);

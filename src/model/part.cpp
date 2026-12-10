@@ -70,6 +70,10 @@ bool isPart(const std::vector<Marker>& markers, const MarkerId& id) {
     return found != markers.end() && found->length > 0;
 }
 
+bool hasParts(const Document& document) {
+    return std::ranges::any_of(document.markers, [](const Marker& marker) { return marker.length > 0; });
+}
+
 const PartIssueKindName& partIssueKind(PartIssueKind kind) {
     return *core::findEntry(kPartIssueKinds, kind, &PartIssueKindName::kind);
 }

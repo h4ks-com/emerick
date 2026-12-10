@@ -141,6 +141,18 @@ export class WasmPlayer {
     this.#check(this.#exports.emerick_player_stop(this.#player));
   }
 
+  request(part, when, via) {
+    this.#check(
+      this.#withString(part, (partText) =>
+        this.#withString(when, (whenText) =>
+          this.#withString(via ?? '', (viaText) =>
+            this.#exports.emerick_player_request(this.#player, partText, whenText, viaText),
+          ),
+        ),
+      ),
+    );
+  }
+
   event(name) {
     return this.#check(this.#withString(name, (text) => this.#exports.emerick_player_event(this.#player, text))) === 1;
   }

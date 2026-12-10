@@ -68,6 +68,8 @@ EventMove moveForEvent(const std::vector<Marker>& markers, std::string_view even
 // The markers with a length, which are the parts of a dynamic song.
 std::vector<const Marker*> parts(const Document& document);
 bool isPart(const std::vector<Marker>& markers, const MarkerId& id);
+// Whether the project is a dynamic song, which has at least one part.
+bool hasParts(const Document& document);
 
 enum class PartIssueKind : std::uint8_t { length, unreachable, deadEnd, viaNotFill, click };
 

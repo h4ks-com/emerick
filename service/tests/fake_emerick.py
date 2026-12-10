@@ -58,7 +58,13 @@ def render() -> None:
     if mix:
         mix.write_bytes(b"ID3 rendered")
     if song:
-        song.mkdir(parents=True, exist_ok=True)
+        assert mix is None
+        assert not peaks
+        assert not song.exists()
+        if "nosong" in (bundle / "project.json").read_text():
+            sys.stdout.write("dynamic.export: the song has overlapping parts\n")
+            sys.exit(1)
+        song.mkdir(parents=True)
         (song / "manifest.json").write_text('{"parts": []}')
         (song / "calm-music.flac").write_bytes(b"fLaC")
     if peaks:

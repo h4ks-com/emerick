@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "emerick/app/project_view.hpp"
 #include "emerick/model/clip_edit.hpp"
@@ -47,13 +48,18 @@ void ViewerProject::setPositionTicks(qint64 ticks) {
     }
 }
 
-bool ViewerProject::hasParts() const {
-    return std::ranges::any_of(document_.markers, [](const model::Marker& marker) { return marker.length > 0; });
+const model::Marker* ViewerProject::playingPart() const {
+    return playing_ ? model::findMarker(document_, model::MarkerId{dynamic_.playingPart}) : nullptr;
+}
+
+QString ViewerProject::firstPart() const {
+    const std::vector<const model::Marker*> parts = model::parts(document_);
+    return parts.empty() ? QString{} : QString::fromStdString(parts.front()->id.value);
 }
 
 QVariantMap ViewerProject::parts() const {
     const app::PartsNow now{
-        .playing = playing_ ? model::findMarker(document_, model::MarkerId{dynamic_.playingPart}) : nullptr,
+        .playing = playingPart(),
         .queued = dynamic_.queuedPart.empty()
                       ? std::nullopt
                       : std::optional{app::QueuedPart{model::MarkerId{dynamic_.queuedPart}, dynamic_.queuedAt}}};

@@ -12,6 +12,7 @@
 #include "emerick/app/variant.hpp"
 #include "emerick/core/time.hpp"
 #include "emerick/model/document.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::app {
 
@@ -44,6 +45,9 @@ struct PartsNow {
 // fills, the events and the timings to pick from.
 Json partsView(const model::Document& document, const PartsNow& now, core::Ticks position, core::Ticks ticksPerBeat,
                bool transportPlaying);
+// The sentence the Parts view shows after a game event, with the part that plays when something does.
+std::string eventMessage(const std::string& event, const model::Marker* playing, bool wasPlaying,
+                         const model::EventMove& eventMove);
 // A game parameter's value: the live one clamped to its range, else its default.
 double gameParamValue(const model::GameParam& param, const std::map<std::string, double>& live);
 // The game parameters as {id, name, min, max, default, value} for the sliders.

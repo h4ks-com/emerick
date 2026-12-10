@@ -28,7 +28,7 @@ Rectangle {
 
         RowLayout {
             spacing: Theme.space2
-            visible: view.parts.pads.length > 0 && !Registry.readOnly
+            visible: view.parts.pads.length > 0
             SearchCombo {
                 objectName: "part.play:when"
                 model: view.parts.whens
@@ -45,9 +45,11 @@ Rectangle {
             }
             ChromeButton {
                 objectName: "dynamic.check"
+                visible: !Registry.readOnly
             }
             ChromeButton {
                 objectName: "dynamic.export"
+                visible: !Registry.readOnly
             }
         }
 

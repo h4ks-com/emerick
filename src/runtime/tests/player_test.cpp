@@ -118,6 +118,30 @@ TEST_CASE("the player reports the tick a waiting change plays at") {
     CHECK(emerick_player_queued_at_ticks(player.get()) == -1);
 }
 
+TEST_CASE("a part request starts a part while stopped and waits for its timing while a part plays") {
+    const PlayerHandle player = created(twoParts());
+    give(player.get(), "calm.flac", kBarFrames + kTail, 0.5F);
+    give(player.get(), "fight.flac", kBarFrames, 0.25F);
+    CHECK(emerick_player_request(player.get(), "Calm", "bar", nullptr) == 0);
+    CHECK(std::string(emerick_player_playing_part(player.get())) == "calm");
+    rendered(player.get(), kBarFrames / 4);
+
+    CHECK(emerick_player_request(player.get(), "Fight", "bar", nullptr) == 0);
+    CHECK(std::string(emerick_player_queued_part(player.get())) == "fight");
+    CHECK(emerick_player_queued_at_ticks(player.get()) == kBar);
+    CHECK(std::string(emerick_player_playing_part(player.get())) == "calm");
+    rendered(player.get(), kBarFrames);
+    CHECK(std::string(emerick_player_playing_part(player.get())) == "fight");
+    CHECK(emerick_player_queued_part(player.get()) == nullptr);
+
+    CHECK(emerick_player_request(player.get(), "Calm", "now", nullptr) == 0);
+    rendered(player.get(), 2 * kDeclickFrames);
+    CHECK(std::string(emerick_player_playing_part(player.get())) == "calm");
+    CHECK(emerick_player_request(player.get(), "Nope", "bar", nullptr) == -1);
+    CHECK(emerick_player_request(player.get(), "Calm", "later", nullptr) == -1);
+    CHECK(emerick_player_request(player.get(), "Calm", "bar", "Nope") == -1);
+}
+
 TEST_CASE("the player fades a clip out when a part change leaves it before its end") {
     constexpr Frames kDeclick = kDeclickFrames;
     Song song = twoParts();

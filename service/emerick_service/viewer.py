@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ValidationError
@@ -20,7 +21,6 @@ log = logging.getLogger(__name__)
 AUDIO_SUFFIXES = frozenset({".mp3", ".ogg", ".opus", ".flac", ".wav"})
 RENDERED_MIX = "viewer-mix.mp3"
 DYNAMIC_FOLDER = "viewer-dynamic"
-DYNAMIC_DIGEST = ".digest"
 LOG_TAIL_BYTES = 2000
 RENDER_SCRIPT = """\
 local bundle, mix, peaks, dynamic = arg[1], arg[2], arg[3], arg[4]
@@ -33,14 +33,12 @@ if peaks ~= "" then
     emerick.run("project.writePeaks")
 end
 if dynamic ~= "" then
-    local exported, failure = pcall(emerick.run, "dynamic.export", {folder = dynamic})
-    if not exported then
-        print(failure)
-    end
+    emerick.run("dynamic.export", {folder = dynamic})
 end
 """
 
-type RenderKey = tuple[str, str, str]
+type RenderKind = Literal["mix", "song"]
+type RenderKey = tuple[str, str, str, RenderKind]
 
 
 class RenderError(RuntimeError):
@@ -56,9 +54,9 @@ class ProjectParts(BaseModel):
 
 
 @dataclass(frozen=True)
-class MixState:
-    bundle: str
-    path: str | None
+class RenderState:
+    mix: str | None
+    song_ready: bool
     rendering: bool
     error: str | None
 
@@ -125,14 +123,8 @@ def read_all(storage: Storage, project_id: str, path: str) -> bytes:
     return b"".join(storage.read(project_id, path))
 
 
-def dynamic_is_current(storage: Storage, project_id: str, files: list[ProjectFile], bundle: str, digest: str) -> bool:
-    """Return whether the exported song was written for this project.json, whatever it holds."""
-    path = f"{bundle}/{DYNAMIC_FOLDER}/{DYNAMIC_DIGEST}"
-    return any(file.path == path for file in files) and read_all(storage, project_id, path).decode() == digest
-
-
 class Renderer:
-    """Renders missing mixes and peak files with one-shot Emerick runs, at most max_renders at once."""
+    """Renders missing mixes, peak files and dynamic songs with one-shot Emerick runs, at most max_renders at once."""
 
     def __init__(self, settings: Settings, db: Database, storage: Storage) -> None:
         self.settings = settings
@@ -143,9 +135,11 @@ class Renderer:
         # We remember every finished key until restart, so a render that fails or writes no peaks never loops.
         self._results: dict[RenderKey, str | None] = {}
 
-    async def mix(self, project_id: str, wanted_bundle: str | None) -> MixState:
-        """Find the bundle's mix, and start a render when it has none, its audio clips lack peaks or its dynamic song
-        is not exported for this project.json.
+    async def ensure(
+        self, project_id: str, wanted_bundle: str | None, *, mix: bool = False, song: bool = False
+    ) -> RenderState:
+        """Find the bundle and what is wanted of it, and start a render for what is missing: the mix when it has none
+        or its audio clips lack peaks, the song when a project with parts has none exported for this project.json.
 
         :raises PathEscapeError: when wanted_bundle leaves the project.
         :raises FileNotFoundError: when the project holds no such bundle.
@@ -154,23 +148,36 @@ class Renderer:
         bundle = choose_bundle(files, wanted_bundle)
         project_json = await asyncio.to_thread(read_all, self.storage, project_id, f"{bundle}/project.json")
         digest = hashlib.sha256(project_json).hexdigest()
-        mix = choose_mix(files, bundle, self.db.rendered_hash(project_id, bundle) == digest)
-        peaks = lacks_peaks(files, bundle)
-        dynamic = has_parts(project_json) and not await asyncio.to_thread(
-            dynamic_is_current, self.storage, project_id, files, bundle, digest
+        mix_path = choose_mix(files, bundle, self.db.rendered_hash(project_id, bundle) == digest)
+        song_ready = self.db.dynamic_hash(project_id, bundle) == digest
+        wanted: list[RenderKey] = []
+        if mix:
+            key = (project_id, bundle, digest, "mix")
+            peaks = lacks_peaks(files, bundle)
+            vanished = mix_path is None and key in self._results and self._results[key] is None
+            if (mix_path is None or peaks) and self._can_start(key, vanished=vanished):
+                known = {file.path for file in files}
+                job = self._render(key, render_mix=mix_path is None, peaks=peaks, known=known)
+                self._jobs[key] = asyncio.create_task(job)
+            wanted.append(key)
+        if song and has_parts(project_json):
+            key = (project_id, bundle, digest, "song")
+            if not song_ready and self._can_start(key, vanished=False):
+                self._jobs[key] = asyncio.create_task(self._render(key, render_mix=False, peaks=False, known=set()))
+            wanted.append(key)
+        errors = [error for key in wanted if (error := self._results.get(key)) is not None]
+        return RenderState(
+            mix=mix_path,
+            song_ready=song_ready,
+            rendering=any(key in self._jobs for key in wanted),
+            error=errors[0] if errors else None,
         )
-        key = (project_id, bundle, digest)
-        mix_vanished = mix is None and key in self._results and self._results[key] is None
-        if (mix is None or peaks or dynamic) and key not in self._jobs and (key not in self._results or mix_vanished):
-            known = {file.path for file in files}
-            job = asyncio.create_task(
-                self._render(key, render_mix=mix is None, peaks=peaks, dynamic=dynamic, known=known)
-            )
-            self._jobs[key] = job
-        return MixState(bundle=bundle, path=mix, rendering=key in self._jobs, error=self._results.get(key))
 
-    async def _render(self, key: RenderKey, *, render_mix: bool, peaks: bool, dynamic: bool, known: set[str]) -> None:
-        project_id, bundle, digest = key
+    def _can_start(self, key: RenderKey, *, vanished: bool) -> bool:
+        return key not in self._jobs and (key not in self._results or vanished)
+
+    async def _render(self, key: RenderKey, *, render_mix: bool, peaks: bool, known: set[str]) -> None:
+        project_id, bundle, digest, kind = key
         work_dir = self.settings.work_dir / f"render-{uuid4()}"
         result = None
         try:
@@ -178,13 +185,17 @@ class Renderer:
                 work_dir.mkdir(parents=True)
                 project_dir = await asyncio.to_thread(self._checkout, project_id, bundle, work_dir)
                 mix = project_dir / bundle / RENDERED_MIX if render_mix else None
-                song = project_dir / bundle / DYNAMIC_FOLDER if dynamic else None
+                song = project_dir / bundle / DYNAMIC_FOLDER if kind == "song" else None
+                if song is not None:
+                    shutil.rmtree(song, ignore_errors=True)
                 await self._run(work_dir, project_dir, bundle, mix, song, peaks=peaks)
                 await asyncio.to_thread(self._store, key, project_dir, mix=mix, song=song, known=known)
                 if mix is not None:
                     self.db.set_rendered_hash(project_id, bundle, digest)
+                if song is not None:
+                    self.db.set_dynamic_hash(project_id, bundle, digest)
         except (*StorageError, RenderError) as error:
-            log.warning("rendering %s of project %s failed: %s", bundle, project_id, error)
+            log.warning("rendering the %s of %s in project %s failed: %s", kind, bundle, project_id, error)
             result = str(error)
         finally:
             self._results[key] = result
@@ -231,11 +242,13 @@ class Renderer:
             raise RenderError(f"emerick exited with code {code}: {tail}")
         if mix is not None and not mix.is_file():
             raise RenderError("the render wrote no mix")
+        if song is not None and not (song / "manifest.json").is_file():
+            raise RenderError("the export wrote no manifest")
 
     def _store(
         self, key: RenderKey, project_dir: Path, *, mix: Path | None, song: Path | None, known: set[str]
     ) -> None:
-        project_id, bundle, digest = key
+        project_id, bundle, _, _ = key
         if mix is not None:
             self.storage.write(project_id, f"{bundle}/{RENDERED_MIX}", mix.read_bytes())
         peaks_dir = project_dir / bundle / "audio" / ".peaks"
@@ -243,10 +256,9 @@ class Renderer:
             path = f"{bundle}/audio/.peaks/{name}"
             if path not in known:
                 self.storage.write(project_id, path, (peaks_dir / name).read_bytes())
-        if song is not None:
-            for name, _ in walk(song) if song.is_dir() else ():
+        if song is not None and song.is_dir():
+            for name, _ in walk(song):
                 self.storage.write(project_id, f"{bundle}/{DYNAMIC_FOLDER}/{name}", (song / name).read_bytes())
-            self.storage.write(project_id, f"{bundle}/{DYNAMIC_FOLDER}/{DYNAMIC_DIGEST}", digest.encode())
 
     async def close(self) -> None:
         jobs = list(self._jobs.values())

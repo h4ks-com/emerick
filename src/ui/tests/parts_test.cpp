@@ -189,6 +189,8 @@ TEST_CASE("the parts view has a slider for each game parameter that sets its liv
     QQuickItem* slider = inParts(main, "dynamic.setParam:" + qid(danger));
     QQuickItem* handle = slider->property("handle").value<QQuickItem*>();
     REQUIRE(handle != nullptr);
+    CHECK(slider->property("background").value<QQuickItem*>()->property("color") !=
+          inParts(main, "parts")->property("color"));
 
     CHECK(params.front().defaultValue == 0.0);
     QQuickItem* defaultField = inParts(main, "gameParam.edit:" + qid(danger) + ":default");

@@ -21,7 +21,7 @@ await player.event('combat');
 await player.stop();
 ```
 
-The browser decodes the FLAC files, and the audio context runs at the song's sample rate. `play` resumes the context, so call it from a click. `positionTicks` is the playhead in the song's ticks (960 to a quarter note) and `queuedAtTicks` the tick a waiting change plays at; the C API has `emerick_player_position_ticks` and `emerick_player_queued_at_ticks`, and Python has `position_ticks` and `queued_at_ticks`.
+The browser decodes the FLAC files, and the audio context runs at the song's sample rate. `play` resumes the context, so call it from a click. `request(part, when, via)` starts a part like `play` while stopped, and while a part plays waits for `when` (`now`, `beat`, `bar` or `end`) and plays the optional `via` part on the way; the C API has `emerick_player_request` and Python has `request`. `positionTicks` is the playhead in the song's ticks (960 to a quarter note) and `queuedAtTicks` the tick a waiting change plays at; the C API has `emerick_player_position_ticks` and `emerick_player_queued_at_ticks`, and Python has `position_ticks` and `queued_at_ticks`.
 
 ## Python
 

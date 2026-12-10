@@ -92,6 +92,19 @@ def test_the_player_reports_its_playhead_in_ticks(audio_folder: Path) -> None:
     assert player.position_ticks == 0
 
 
+def test_a_part_request_waits_for_its_timing(audio_folder: Path) -> None:
+    player = load(audio_folder)
+    player.request("Calm")
+    assert player.playing_part == "calm"
+    render_quanta(player, SCENARIO["quantaBeforeEvent"])
+    player.request("Fight", "bar")
+    assert (player.playing_part, player.queued_part, player.queued_at_ticks) == ("calm", "fight", 3840)
+    render_quanta(player, 70 - SCENARIO["quantaBeforeEvent"])
+    assert (player.playing_part, player.queued_part) == ("fight", None)
+    with pytest.raises(RuntimeError, match="when"):
+        player.request("Calm", "later")
+
+
 def test_the_player_reports_what_it_refuses() -> None:
     player = emerick_runtime.Player(MANIFEST)
     with pytest.raises(RuntimeError, match="give the audio of calm.flac before playing"):

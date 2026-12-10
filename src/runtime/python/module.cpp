@@ -72,6 +72,11 @@ public:
         check(emerick_player_stop(player_.get()));
     }
 
+    void request(const std::string& part, const std::string& when, const std::optional<std::string>& via) {
+        const std::scoped_lock lock(mutex_);
+        check(emerick_player_request(player_.get(), part.c_str(), when.c_str(), via ? via->c_str() : nullptr));
+    }
+
     bool event(const std::string& name) {
         const std::scoped_lock lock(mutex_);
         return check(emerick_player_event(player_.get(), name.c_str())) == 1;
@@ -161,6 +166,7 @@ NB_MODULE(emerick_runtime, module) {
         .def("set_audio", &Player::setAudio, "name"_a, "samples"_a, "sample_rate"_a)
         .def("play", &Player::play, "part"_a)
         .def("stop", &Player::stop)
+        .def("request", &Player::request, "part"_a, "when"_a = "bar", "via"_a = nb::none())
         .def("event", &Player::event, "name"_a)
         .def("set_param", &Player::setParam, "name"_a, "value"_a)
         .def("seed", &Player::seed, "value"_a)

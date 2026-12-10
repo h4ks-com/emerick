@@ -102,6 +102,13 @@ export class EmerickPlayer extends EventTarget {
     return this.#call('stop', []);
   }
 
+  // Starts the part like play while stopped. While a part plays, the change waits for when, one of 'now', 'beat', 'bar'
+  // or 'end', and via, a part to play once on the way, is optional.
+  async request(part, when = 'bar', via = null) {
+    const requested = this.#call('request', [part, when, via]);
+    await Promise.all([this.context.resume(), requested]);
+  }
+
   // Resolves to true when a trigger moves playback.
   event(name) {
     return this.#call('event', [name]);
@@ -124,22 +131,21 @@ export class EmerickPlayer extends EventTarget {
     });
   }
 
-  #receive({ id, result, error, state, positionTicks }) {
-    if (positionTicks !== undefined) {
-      this.#positionTicks = positionTicks;
-      return;
-    }
-    if (state) {
-      this.#state = state;
-      this.dispatchEvent(new CustomEvent('statechange', { detail: state }));
-      return;
-    }
-    const { resolve, reject } = this.#pending.get(id);
-    this.#pending.delete(id);
-    if (error === undefined) {
-      resolve(result);
+  #receive(message) {
+    if (message.type === 'position') {
+      this.#positionTicks = message.positionTicks;
+    } else if (message.type === 'state') {
+      this.#state = message.state;
+      this.#positionTicks = message.positionTicks;
+      this.dispatchEvent(new CustomEvent('statechange', { detail: message.state }));
     } else {
-      reject(new Error(error));
+      const { resolve, reject } = this.#pending.get(message.id);
+      this.#pending.delete(message.id);
+      if (message.error === undefined) {
+        resolve(message.result);
+      } else {
+        reject(new Error(message.error));
+      }
     }
   }
 }

@@ -15,7 +15,8 @@
 </head>
 <body>
   <!-- ?project=, ?mix=, ?bundle= and ?dynamic= name project.json, the rendered mix, the bundle folder the peak files sit in
-       and the folder a dynamic.export wrote. A project with parts plays that folder through the runtime. -->
+       and the folder a dynamic.export wrote. With ?dynamic= the page plays that song through the runtime, and the
+       rendered mix when the song does not load. -->
   <div id="screen"></div>
   <div id="status">Wait for the viewer to load</div>
   <audio id="mix" preload="auto" hidden></audio>
@@ -24,26 +25,24 @@
   <script>
     const query = new URLSearchParams(location.search);
     const absolute = path => new URL(path, location.href).href;
-    const withSlash = url => url.endsWith("/") ? url : url + "/";
     const project = absolute(query.get("project") ?? "project.json");
     const bundle = absolute(query.get("bundle") ?? new URL(".", project).href);
     const mix = absolute(query.get("mix") ?? "mix");
     const status = document.getElementById("status");
     let viewerReady = false;
     let mixState = "rendering";
-    let songState = "loading";
+    let song = query.has("dynamic") ? "loading" : "none";
     let played = false;
-    let dynamic = false;
     let failure = "";
     const showStatus = () => {
       status.classList.toggle("corner", viewerReady);
       status.textContent = failure ? failure
         : !viewerReady ? "Wait for the viewer to load"
-        : dynamic ? (songState === "loading" ? "Wait for the song to load"
-                     : songState === "failed" ? "Reload the page to load the song"
-                     : played ? "" : "Click a part to play")
+        : song === "loading" ? "Wait for the song to load"
+        : song === "ready" ? (played ? "" : "Click a part to play")
         : mixState === "rendering" ? "Wait for the mix to render"
-        : mixState === "failed" ? "Reload the page to load the mix" : "";
+        : mixState === "failed" ? "Reload the page to load the mix"
+        : song === "failed" ? "Press play to hear the mix" : "";
     };
     const fail = message => { failure = message; showStatus(); };
     window.emerickLoadError = error => fail("Check the project file: " + error);
@@ -69,18 +68,8 @@
       showStatus();
     }
 
-    // A project with parts plays the exported song, from ?dynamic= or else the bundle's viewer-dynamic folder.
-    async function dynamicFolder() {
-      if (query.has("dynamic")) {
-        return withSlash(absolute(query.get("dynamic")));
-      }
-      const saved = await fetch(project).then(response => response.json()).catch(() => null);
-      const hasParts = saved?.markers?.some(marker => marker.length > 0);
-      return hasParts ? new URL("viewer-dynamic/", withSlash(bundle)).href : null;
-    }
-
-    // The viewer's C++ reads this object by name to start parts, send events and set game parameters, and to follow
-    // what the player does.
+    // The viewer's C++ reads emerickDynamic by name to start parts, send events and set game parameters, and to follow
+    // what the player does, and emerickSongFailed to show the tracks when the song does not load.
     async function loadSong(folder) {
       const manifestUrl = new URL("manifest.json", folder).href;
       if (!await waitFor(manifestUrl)) {
@@ -93,33 +82,35 @@
       const run = task => { played = true; showStatus(); task().catch(report); };
       window.emerickDynamic = {
         player,
-        play: part => run(() => player.play(part)),
-        toggle: () => run(() => player.playing ? player.stop() : player.play(manifest.parts[0].id)),
+        play: (part, when, via) => run(() => player.request(part, when || "bar", via || null)),
+        toggle: part => run(() => player.playing ? player.stop() : player.request(part, "now")),
         stop: () => run(() => player.stop()),
         event: name => run(() => player.event(name)),
         setParam: (param, value) => player.setParam(param, value).catch(report),
         state: () => ({
           playing: player.playing,
-          playingPart: player.playingPart ?? "",
-          queuedPart: player.queuedPart ?? "",
-          queuedAtTicks: player.queuedAtTicks ?? -1,
+          playingPart: player.playingPart,
+          queuedPart: player.queuedPart,
+          queuedAtTicks: player.queuedAtTicks,
           positionTicks: player.positionTicks,
         }),
       };
-      songState = "ready";
+      song = "ready";
       showStatus();
     }
 
-    async function start() {
-      const folder = await dynamicFolder();
-      dynamic = folder !== null;
-      if (dynamic) {
-        loadSong(folder).catch(() => { songState = "failed"; showStatus(); });
+    function start() {
+      if (song === "loading") {
+        loadSong(absolute(query.get("dynamic")).replace(/\/?$/, "/")).catch(() => {
+          song = "failed";
+          window.emerickSongFailed = true;
+          waitForMix();
+        });
       } else {
         waitForMix();
       }
       return qtLoad({
-        arguments: [project, "--bundle", bundle, ...(dynamic ? ["--dynamic"] : [])],
+        arguments: [project, "--bundle", bundle],
         qt: {
           entryFunction: window.emerick_viewer_entry,
           containerElements: [document.getElementById("screen")],

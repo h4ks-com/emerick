@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS renders (
     project_hash TEXT NOT NULL,
     PRIMARY KEY (project_id, bundle)
 );
+CREATE TABLE IF NOT EXISTS dynamic_renders (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    bundle TEXT NOT NULL,
+    project_hash TEXT NOT NULL,
+    PRIMARY KEY (project_id, bundle)
+);
 """
 
 
@@ -124,6 +130,15 @@ class Database:
 
     def set_rendered_hash(self, project_id: str, bundle: str, project_hash: str) -> None:
         self._execute("INSERT OR REPLACE INTO renders VALUES (?, ?, ?)", (project_id, bundle, project_hash))
+
+    def dynamic_hash(self, project_id: str, bundle: str) -> str | None:
+        rows = self._execute(
+            "SELECT project_hash FROM dynamic_renders WHERE project_id = ? AND bundle = ?", (project_id, bundle)
+        )
+        return str(rows[0]["project_hash"]) if rows else None
+
+    def set_dynamic_hash(self, project_id: str, bundle: str, project_hash: str) -> None:
+        self._execute("INSERT OR REPLACE INTO dynamic_renders VALUES (?, ?, ?)", (project_id, bundle, project_hash))
 
     def fail_live_sessions(self, reason: str) -> None:
         for session in self.list_sessions(live_only=True):

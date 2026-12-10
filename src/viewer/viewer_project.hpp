@@ -8,16 +8,17 @@
 #include <string>
 
 #include "emerick/model/document.hpp"
+#include "emerick/model/part.hpp"
 
 namespace emerick::viewer {
 
 // What the wasm runtime reports about the song it plays: the part that plays, the part a waiting change leads to and
-// the tick it plays at (-1 while none waits), and the playhead.
+// the tick it plays at, and the playhead.
 struct DynamicState {
     bool playing = false;
     std::string playingPart;
     std::string queuedPart;
-    qint64 queuedAt = -1;
+    qint64 queuedAt = 0;
     qint64 positionTicks = 0;
 };
 
@@ -76,9 +77,13 @@ public:
     [[nodiscard]] double positionSeconds() const { return document_.tempo.ticksToSeconds(positionTicks_); }
 
     // A part is a marker with a length, so a song with one plays through the runtime.
-    [[nodiscard]] bool hasParts() const;
+    [[nodiscard]] bool hasParts() const { return model::hasParts(document_); }
     [[nodiscard]] QVariantMap parts() const;
     [[nodiscard]] QVariantList gameParams() const;
+    // The part the runtime plays, if any, and whether a change waits.
+    [[nodiscard]] const model::Marker* playingPart() const;
+    [[nodiscard]] bool changeQueued() const { return !dynamic_.queuedPart.empty(); }
+    [[nodiscard]] QString firstPart() const;
     // The playhead only follows the runtime while it plays.
     void setDynamicState(const DynamicState& state);
     void setGameValue(const QString& id, double value);

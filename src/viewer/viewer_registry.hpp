@@ -52,7 +52,7 @@ signals:
     void pauseRequested();
     void settingsChanged();
     // A dynamic song plays through the runtime, which the page drives.
-    void partPlayRequested(const QString& part);
+    void partPlayRequested(const QString& part, const QString& when, const QString& via);
     void partEventRequested(const QString& event);
     void gameParamRequested(const QString& param, double value);
 

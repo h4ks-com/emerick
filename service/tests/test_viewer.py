@@ -226,6 +226,18 @@ def test_viewer_assets_come_from_folders(make_client: MakeClient, viewer_dir: Pa
     assert (asset.status_code, asset.text) == (200, "export {};")
 
 
+def test_viewer_page_quotes_a_bundle_name_with_a_space_only_in_urls(make_client: MakeClient, viewer_dir: Path) -> None:
+    client = make_client(viewer_dir=viewer_dir)
+    project_id = new_project(client)
+    put(client, project_id, "My Song.erk/project.json", PARTS)
+    page = client.get(f"/projects/{project_id}/viewer/", follow_redirects=False)
+    assert page.status_code == 307
+    query = parse_qs(urlsplit(page.headers["location"]).query)
+    assert query["bundle"] == [f"http://testserver/projects/{project_id}/files/My%20Song.erk"]
+    assert query["dynamic"] == [f"http://testserver/projects/{project_id}/dynamic/My%20Song.erk/viewer-dynamic/"]
+    assert client.get(f"/projects/{project_id}/files/My%20Song.erk/project.json").content == PARTS
+
+
 def test_song_of_a_project_with_parts_exports_once_per_project_json(make_client: MakeClient, tmp_path: Path) -> None:
     client = make_client()
     project_id = new_project(client)
@@ -237,24 +249,52 @@ def test_song_of_a_project_with_parts_exports_once_per_project_json(make_client:
     wait_for_song(client, f"{base}/manifest.json")
     assert client.get(f"{base}/manifest.json").json() == {"parts": []}
     assert client.get(f"{base}/calm-music.flac", headers={"Range": "bytes=1-2"}).content == b"La"
-    folder = tmp_path / "data" / "projects" / project_id / "song.erk" / "viewer-dynamic"
-    modified = (folder / "manifest.json").stat().st_mtime_ns
+    bundle = tmp_path / "data" / "projects" / project_id / "song.erk"
+    assert not (bundle / "viewer-mix.mp3").exists()
+    assert sorted(path.name for path in (bundle / "viewer-dynamic").iterdir()) == ["calm-music.flac", "manifest.json"]
+    modified = (bundle / "viewer-dynamic" / "manifest.json").stat().st_mtime_ns
 
-    assert client.get(f"{base}/manifest.json").status_code == 200
+    restarted = make_client()
+    assert restarted.get(f"{base}/manifest.json").status_code == 200
     time.sleep(0.7)
-    assert (folder / "manifest.json").stat().st_mtime_ns == modified
+    assert (bundle / "viewer-dynamic" / "manifest.json").stat().st_mtime_ns == modified
 
-    put(client, project_id, "song.erk/project.json", b'{"markers": [{"length": 960}]}')
-    assert client.get(f"{base}/manifest.json").status_code == 202
-    wait_for_song(client, f"{base}/manifest.json")
-    assert (folder / "manifest.json").stat().st_mtime_ns != modified
+    put(restarted, project_id, "song.erk/project.json", b'{"markers": [{"length": 960}]}')
+    assert restarted.get(f"{base}/manifest.json").status_code == 202
+    wait_for_song(restarted, f"{base}/manifest.json")
+    assert (bundle / "viewer-dynamic" / "manifest.json").stat().st_mtime_ns != modified
+
+
+def test_failed_export_keeps_the_old_song_unstamped_and_answers_404_with_the_reason(
+    make_client: MakeClient, tmp_path: Path
+) -> None:
+    client = make_client()
+    project_id = new_project(client)
+    put(client, project_id, "song.erk/project.json", PARTS)
+    manifest = f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic/manifest.json"
+    client.get(manifest)
+    wait_for_song(client, manifest)
+    stored = tmp_path / "data" / "projects" / project_id / "song.erk" / "viewer-dynamic" / "manifest.json"
+    modified = stored.stat().st_mtime_ns
+
+    put(client, project_id, "song.erk/project.json", b'{"markers": [{"length": 3840}], "x": "nosong"}')
+    assert client.get(manifest).status_code == 202
+    wait_for_song(client, manifest)
+    failed = client.get(manifest)
+    assert failed.status_code == 404
+    assert "overlapping parts" in failed.json()["detail"]
+    assert stored.stat().st_mtime_ns == modified
+
+    restarted = make_client()
+    assert restarted.get(manifest).status_code == 202
+    wait_for_song(restarted, manifest)
+    assert restarted.get(manifest).status_code == 404
 
 
 def test_project_without_parts_exports_no_song(make_client: MakeClient, tmp_path: Path) -> None:
     client = make_client()
     project_id = new_project(client)
     put(client, project_id, "song.erk/project.json", b'{"tracks": []}')
-    wait_for_render(client, project_id)
     assert client.get(f"/projects/{project_id}/dynamic/song.erk/viewer-dynamic/manifest.json").status_code == 404
     assert not (tmp_path / "data" / "projects" / project_id / "song.erk" / "viewer-dynamic").exists()
 

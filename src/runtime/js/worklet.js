@@ -2,7 +2,7 @@ import { WasmPlayer } from './wasm.js';
 
 const channels = 2;
 const positionEvery = 8;
-const playerMethods = ['setAudio', 'play', 'stop', 'event', 'setParam', 'seed'];
+const playerMethods = ['setAudio', 'play', 'stop', 'request', 'event', 'setParam', 'seed'];
 
 class EmerickPlayerProcessor extends AudioWorkletProcessor {
   #player = null;
@@ -20,9 +20,9 @@ class EmerickPlayerProcessor extends AudioWorkletProcessor {
 
   async #handle({ id, method, args }) {
     try {
-      this.port.postMessage({ id, result: await this.#call(method, args) });
+      this.port.postMessage({ type: 'reply', id, result: await this.#call(method, args) });
     } catch (failure) {
-      this.port.postMessage({ id, error: failure.message });
+      this.port.postMessage({ type: 'reply', id, error: failure.message });
     }
   }
 
@@ -49,7 +49,7 @@ class EmerickPlayerProcessor extends AudioWorkletProcessor {
       queuedAtTicks !== this.#state.queuedAtTicks;
     if (changed) {
       this.#state = { playing, playingPart, queuedPart, queuedAtTicks };
-      this.port.postMessage({ state: this.#state });
+      this.port.postMessage({ type: 'state', state: this.#state, positionTicks: this.#player.positionTicks });
     }
   }
 
@@ -70,7 +70,7 @@ class EmerickPlayerProcessor extends AudioWorkletProcessor {
     this.#publishState();
     this.#quanta += 1;
     if (this.#quanta % positionEvery === 0) {
-      this.port.postMessage({ positionTicks: this.#player.positionTicks });
+      this.port.postMessage({ type: 'position', positionTicks: this.#player.positionTicks });
     }
     return true;
   }

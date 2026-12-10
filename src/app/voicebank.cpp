@@ -27,14 +27,16 @@ constexpr std::array<std::string_view, 4> kRootFiles{"dsconfig.yaml", "character
 constexpr std::string_view kVocoderFile = "vocoder.yaml";
 constexpr int kSubbankDepth = 3;
 constexpr int kConfigDepth = 2;
+constexpr std::size_t kCompareChunk = std::size_t{64} << 10;
 constexpr qint64 kMaxTextBytes = qint64{256} << 10;
 constexpr qsizetype kMaxIdLength = 64;
 
 std::vector<std::filesystem::path> entries(const std::filesystem::path& folder) {
     std::vector<std::filesystem::path> found;
     std::error_code failed;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, failed)) {
-        found.push_back(entry.path());
+    for (auto entry = std::filesystem::directory_iterator(folder, failed);
+         !failed && entry != std::filesystem::directory_iterator(); entry.increment(failed)) {
+        found.push_back(entry->path());
     }
     std::ranges::sort(found);
     return found;
@@ -94,9 +96,19 @@ std::optional<FileSizes> fileSizes(const std::filesystem::path& folder) {
 bool sameBytes(const std::filesystem::path& first, const std::filesystem::path& second) {
     std::ifstream one(first, std::ios::binary);
     std::ifstream other(second, std::ios::binary);
-    return std::ranges::equal(
-        std::ranges::subrange(std::istreambuf_iterator<char>(one), std::istreambuf_iterator<char>()),
-        std::ranges::subrange(std::istreambuf_iterator<char>(other), std::istreambuf_iterator<char>()));
+    if (!one || !other) {
+        return false;
+    }
+    std::vector<char> left(kCompareChunk);
+    std::vector<char> right(kCompareChunk);
+    while (one && other) {
+        one.read(left.data(), static_cast<std::streamsize>(left.size()));
+        other.read(right.data(), static_cast<std::streamsize>(right.size()));
+        if (one.gcount() != other.gcount() || !std::equal(left.begin(), left.begin() + one.gcount(), right.begin())) {
+            return false;
+        }
+    }
+    return one.eof() == other.eof();
 }
 
 std::optional<QString> readText(const std::filesystem::path& file) {

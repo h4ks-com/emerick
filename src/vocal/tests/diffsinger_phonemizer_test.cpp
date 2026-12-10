@@ -68,6 +68,10 @@ SungNote note(double start, int pitch, std::string lyric) {
     return {.start = start, .length = 0.5, .pitch = pitch, .lyric = std::move(lyric), .phonemes = {}};
 }
 
+std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexicon) {
+    return sungWord(note, lexicon).phonemes;
+}
+
 }  // namespace
 
 TEST_CASE("a dictionary keeps the kinds of its symbols and drops phonemes it does not list") {
@@ -224,11 +228,15 @@ namespace {
 
 const std::string kGuessWords =
     "street S T R IY1 T\nlights L AY1 T S\nlight L AY1 T\nfog F AA1 G\nmake M EY1 K\nwalk W AO1 K\n"
-    "want W AA1 N T\ndog D AO1 G\ncat K AE1 T\nquick K W IH1 K\nfast F AE1 S T\ntall T AO1 L\nsing S IH1 NG\n";
+    "want W AA1 N T\ndog D AO1 G\ncat K AE1 T\nquick K W IH1 K\nfast F AE1 S T\ntall T AO1 L\nsing S IH1 NG\n"
+    "ride R AY1 D\nrid R IH1 D\nhope HH OW1 P\nhop HH AA1 P\nshine SH AY1 N\nshin SH IH1 N\n"
+    "dog's D AO1 G Z\ndon't D OW1 N T\ncafe K AE1 F EY1\nrock R AA1 K\nn EH1 N\nroll R OW1 L\n"
+    "fizz F IH1 Z\nhappy HH AE1 P IY0\nbays B EY1 Z\n";
 
 struct GuessVoice {
-    static constexpr std::string_view kVowels = " iy ay aa ih ey ao ae ah er eh ";
-    static constexpr std::string_view kPhonemes = "s t r iy l ay z f aa g ih ng m ey k w ao d n ae ah er b eh";
+    static constexpr std::string_view kVowels = " iy ay aa ih ey ao ae ah er eh ow ";
+    static constexpr std::string_view kPhonemes =
+        "s t r iy l ay z f aa g ih ng m ey k w ao d n ae ah er b eh sh hh ow p y";
 
     CmuDict english{kGuessWords};
     PhonemeDictionary dictionary;
@@ -272,7 +280,58 @@ TEST_CASE("an English word the dictionary lacks reads as a known stem and a suff
     check("quickly", {"k", "w", "ih", "k", "l", "iy"}, "spelled as quick + ly");
     check("faster", {"f", "ae", "s", "t", "er"}, "spelled as fast + er");
     check("tallest", {"t", "ao", "l", "ah", "s", "t"}, "spelled as tall + est");
-    check("singin'", {"s", "ih", "ng", "ih", "ng"}, "spelled as sing + in'");
+    check("singin'", {"s", "ih", "ng", "ih", "n"}, "spelled as sing + in'");
+}
+
+TEST_CASE("a stem that ends in a vowel and one consonant tries its silent e first") {
+    const GuessVoice voice;
+    CHECK(voice.sing("ridin'").phonemes == Phonemes{"r", "ay", "d", "ih", "n"});
+    CHECK(voice.sing("ridin'").notice == "ridin' spelled as ride + in'");
+    CHECK(voice.sing("hopin'").phonemes == Phonemes{"hh", "ow", "p", "ih", "n"});
+    CHECK(voice.sing("shinin'").phonemes == Phonemes{"sh", "ay", "n", "ih", "n"});
+}
+
+TEST_CASE("a stem that ends in i reads with its y, and a suffix needs a stem of three letters") {
+    const GuessVoice voice;
+    CHECK(voice.sing("happier").notice == "happier spelled as happy + er");
+    CHECK(voice.sing("yeet").phonemes == Phonemes{"y", "iy", "t"});
+    CHECK(voice.sing("yeet").notice == "yeet guessed from spelling");
+    CHECK(voice.sing("fizzier").phonemes == Phonemes{"f", "ih", "z", "ih", "er"});
+    CHECK(voice.sing("fizzier").notice == "fizzier guessed from spelling");
+    CHECK(voice.sing("comfiest").notice == "comfiest guessed from spelling");
+}
+
+TEST_CASE("curly apostrophes and accents read as the plain letters") {
+    const GuessVoice voice;
+    CHECK(voice.sing("dog’s").phonemes == Phonemes{"d", "ao", "g", "z"});
+    CHECK(voice.sing("don’t").phonemes == Phonemes{"d", "ow", "n", "t"});
+    CHECK(voice.sing("donʼt").phonemes == Phonemes{"d", "ow", "n", "t"});
+    CHECK(voice.sing("café").phonemes == Phonemes{"k", "ae", "f", "ey"});
+    CHECK(voice.sing("CafÉ").notice.empty());
+    CHECK(voice.sing("‘fogging’").notice == "fogging spelled as fog + ing");
+}
+
+TEST_CASE("a hyphenated word sings each of its parts") {
+    const GuessVoice voice;
+    const SungWord sung = voice.sing("rock-n-roll");
+    CHECK(sung.phonemes == Phonemes{"r", "aa", "k", "eh", "n", "r", "ow", "l"});
+    CHECK(sung.notice.empty());
+    const SungWord guessed = voice.sing("rock-fogging");
+    CHECK(guessed.phonemes == Phonemes{"r", "aa", "k", "f", "aa", "g", "ih", "ng"});
+    CHECK(guessed.notice == "fogging spelled as fog + ing");
+}
+
+TEST_CASE("a notice names the word without its quotes and punctuation") {
+    const GuessVoice voice;
+    CHECK(voice.sing("\"Streetlights,\"").notice == "Streetlights spelled as street + lights");
+}
+
+TEST_CASE("a dictionary word the voice cannot sing reads as the next guess that it can") {
+    const GuessVoice voice("z");
+    const SungWord sung = voice.sing("bays");
+    CHECK(sung.phonemes == Phonemes{"b", "ey", "s"});
+    CHECK(sung.notice == "bays guessed from spelling");
+    CHECK_THROWS_WITH(GuessVoice("k").sing("cafe"), ContainsSubstring("\"k\""));
 }
 
 TEST_CASE("an English word the dictionary lacks reads as two dictionary words joined") {
@@ -313,4 +372,8 @@ TEST_CASE("sentences collect a notice for each guessed word") {
     std::vector<std::string> notices;
     static_cast<void>(sentencesOf({note(0.0, 60, "fogging"), note(1.0, 60, "walk")}, voice.lexicon, &notices));
     CHECK(notices == std::vector<std::string>{"fogging spelled as fog + ing"});
+    notices.clear();
+    static_cast<void>(sentencesOf({note(0.0, 60, "fogging"), note(1.0, 60, "Fogging!"), note(2.0, 60, "fogging")},
+                                  voice.lexicon, &notices));
+    CHECK(notices == std::vector<std::string>{"fogging spelled as fog + ing", "Fogging spelled as fog + ing"});
 }

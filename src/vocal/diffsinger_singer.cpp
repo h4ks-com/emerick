@@ -66,7 +66,7 @@ public:
           vocoder_(std::move(vocoder)) {}
 
     [[nodiscard]] std::optional<SungPhrase> sing(const Phrase& phrase, const std::atomic<bool>& stop) override;
-    [[nodiscard]] std::string version() const override { return "diffsinger-2"; }
+    [[nodiscard]] std::string version() const override { return "diffsinger-3"; }
     [[nodiscard]] std::vector<std::string> languages() const override {
         std::vector<std::string> codes = readLanguageIds(duration_) | std::views::keys | std::ranges::to<std::vector>();
         std::ranges::sort(codes);

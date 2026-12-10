@@ -52,11 +52,10 @@ struct SungWord {
 };
 
 // The phonemes of the word that starts at note: its spelled phonemes, else the dictionary entry of its lyric or of
-// its lyric in lower case, else its CMUdict pronunciation mapped onto the voice's phonemes, else the lyric as one
-// phoneme, else a guess from a CMUdict stem and suffix, two CMUdict words joined, or its spelling, each only when the
-// voice sings all its phonemes. Throws SingError naming what the voice does not know.
+// its lyric in lower case, else the lyric as one phoneme, else its English reading: the CMUdict pronunciation, each
+// part of a hyphenated word, then a guess from a CMUdict stem and suffix, two CMUdict words joined, or its spelling,
+// each only when the voice sings all its phonemes. Throws SingError naming what the voice does not know.
 [[nodiscard]] SungWord sungWord(const SungNote& note, const Lexicon& lexicon);
-[[nodiscard]] std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexicon);
 
 // Splits a word's phonemes at each vowel, or at the glide of a consonant-glide-vowel syllable, into the phonemes
 // before its first note and those of each of its noteCount notes; extra vowels stay on the last note.

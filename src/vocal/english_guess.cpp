@@ -7,6 +7,7 @@
 #include <ranges>
 #include <utility>
 
+#include "emerick/core/fuzzy.hpp"
 #include "emerick/core/words.hpp"
 
 namespace emerick::vocal {
@@ -33,6 +34,8 @@ bool endsSibilant(const Phonemes& stem) { return endsIn(stem, {"s", "z", "sh", "
 bool endsVoiceless(const Phonemes& stem) { return endsIn(stem, {"p", "t", "k", "f", "th", "s", "sh", "ch", "hh"}); }
 
 Phonemes ingSound([[maybe_unused]] const Phonemes& stem) { return {"ih", "ng"}; }
+
+Phonemes droppedGSound([[maybe_unused]] const Phonemes& stem) { return {"ih", "n"}; }
 
 Phonemes pluralSound(const Phonemes& stem) {
     if (endsSibilant(stem)) {
@@ -63,7 +66,7 @@ struct Suffix {
 };
 
 constexpr std::array<Suffix, 9> kSuffixes{{
-    {"in'", ingSound, true},
+    {"in'", droppedGSound, true},
     {"'s", pluralSound, false},
     {"ing", ingSound, true},
     {"est", estSound, true},
@@ -74,14 +77,30 @@ constexpr std::array<Suffix, 9> kSuffixes{{
     {"s", pluralSound, false},
 }};
 
+constexpr std::size_t kShortestPart = 3;
+
+bool endsDoubledConsonant(std::string_view stem) {
+    return stem.size() >= 2 && stem.back() == stem[stem.size() - 2] && !isVowelLetter(stem.back());
+}
+
+bool endsVowelAndConsonant(std::string_view stem) {
+    return stem.size() >= 2 && !isVowelLetter(stem.back()) && isVowelLetter(stem[stem.size() - 2]);
+}
+
 std::vector<std::string> stemSpellings(std::string_view stem, bool reshapes) {
-    std::vector<std::string> spellings{std::string{stem}};
+    const std::string plain{stem};
     if (!reshapes) {
-        return spellings;
+        return {plain};
     }
-    spellings.push_back(std::string{stem} + "e");
-    if (stem.size() >= 2 && stem.back() == stem[stem.size() - 2] && !isVowelLetter(stem.back())) {
-        spellings.emplace_back(stem.substr(0, stem.size() - 1));
+    const std::string withE = plain + "e";
+    std::vector<std::string> spellings{plain, withE};
+    if (endsDoubledConsonant(stem)) {
+        spellings = {plain.substr(0, plain.size() - 1), plain, withE};
+    } else if (endsVowelAndConsonant(stem)) {
+        spellings = {withE, plain};
+    }
+    if (stem.ends_with('i')) {
+        spellings.push_back(plain.substr(0, plain.size() - 1) + "y");
     }
     return spellings;
 }
@@ -94,7 +113,8 @@ std::vector<Found> inflections(const CmuDict& dictionary, std::string_view word)
         }
         const std::string_view stem = word.substr(0, word.size() - suffix.ending.size());
         for (const std::string& spelling : stemSpellings(stem, suffix.reshapesStem)) {
-            const std::optional<Phonemes> known = dictionary.find(spelling);
+            const std::optional<Phonemes> known =
+                spelling.size() < kShortestPart ? std::nullopt : dictionary.find(spelling);
             if (!known) {
                 continue;
             }
@@ -143,8 +163,6 @@ std::optional<GuessedWord> stemAndSuffix(const CmuDict& dictionary, std::string_
     }
     return std::nullopt;
 }
-
-constexpr std::size_t kShortestPart = 2;
 
 std::optional<GuessedWord> joinedWords(const CmuDict& dictionary, std::string_view word, const Singable& singable) {
     if (word.size() < 2 * kShortestPart) {
@@ -224,16 +242,78 @@ std::optional<GuessedWord> fromSpelling(std::string_view word, const Singable& s
     return GuessedWord{.phonemes = std::move(phonemes), .how = "guessed from spelling"};
 }
 
-std::string trimmed(std::string_view word) {
-    const auto* const first = std::ranges::find_if(word, isLetter);
-    const auto last = std::ranges::find_if(word | std::views::reverse, [](char c) { return isLetter(c) || c == '\''; });
-    return first < last.base() ? std::string(first, last.base()) : std::string{};
+bool isAsciiLetter(char letter) { return isLetter(letter) || (letter >= 'A' && letter <= 'Z'); }
+
+std::size_t utf8Size(char lead) {
+    const auto byte = static_cast<unsigned char>(lead);
+    if (byte >= 0xF0) {
+        return 4;
+    }
+    if (byte >= 0xE0) {
+        return 3;
+    }
+    return byte >= 0xC0 ? 2 : 1;
 }
+
+constexpr std::array<std::string_view, 3> kApostrophes{"’", "‘", "ʼ"};
+
+constexpr std::array<std::pair<std::string_view, char>, 16> kAccents{{
+    {"àáâãäå", 'a'},
+    {"ÀÁÂÃÄÅ", 'A'},
+    {"ç", 'c'},
+    {"Ç", 'C'},
+    {"èéêë", 'e'},
+    {"ÈÉÊË", 'E'},
+    {"ìíîï", 'i'},
+    {"ÌÍÎÏ", 'I'},
+    {"ñ", 'n'},
+    {"Ñ", 'N'},
+    {"òóôõö", 'o'},
+    {"ÒÓÔÕÖ", 'O'},
+    {"ùúûü", 'u'},
+    {"ÙÚÛÜ", 'U'},
+    {"ýÿ", 'y'},
+    {"Ý", 'Y'},
+}};
 
 }  // namespace
 
+std::string plainEnglish(std::string_view text) {
+    std::string plain;
+    while (!text.empty()) {
+        const auto* const apostrophe =
+            std::ranges::find_if(kApostrophes, [&](std::string_view mark) { return text.starts_with(mark); });
+        if (apostrophe != kApostrophes.end()) {
+            plain += '\'';
+            text.remove_prefix(apostrophe->size());
+            continue;
+        }
+        const std::string_view letter = text.substr(0, std::min(utf8Size(text.front()), text.size()));
+        const auto* const accent = std::ranges::find_if(
+            kAccents, [&](const auto& group) { return letter.size() > 1 && group.first.contains(letter); });
+        if (accent != kAccents.end()) {
+            plain += accent->second;
+        } else {
+            plain += letter;
+        }
+        text.remove_prefix(letter.size());
+    }
+    return plain;
+}
+
+std::string trimmedWord(std::string_view text) {
+    const auto* const first = std::ranges::find_if(text, isAsciiLetter);
+    const auto last =
+        std::ranges::find_if(text | std::views::reverse, [](char c) { return isAsciiLetter(c) || c == '\''; });
+    std::string word = first < last.base() ? std::string(first, last.base()) : std::string{};
+    if (word.ends_with('\'') && !core::toLower(word).ends_with("in'")) {
+        word.pop_back();
+    }
+    return word;
+}
+
 std::optional<GuessedWord> guessWord(const CmuDict& dictionary, std::string_view word, const Singable& singable) {
-    const std::string kept = trimmed(word);
+    const std::string kept = trimmedWord(word);
     if (kept.empty()) {
         return std::nullopt;
     }

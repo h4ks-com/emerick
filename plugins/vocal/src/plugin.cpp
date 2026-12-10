@@ -85,11 +85,6 @@ Json trackStatusJson(Renders& renders, const model::Track& track) {
         if (!phrase.error.empty()) {
             entry["error"] = phrase.error;
         }
-        if (const std::optional<RenderDetails> details =
-                phrase.state == PhraseState::ready ? renderDetails(renders.folder(), phrase.key) : std::nullopt;
-            details && !details->notices.empty()) {
-            entry["notices"] = details->notices;
-        }
         phrases.push_back(std::move(entry));
     }
     const VocalSettings settings = settingsOf(track);
@@ -402,9 +397,7 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
                         .description =
                             "Lists the voice of the vocal track, or of every vocal track, the language codes the voice "
                             "sings, and each phrase's start and end in ticks with its state: guide while it waits, "
-                            "rendering, ready or failed with the error. A ready phrase lists as notices the English "
-                            "words the dictionary lacks and how the voice read each, such as \"zorblax guessed from "
-                            "spelling\".",
+                            "rendering, ready or failed with the error.",
                         .category = "Vocal",
                         .schema = {{"properties", {{"track", trackSchema}}}},
                         .run =
@@ -417,8 +410,8 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
          .title = kPhrasesAction.title,
          .description = "Lists each phrase of the vocal track with its state, its notes, the pitch line it sings as "
                         "one list of tick and note points per stretch where it sounds, and its phonemes once it has "
-                        "rendered, and whether a phrase still "
-                        "renders.",
+                        "rendered, with notices naming the English words the dictionary lacks and how the voice read "
+                        "each, such as \"zorblax guessed from spelling\", and whether a phrase still renders.",
          .category = "Vocal",
          .schema = {{"properties", {{"track", trackSchema}}}},
          .run =

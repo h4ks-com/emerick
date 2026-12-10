@@ -68,34 +68,22 @@ std::optional<std::vector<std::string>> voicePhonemes(const std::vector<std::str
     return sung;
 }
 
-std::optional<std::vector<std::string>> cmudictPhonemes(const std::string& lyric, const Lexicon& lexicon) {
+std::optional<std::vector<std::string>> dictionaryEntry(const std::string& word, const Lexicon& lexicon) {
     if (lexicon.cmudict == nullptr) {
         return std::nullopt;
     }
-    std::optional<std::vector<std::string>> arpabet = lexicon.cmudict->find(core::toLower(lyric));
+    std::optional<std::vector<std::string>> arpabet = lexicon.cmudict->find(core::toLower(word));
     if (!arpabet) {
-        arpabet = lexicon.cmudict->find(dictionaryWord(lyric));
+        arpabet = lexicon.cmudict->find(dictionaryWord(word));
     }
-    if (!arpabet) {
-        return std::nullopt;
-    }
-    return *arpabet | std::views::transform([&](const std::string& phoneme) {
-        std::optional<std::string> known = voicePhoneme(phoneme, lexicon);
-        if (!known) {
-            throw SingError("the voice cannot sing the phoneme \"" + phoneme + "\" of the word \"" + lyric + "\"");
-        }
-        return *std::move(known);
-    }) | std::ranges::to<std::vector>();
+    return arpabet;
 }
 
-std::optional<SungWord> guessedWord(const std::string& lyric, const Lexicon& lexicon) {
-    if (lexicon.cmudict == nullptr) {
-        return std::nullopt;
-    }
+std::optional<SungWord> guessedWord(const std::string& word, const Lexicon& lexicon) {
     const Singable singable = [&](const std::vector<std::string>& arpabet) {
         return voicePhonemes(arpabet, lexicon).has_value();
     };
-    const std::optional<GuessedWord> guess = guessWord(*lexicon.cmudict, core::toLower(lyric), singable);
+    const std::optional<GuessedWord> guess = guessWord(*lexicon.cmudict, core::toLower(word), singable);
     if (!guess) {
         return std::nullopt;
     }
@@ -103,7 +91,55 @@ std::optional<SungWord> guessedWord(const std::string& lyric, const Lexicon& lex
     if (!sung) {
         return std::nullopt;
     }
-    return SungWord{.phonemes = *std::move(sung), .notice = lyric + " " + guess->how};
+    return SungWord{.phonemes = *std::move(sung), .notice = trimmedWord(word) + " " + guess->how};
+}
+
+std::optional<SungWord> englishWord(const std::string& word, const Lexicon& lexicon);
+
+std::optional<SungWord> hyphenatedWord(const std::string& word, const Lexicon& lexicon) {
+    if (!word.contains('-')) {
+        return std::nullopt;
+    }
+    SungWord whole;
+    std::size_t count = 0;
+    for (const auto part : word | std::views::split('-')) {
+        const std::string text(part.begin(), part.end());
+        if (trimmedWord(text).empty()) {
+            continue;
+        }
+        std::optional<SungWord> sung = englishWord(text, lexicon);
+        if (!sung) {
+            return std::nullopt;
+        }
+        whole.phonemes.insert(whole.phonemes.end(), sung->phonemes.begin(), sung->phonemes.end());
+        if (!sung->notice.empty()) {
+            whole.notice += (whole.notice.empty() ? "" : "; ") + sung->notice;
+        }
+        ++count;
+    }
+    return count > 1 ? std::optional<SungWord>(std::move(whole)) : std::nullopt;
+}
+
+std::optional<SungWord> englishWord(const std::string& word, const Lexicon& lexicon) {
+    if (lexicon.cmudict == nullptr) {
+        return std::nullopt;
+    }
+    if (const std::optional<std::vector<std::string>> entry = dictionaryEntry(word, lexicon)) {
+        if (std::optional<std::vector<std::string>> sung = voicePhonemes(*entry, lexicon)) {
+            return SungWord{.phonemes = *std::move(sung), .notice = {}};
+        }
+    }
+    if (std::optional<SungWord> parts = hyphenatedWord(word, lexicon)) {
+        return parts;
+    }
+    return guessedWord(word, lexicon);
+}
+
+[[noreturn]] void refuseUnsungEntry(const std::vector<std::string>& entry, const std::string& word,
+                                    const Lexicon& lexicon) {
+    const auto unsung = std::ranges::find_if(
+        entry, [&](const std::string& phoneme) { return !voicePhoneme(phoneme, lexicon).has_value(); });
+    throw SingError("the voice cannot sing the phoneme \"" + *unsung + "\" of the word \"" + word + "\"");
 }
 
 std::string languageName(const Lexicon& lexicon) {
@@ -127,10 +163,6 @@ std::vector<std::vector<std::size_t>> wordsOf(const std::vector<SungNote>& notes
 }  // namespace
 
 bool holdsVowel(const std::string& lyric) { return lyric.starts_with("+~") || lyric.starts_with("+*") || lyric == "-"; }
-
-std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexicon) {
-    return sungWord(note, lexicon).phonemes;
-}
 
 SungWord sungWord(const SungNote& note, const Lexicon& lexicon) {
     if (!note.phonemes.empty()) {
@@ -164,11 +196,12 @@ SungWord sungWord(const SungNote& note, const Lexicon& lexicon) {
     if (const std::optional<std::string> phoneme = knownPhoneme(note.lyric, lexicon)) {
         return {.phonemes = {*phoneme}, .notice = {}};
     }
-    if (std::optional<std::vector<std::string>> phonemes = cmudictPhonemes(note.lyric, lexicon)) {
-        return {.phonemes = *std::move(phonemes), .notice = {}};
+    const std::string word = plainEnglish(note.lyric);
+    if (std::optional<SungWord> english = englishWord(word, lexicon)) {
+        return *std::move(english);
     }
-    if (std::optional<SungWord> guessed = guessedWord(note.lyric, lexicon)) {
-        return *std::move(guessed);
+    if (const std::optional<std::vector<std::string>> entry = dictionaryEntry(word, lexicon)) {
+        refuseUnsungEntry(*entry, note.lyric, lexicon);
     }
     throw SingError("the word \"" + note.lyric + "\" is not in " + languageName(lexicon) +
                     " dictionary; spell its phonemes in brackets on the note, such as [hh ow l d]");
@@ -217,7 +250,7 @@ std::vector<Sentence> sentencesOf(const std::vector<SungNote>& notes, const Lexi
                           }) |
                           std::ranges::to<std::vector>();
         SungWord spoken = sungWord(first, lexicon);
-        if (notices != nullptr && !spoken.notice.empty()) {
+        if (notices != nullptr && !spoken.notice.empty() && !std::ranges::contains(*notices, spoken.notice)) {
             notices->push_back(std::move(spoken.notice));
         }
         const std::vector<std::vector<std::string>> parts =

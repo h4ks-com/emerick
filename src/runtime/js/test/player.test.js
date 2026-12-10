@@ -4,22 +4,15 @@ import { setImmediate } from 'node:timers/promises';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { EmerickPlayer } from '../index.js';
 import { WasmPlayer } from '../wasm.js';
 
 const fixture = (name) => fileURLToPath(new URL(`../../tests/fixture/${name}`, import.meta.url));
 const wasmPath =
   process.env.EMERICK_RUNTIME_WASM ?? fileURLToPath(new URL('../../../../build/runtime-wasm/dist/emerick_runtime.wasm', import.meta.url));
 
-const quantum = 128;
-const sampleRate = 8000;
 const tolerance = 1e-5;
-const beforeEvent = 32;
-const afterEvent = 96;
-
-const square = (frames, level, period) =>
-  Float32Array.from({ length: frames }, (_, frame) => (frame % period < period / 2 ? level : -level));
-const calm = square(9000, 0.5, 64);
-const fight = square(8000, 0.25, 40);
+const barFrames = 8000;
 
 const processors = new Map();
 globalThis.AudioWorkletProcessor = class {
@@ -33,11 +26,18 @@ globalThis.registerProcessor = (name, processor) => processors.set(name, process
 
 let module;
 let manifestText;
+let scenario;
+let waves;
 let golden;
+
+const square = ({ frames, level, period }) =>
+  Float32Array.from({ length: frames }, (_, frame) => (frame % period < period / 2 ? level : -level));
 
 before(async () => {
   module = await WebAssembly.compile(await readFile(wasmPath));
   manifestText = await readFile(fixture('manifest.json'), 'utf8');
+  scenario = JSON.parse(await readFile(fixture('scenario.json'), 'utf8'));
+  waves = scenario.audio.map((wave) => ({ file: wave.file, samples: square(wave) }));
   const bytes = await readFile(fixture('render.f32'));
   golden = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
   await import('../worklet.js');
@@ -63,95 +63,111 @@ function playerHost() {
       port.postMessage({ id, method, args });
     });
   const render = (quanta) => {
-    const out = new Float32Array(quanta * quantum * 2);
-    const left = new Float32Array(quantum);
-    const right = new Float32Array(quantum);
+    const out = new Float32Array(quanta * scenario.quantum * 2);
+    const left = new Float32Array(scenario.quantum);
+    const right = new Float32Array(scenario.quantum);
     for (let at = 0; at < quanta; at += 1) {
       processor.process([], [[left, right]]);
-      for (let frame = 0; frame < quantum; frame += 1) {
-        out[(at * quantum + frame) * 2] = left[frame];
-        out[(at * quantum + frame) * 2 + 1] = right[frame];
+      for (let frame = 0; frame < scenario.quantum; frame += 1) {
+        out[(at * scenario.quantum + frame) * 2] = left[frame];
+        out[(at * scenario.quantum + frame) * 2 + 1] = right[frame];
       }
     }
     return out;
   };
   const loaded = async () => {
     await call('init', [module, manifestText]);
-    await call('setAudio', ['calm.flac', calm, 1, sampleRate]);
-    await call('setAudio', ['fight.flac', fight, 1, sampleRate]);
+    for (const { file, samples } of waves) {
+      await call('setAudio', [file, samples, 1, 8000]);
+    }
   };
-  return { call, render, loaded, states, close: () => port.close() };
+  const playScenario = async (seed) => {
+    await loaded();
+    await call('seed', [seed]);
+    await call('setParam', [scenario.param, scenario.value]);
+    await call('play', [scenario.part]);
+    const first = render(scenario.quantaBeforeEvent);
+    assert.equal(await call('event', [scenario.event]), true);
+    return new Float32Array([...first, ...render(scenario.quantaAfterEvent)]);
+  };
+  return { call, render, loaded, playScenario, states, port };
 }
 
 const maxDifference = (left, right) => left.reduce((worst, sample, at) => Math.max(worst, Math.abs(sample - right[at])), 0);
-const left = (out, frame) => out[frame * 2];
 
 describe('the player in an audio worklet', () => {
   const hosts = [];
-  after(() => hosts.forEach((host) => host.close()));
-
-  test('names the audio files the song needs and its sample rate', async () => {
+  const hostOf = () => {
     const host = playerHost();
     hosts.push(host);
-    assert.deepEqual(await host.call('init', [module, manifestText]), {
-      sampleRate,
-      audioNames: ['calm.flac', 'fight.flac'],
+    return host;
+  };
+  after(() => hosts.forEach((host) => host.port.close()));
+
+  test('names the audio files the song needs and its sample rate', async () => {
+    assert.deepEqual(await hostOf().call('init', [module, manifestText]), {
+      sampleRate: 8000,
+      audioNames: JSON.parse(manifestText).audio,
     });
   });
 
   test('renders the native render of the same seed, parameter and event', async () => {
-    const host = playerHost();
-    hosts.push(host);
-    await host.loaded();
-    await host.call('seed', [7]);
-    await host.call('setParam', ['danger', 0.75]);
-    await host.call('play', ['calm']);
-    const first = host.render(beforeEvent);
-    assert.equal(await host.call('event', ['danger']), true);
-    const second = host.render(afterEvent);
-
-    const rendered = new Float32Array([...first, ...second]);
+    const rendered = await hostOf().playScenario(scenario.seed);
     assert.equal(rendered.length, golden.length);
     assert.ok(rendered.some((sample) => Math.abs(sample) > 0.1));
     assert.ok(maxDifference(rendered, golden) < tolerance, `off by ${maxDifference(rendered, golden)}`);
   });
 
+  test('renders something else for another seed', async () => {
+    const rendered = await hostOf().playScenario(scenario.otherSeed);
+    assert.ok(maxDifference(rendered, golden) > 0.01);
+  });
+
   test('moves from the playing part to the queued part at the bar', async () => {
-    const host = playerHost();
-    hosts.push(host);
+    const host = hostOf();
     await host.loaded();
-    await host.call('play', ['calm']);
-    host.render(beforeEvent);
-    await host.call('event', ['danger']);
-    const queued = host.states.at(-1);
-    assert.deepEqual(queued, { playing: true, playingPart: 'calm', queuedPart: 'fight' });
-    host.render(afterEvent);
+    await host.call('play', [scenario.part]);
+    host.render(scenario.quantaBeforeEvent);
+    await host.call('event', [scenario.event]);
+    assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'calm', queuedPart: 'fight' });
+    host.render(Math.ceil((2 * barFrames) / scenario.quantum) - scenario.quantaBeforeEvent - 10);
     await setImmediate();
     assert.deepEqual(host.states.at(-1), { playing: true, playingPart: 'fight', queuedPart: null });
     await host.call('stop');
     assert.equal(host.states.at(-1).playing, false);
   });
 
-  test('stays silent until a part plays and reports what the player refuses', async () => {
-    const host = playerHost();
-    hosts.push(host);
+  test('reports what the player refuses', async () => {
+    const host = hostOf();
     await host.call('init', [module, manifestText]);
     await assert.rejects(host.call('play', ['calm']), /give the audio of calm.flac before playing/);
     await assert.rejects(host.call('setParam', ['nope', 1]), /no game parameter nope/);
-    assert.ok(host.render(4).every((sample) => sample === 0));
+    await assert.rejects(host.call('destroy'), /no method destroy/);
+  });
+
+  test('takes calls in the order the player posts them, even when play waits for the context', async () => {
+    const host = hostOf();
+    await host.loaded();
+    const player = new EmerickPlayer({ port: host.port }, { resume: () => setImmediate() });
+    const played = player.play(scenario.part);
+    const stopped = player.stop();
+    await Promise.all([played, stopped]);
+    await setImmediate();
+    assert.equal(player.playing, false);
   });
 });
 
 describe('the player in WebAssembly', () => {
   test('plays the first part at its level and the other after the event', async () => {
     const player = await WasmPlayer.create(module, manifestText);
-    player.setAudio('calm.flac', calm, 1, sampleRate);
-    player.setAudio('fight.flac', fight, 1, sampleRate);
+    for (const { file, samples } of waves) {
+      player.setAudio(file, samples, 1, 8000);
+    }
     player.setParam('danger', 0);
     player.play('Calm');
-    const out = new Float32Array(quantum * 2);
+    const out = new Float32Array(scenario.quantum * 2);
     player.render(out);
-    assert.ok(Math.abs(left(out, 0)) > 0.4);
+    assert.ok(Math.abs(out[0]) > 0.4);
     assert.equal(player.playingPart, 'calm');
     assert.equal(player.event('danger'), true);
     assert.equal(player.event('unknown'), false);

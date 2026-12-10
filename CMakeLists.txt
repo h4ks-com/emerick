@@ -14,15 +14,19 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(EMERICK_BUILD_TESTS "Build unit tests" ON)
 option(EMERICK_VIEWER "Build only the read-only viewer and the layers it needs" OFF)
 option(EMERICK_RUNTIME_ONLY "Build only the MIT-licensed runtime, with no Qt" OFF)
-option(EMERICK_RUNTIME_PYTHON "With EMERICK_RUNTIME_ONLY, build the Python module" OFF)
+option(EMERICK_RUNTIME_PYTHON
+    "With EMERICK_RUNTIME_ONLY, build the Python module; it needs nanobind from a scikit-build-core build, so run it through pip or uv" OFF)
 
-if(EMERICK_RUNTIME_PYTHON)
-    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-endif()
-if(EMERICK_RUNTIME_ONLY AND EMSCRIPTEN)
-    # Native WebAssembly exceptions need no JavaScript glue, which the C API's error reporting relies on.
-    add_compile_options(-fwasm-exceptions -fexperimental-library)
-    add_link_options(-fwasm-exceptions)
+if(EMERICK_RUNTIME_ONLY)
+    if(EMERICK_RUNTIME_PYTHON)
+        set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    endif()
+    if(EMSCRIPTEN)
+        # Native WebAssembly exceptions need no JavaScript glue, which the C API's error reporting relies on, and
+        # libc++ without threads declares std::jthread only behind its experimental library flag.
+        add_compile_options(-fwasm-exceptions -fexperimental-library)
+        add_link_options(-fwasm-exceptions)
+    endif()
 endif()
 
 include(cmake/Dependencies.cmake)

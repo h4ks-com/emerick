@@ -56,9 +56,6 @@ struct RingOut {
 };
 inline constexpr std::size_t kRingOuts = 4;
 
-// About 5 ms at 48 kHz, long enough that a cut never clicks and short enough that it sounds like a cut.
-inline constexpr Frames kDeclickFrames = 256;
-
 // The frames a clip would have played after playback left it before its end, which fade out so the cut never clicks.
 struct Declick {
     // kDeclickFrames frames of the track's mix channels, interleaved, sized when the snapshot is built.

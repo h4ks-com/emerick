@@ -1,6 +1,7 @@
 import { WasmPlayer } from './wasm.js';
 
 const channels = 2;
+const playerMethods = ['setAudio', 'play', 'stop', 'event', 'setParam', 'seed'];
 
 class EmerickPlayerProcessor extends AudioWorkletProcessor {
   #player = null;
@@ -28,6 +29,9 @@ class EmerickPlayerProcessor extends AudioWorkletProcessor {
       const [module, manifestText] = args;
       this.#player = await WasmPlayer.create(module, manifestText);
       return { sampleRate: this.#player.sampleRate, audioNames: this.#player.audioNames };
+    }
+    if (!playerMethods.includes(method)) {
+      throw new Error(`the player has no method ${method}`);
     }
     const result = this.#player[method](...args);
     this.#publishState();

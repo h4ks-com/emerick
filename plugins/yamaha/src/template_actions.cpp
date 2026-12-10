@@ -45,7 +45,7 @@ std::vector<fs::path> subfolders(const fs::path& folder) {
     return paths;
 }
 
-// ponytail: macOS and Linux mount points only; a Windows drive letter has to come in as the drive param.
+// We search the macOS and Linux mount points, so on Windows the drive letter comes in as the drive param.
 std::optional<fs::path> mountedKeyboardDrive() {
     for (const fs::path root : {"/Volumes", "/media", "/run/media"}) {
         for (const fs::path& volume : subfolders(root)) {

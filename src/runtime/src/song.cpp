@@ -143,7 +143,8 @@ Insert parseInsert(const Json& json) {
                   .bypass = json.value("bypass", false),
                   .params = defaultParams(*spec),
                   .plugin = nullptr};
-    for (const auto& [name, value] : json.value("params", Json::object()).items()) {
+    const Json params = json.value("params", Json::object());
+    for (const auto& [name, value] : params.items()) {
         const auto index = paramIndex(*spec, name);
         if (!index) {
             throw std::invalid_argument(std::format("effect {} has no param {}", effect, name));

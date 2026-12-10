@@ -1,6 +1,7 @@
 {
   "audio": [
     "calm.flac",
+    "ember.flac",
     "fight.flac"
   ],
   "format": 1,
@@ -34,7 +35,18 @@
     {
       "bpm": 240.0,
       "end": 7680,
-      "follows": [],
+      "follows": [
+        {
+          "chance": 1,
+          "to": "calm",
+          "via": null
+        },
+        {
+          "chance": 1,
+          "to": "ember",
+          "via": null
+        }
+      ],
       "id": "fight",
       "loops": true,
       "meter": [
@@ -52,6 +64,21 @@
           "when": "bar"
         }
       ]
+    },
+    {
+      "bpm": 240.0,
+      "end": 11520,
+      "follows": [],
+      "id": "ember",
+      "loops": true,
+      "meter": [
+        4,
+        4
+      ],
+      "name": "Ember",
+      "role": "loop",
+      "start": 7680,
+      "triggers": []
     }
   ],
   "sampleRate": 8000.0,
@@ -70,6 +97,13 @@
           "gain": 1.0,
           "length": 3840,
           "start": 3840,
+          "tail": 0
+        },
+        {
+          "file": "ember.flac",
+          "gain": 1.0,
+          "length": 3840,
+          "start": 7680,
           "tail": 0
         }
       ],

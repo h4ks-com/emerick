@@ -62,7 +62,7 @@ public:
         bool pipelineBuses = false;
         // Without worker threads, the thread that runs the audio callback also reads the clips ahead before each block
         // and writes takes and sends MIDI after it, and every call applies at once, so a build with one thread plays
-        // the same.
+        // the same. Every call then comes from that one thread, since the workers' sets take no lock.
         bool workerThreads = true;
     };
 

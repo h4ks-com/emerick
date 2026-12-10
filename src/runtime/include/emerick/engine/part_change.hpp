@@ -29,6 +29,10 @@ struct PartChange {
     PartSync sync = PartSync::bar;
 };
 
+// The frames a clip fades out over when a part change leaves it before its end. About 5 ms at 48 kHz, long enough that
+// a cut never clicks and short enough that it sounds like a cut.
+inline constexpr core::Frames kDeclickFrames = 256;
+
 // Where a part can go on its own when it reaches its end, picked at random in proportion to chance.
 struct FollowAction {
     TimeRange to;

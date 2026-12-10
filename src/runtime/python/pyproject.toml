@@ -30,4 +30,14 @@ EMERICK_RUNTIME_PYTHON = "ON"
 EMERICK_BUILD_TESTS = "OFF"
 
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "../src/**" }, { file = "../include/**" }, { file = "module.cpp" }]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "CMakeLists.txt" },
+  { file = "module.cpp" },
+  { file = "../CMakeLists.txt" },
+  { file = "../src/**" },
+  { file = "../include/**" },
+  { file = "../../core/**" },
+  { file = "../../../CMakeLists.txt" },
+  { file = "../../../cmake/**" },
+]

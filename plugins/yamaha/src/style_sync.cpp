@@ -18,7 +18,7 @@ namespace emerick::yamaha {
 namespace {
 
 constexpr const char* kSyncSource = "yamaha";
-// ponytail: a fixed window; a Style with only long held notes and no drums can read as stopped.
+// We watch a fixed window, so a Style with only long held notes and no drums can look stopped to us.
 constexpr auto kRunningWindow = std::chrono::seconds{4};
 constexpr auto kStartGrace = std::chrono::seconds{1};
 constexpr auto kStopGrace = std::chrono::seconds{2};

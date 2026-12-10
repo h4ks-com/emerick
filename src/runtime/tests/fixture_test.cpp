@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -6,91 +7,109 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
-#include <memory>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "emerick/engine/song.hpp"
-#include "emerick/player.h"
+#include "player_rig.hpp"
 
 namespace emerick::engine {
 
 namespace {
 
+using namespace test;
+
 namespace fs = std::filesystem;
 
-constexpr double kRate = 8000.0;
-constexpr Ticks kBar = 4 * core::kTicksPerQuarter;
-constexpr std::size_t kBarFrames = 8000;
-constexpr std::size_t kTail = 1000;
+constexpr double kFixtureRate = 8000.0;
 constexpr std::size_t kQuantum = 128;
-constexpr std::size_t kBeforeEvent = 32;
-constexpr std::size_t kAfterEvent = 96;
+constexpr std::size_t kQuantaBeforeEvent = 32;
+constexpr std::size_t kQuantaAfterEvent = 96;
 constexpr std::uint64_t kSeed = 7;
+constexpr std::uint64_t kOtherSeed = 8;
 constexpr double kDanger = 0.75;
+constexpr float kTolerance = 1e-6F;
 
-// The bindings' tests build the same square waves, which a 16-bit FLAC holds exactly.
-std::vector<float> square(std::size_t frames, float level, std::size_t period) {
-    std::vector<float> samples(frames);
-    for (std::size_t frame = 0; frame < frames; ++frame) {
-        samples[frame] = (frame % period) < period / 2 ? level : -level;
+// The bindings' tests build the same square waves from scenario.json, which a 16-bit FLAC holds exactly.
+struct Wave {
+    const char* file;
+    Frames frames;
+    float level;
+    Frames period;
+};
+constexpr Frames kFixtureBarFrames = 8000;
+constexpr std::array kWaves{Wave{.file = "calm.flac", .frames = kFixtureBarFrames + kTail, .level = 0.5F, .period = 64},
+                            Wave{.file = "fight.flac", .frames = kFixtureBarFrames, .level = 0.25F, .period = 40},
+                            Wave{.file = "ember.flac", .frames = kFixtureBarFrames, .level = 0.125F, .period = 24}};
+
+float largestDifference(const std::vector<float>& first, const std::vector<float>& second) {
+    float largest = 0.0F;
+    for (std::size_t sample = 0; sample < first.size(); ++sample) {
+        largest = std::max(largest, std::abs(first[sample] - second[sample]));
+    }
+    return largest;
+}
+
+std::vector<float> square(const Wave& wave) {
+    std::vector<float> samples(static_cast<std::size_t>(wave.frames));
+    for (std::size_t frame = 0; frame < samples.size(); ++frame) {
+        samples[frame] = (static_cast<Frames>(frame) % wave.period) < wave.period / 2 ? wave.level : -wave.level;
     }
     return samples;
 }
 
+// Calm and Fight as in the rig, and Fight ends on a draw between Calm and Ember, which only the seed decides.
 Song fixtureSong() {
-    Track music{.id = "music", .kind = TrackKind::audio};
-    music.audioClips = {{.path = "calm.flac", .start = 0, .length = kBar, .tail = kTail},
-                        {.path = "fight.flac", .start = kBar, .length = kBar}};
+    Song song = twoParts(kFixtureRate);
+    song.params = {{.id = "danger", .name = "Danger", .minimum = 0, .maximum = 1, .defaultValue = 0}};
+    Track& music = song.tracks.front().track;
+    music.audioClips.push_back({.path = "ember.flac", .start = 2 * kBar, .length = kBar});
     music.gameLanes = {{.target = AutomationTarget::gain,
                         .gameParam = "danger",
                         .points = {{.at = 0.0, .value = 1.0F}, {.at = 1.0, .value = 0.5F}}}};
-    return {.sampleRate = kRate,
-            .tempo = {.bpm = 240.0, .meter = {}},
-            .parts = {{.id = "calm", .name = "Calm", .role = "loop", .range = {.start = 0, .end = kBar}},
-                      {.id = "fight",
-                       .name = "Fight",
-                       .role = "loop",
-                       .range = {.start = kBar, .end = 2 * kBar},
-                       .triggers = {{.event = "danger", .from = std::nullopt, .when = PartSync::bar}}}},
-            .params = {{.id = "danger", .name = "Danger", .minimum = 0, .maximum = 1, .defaultValue = 0}},
-            .tracks = {{.name = "Music", .toMaster = true, .track = music}}};
+    song.parts[1].follows = {{.to = "calm", .chance = 1, .via = std::nullopt},
+                             {.to = "ember", .chance = 1, .via = std::nullopt}};
+    song.parts.push_back(
+        {.id = "ember", .name = "Ember", .role = "loop", .range = {.start = 2 * kBar, .end = 3 * kBar}});
+    return song;
 }
 
-struct Destroy {
-    void operator()(EmerickPlayer* player) const { emerick_player_destroy(player); }
-};
-
-void give(EmerickPlayer* player, const char* name, const std::vector<float>& samples) {
-    REQUIRE(emerick_player_set_audio(player, name, samples.data(), samples.size(), 1, kRate) == 0);
+std::string scenarioJson() {
+    std::string audio;
+    for (const Wave& wave : kWaves) {
+        audio += std::format("{}\n    {{\"file\": \"{}\", \"frames\": {}, \"level\": {}, \"period\": {}}}",
+                             audio.empty() ? "" : ",", wave.file, wave.frames, wave.level, wave.period);
+    }
+    return std::format(
+        "{{\n  \"seed\": {},\n  \"otherSeed\": {},\n  \"param\": \"danger\",\n  \"value\": {},\n  \"part\": \"calm\",\n"
+        "  \"event\": \"danger\",\n  \"quantum\": {},\n  \"quantaBeforeEvent\": {},\n  \"quantaAfterEvent\": {},\n"
+        "  \"audio\": [{}\n  ]\n}}\n",
+        kSeed, kOtherSeed, kDanger, kQuantum, kQuantaBeforeEvent, kQuantaAfterEvent, audio);
 }
 
 void renderQuanta(EmerickPlayer* player, std::vector<float>& out, std::size_t quanta) {
     for (std::size_t quantum = 0; quantum < quanta; ++quantum) {
-        const std::size_t at = out.size();
-        out.resize(at + (kQuantum * 2));
-        REQUIRE(emerick_player_render(player, out.data() + at, kQuantum) == 0);
+        const std::vector<float> block = rendered(player, static_cast<Frames>(kQuantum));
+        out.insert(out.end(), block.begin(), block.end());
     }
 }
 
-std::vector<float> nativeRender(const std::string& manifest) {
-    std::string error(256, '\0');
-    const std::unique_ptr<EmerickPlayer, Destroy> player(
-        emerick_player_create(manifest.c_str(), error.data(), error.size()));
-    INFO(error.c_str());
-    REQUIRE(player);
-    give(player.get(), "calm.flac", square(kBarFrames + kTail, 0.5F, 64));
-    give(player.get(), "fight.flac", square(kBarFrames, 0.25F, 40));
-    emerick_player_set_seed(player.get(), kSeed);
+std::vector<float> nativeRender(const std::string& manifest, std::uint64_t seed) {
+    const PlayerHandle player = createdFromManifest(manifest);
+    for (const Wave& wave : kWaves) {
+        give(player.get(), wave.file, square(wave));
+    }
+    emerick_player_set_seed(player.get(), seed);
     REQUIRE(emerick_player_set_param(player.get(), "danger", kDanger) == 0);
     REQUIRE(emerick_player_play(player.get(), "calm") == 0);
     std::vector<float> out;
-    renderQuanta(player.get(), out, kBeforeEvent);
+    renderQuanta(player.get(), out, kQuantaBeforeEvent);
     REQUIRE(emerick_player_event(player.get(), "danger") == 1);
-    renderQuanta(player.get(), out, kAfterEvent);
+    renderQuanta(player.get(), out, kQuantaAfterEvent);
     return out;
 }
 
@@ -125,25 +144,31 @@ std::vector<float> floatsOf(const std::string& bytes) {
 
 }  // namespace
 
-// Setting EMERICK_UPDATE_FIXTURE writes the manifest and the render the binding tests read, and the test then passes.
-TEST_CASE("the binding fixture holds the manifest and the native render of the song") {
+// Setting EMERICK_UPDATE_FIXTURE writes the manifest, the scenario and the render the binding tests read, and the test
+// then passes.
+TEST_CASE("the binding fixture holds the manifest, the scenario and the native render of the song") {
     const fs::path folder = EMERICK_RUNTIME_FIXTURE_DIR;
-    const std::string manifest = songJson(fixtureSong());
-    const std::vector<float> rendered = nativeRender(manifest);
+    const std::string manifest = songJson(fixtureSong()) + "\n";
+    const std::vector<float> rendered = nativeRender(manifest, kSeed);
+    const std::vector<float> other = nativeRender(manifest, kOtherSeed);
     CHECK(std::ranges::any_of(rendered, [](float sample) { return sample != 0.0F; }));
+    REQUIRE(other.size() == rendered.size());
+    CHECK(largestDifference(rendered, other) > 0.01F);
 
     // NOLINTNEXTLINE(concurrency-mt-unsafe)
     if (std::getenv("EMERICK_UPDATE_FIXTURE") != nullptr) {
         fs::create_directories(folder);
         std::ofstream(folder / "manifest.json") << manifest;
+        std::ofstream(folder / "scenario.json") << scenarioJson();
         std::ofstream(folder / "render.f32", std::ios::binary) << floatBytes(rendered);
         return;
     }
     CHECK(readText(folder / "manifest.json") == manifest);
+    CHECK(readText(folder / "scenario.json") == scenarioJson());
     const std::vector<float> expected = floatsOf(readText(folder / "render.f32"));
     REQUIRE(expected.size() == rendered.size());
     for (std::size_t sample = 0; sample < rendered.size(); ++sample) {
-        REQUIRE(std::abs(rendered[sample] - expected[sample]) <= 1e-6F);
+        REQUIRE(std::abs(rendered[sample] - expected[sample]) <= kTolerance);
     }
 }
 

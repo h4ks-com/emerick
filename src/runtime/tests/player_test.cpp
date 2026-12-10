@@ -3,66 +3,20 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <limits>
-#include <memory>
 #include <string>
 #include <vector>
 
+#include "emerick/engine/part_change.hpp"
 #include "emerick/engine/song.hpp"
+#include "player_rig.hpp"
 
 namespace emerick::engine {
 
 namespace {
 
+using namespace test;
+
 using Catch::Approx;
-
-constexpr double kRate = 48000.0;
-// At 240 bpm a 4/4 bar lasts one second.
-constexpr Frames kBarFrames = 48000;
-constexpr Ticks kBar = 4 * core::kTicksPerQuarter;
-constexpr Frames kTail = 1000;
-
-struct Destroy {
-    void operator()(EmerickPlayer* player) const { emerick_player_destroy(player); }
-};
-using PlayerHandle = std::unique_ptr<EmerickPlayer, Destroy>;
-
-// Two looping parts of one bar, each a constant level so the output tells which plays, and the calm part's clip rings
-// on past its end.
-Song twoParts() {
-    Track music{.id = "music", .kind = TrackKind::audio};
-    music.audioClips = {{.path = "calm.flac", .start = 0, .length = kBar, .tail = kTail},
-                        {.path = "fight.flac", .start = kBar, .length = kBar}};
-    return {.sampleRate = kRate,
-            .tempo = {.bpm = 240.0, .meter = {}},
-            .parts = {{.id = "calm", .name = "Calm", .role = "loop", .range = {.start = 0, .end = kBar}},
-                      {.id = "fight",
-                       .name = "Fight",
-                       .role = "loop",
-                       .range = {.start = kBar, .end = 2 * kBar},
-                       .triggers = {{.event = "danger", .from = std::nullopt, .when = PartSync::bar}}}},
-            .tracks = {{.name = "Music", .toMaster = true, .track = music}}};
-}
-
-PlayerHandle created(const Song& song) {
-    std::string error(256, '\0');
-    PlayerHandle player(emerick_player_create(songJson(song).c_str(), error.data(), error.size()));
-    INFO(error.c_str());
-    REQUIRE(player);
-    return player;
-}
-
-void give(EmerickPlayer* player, const char* name, Frames frames, float level) {
-    const std::vector<float> samples(static_cast<std::size_t>(frames), level);
-    REQUIRE(emerick_player_set_audio(player, name, samples.data(), samples.size(), 1, kRate) == 0);
-}
-
-std::vector<float> rendered(EmerickPlayer* player, Frames frames) {
-    std::vector<float> out(static_cast<std::size_t>(frames) * 2);
-    REQUIRE(emerick_player_render(player, out.data(), static_cast<std::size_t>(frames)) == 0);
-    return out;
-}
-
-float left(const std::vector<float>& out, Frames frame) { return out[static_cast<std::size_t>(frame) * 2]; }
 
 }  // namespace
 
@@ -139,8 +93,7 @@ TEST_CASE("the player plays a part, rings its clip's tail into the next loop and
 }
 
 TEST_CASE("the player fades a clip out when a part change leaves it before its end") {
-    // The engine's declick length.
-    constexpr Frames kDeclick = 256;
+    constexpr Frames kDeclick = kDeclickFrames;
     Song song = twoParts();
     song.parts[1].triggers.front().when = PartSync::now;
     const PlayerHandle player = created(song);

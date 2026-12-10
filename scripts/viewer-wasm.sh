@@ -9,9 +9,9 @@ AQT_VERSION=3.3.0
 
 source_dir=$(cd "$(dirname "$0")/.." && pwd)
 build_dir=${1:-$source_dir/build/viewer-wasm}
-toolchain=${EMERICK_WASM_TOOLCHAIN:-$HOME/.cache/emerick/wasm-toolchain}
 jobs=${JOBS:-4}
-mkdir -p "$toolchain"
+# shellcheck disable=SC1091
+source "$source_dir/scripts/wasm-emsdk.sh"
 
 # aqt writes its log into the folder it runs in.
 aqt() (
@@ -39,9 +39,6 @@ if [ -z "${QT_HOST_PATH:-}" ]; then
         aqt install-qt "${host[0]}" desktop "$QT_VERSION" "${host[1]}" --outputdir "$toolchain/qt"
     fi
 fi
-
-# shellcheck disable=SC1091
-source "$source_dir/scripts/wasm-emsdk.sh"
 
 # The WebAssembly archives are packed on Windows, so qt-cmake lands without its executable bit.
 sh "$wasm_qt/bin/qt-cmake" -S "$source_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \

@@ -60,7 +60,8 @@ std::vector<ChordEvent> collectChords(const std::vector<RawEvent>& events, const
 // The keyboard never tells a pattern's length, so we take the largest one every played stretch of a Main fits in
 // whole: the greatest common divisor of their lengths in bars. A stretch runs to the next Main, Intro or Ending,
 // since the fill or break that ends it still belongs to its last pass.
-// ponytail: a single long stretch reads as one long pattern; read the Style file's pattern lengths if that misleads.
+// We read a single long stretch as one long pattern, so a Style whose patterns repeat inside it needs its file's
+// pattern lengths.
 void estimatePatternBars(std::vector<SectionEvent>& sections, core::Ticks bar) {
     std::array<int, kMainVariations> patterns{};
     for (auto section = sections.begin(); section != sections.end(); ++section) {

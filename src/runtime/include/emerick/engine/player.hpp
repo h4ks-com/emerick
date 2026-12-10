@@ -34,10 +34,8 @@ public:
     // Takes each file once. Throws std::invalid_argument for a file the song does not name or audio at another sample
     // rate, and std::logic_error for a file already given.
     void setAudio(const std::string& file, DecodedSound sound);
-    // Starts the part, by id or name, from its start. It first renders kSettleBlocks blocks while stopped, which it
-    // drops, so faders and lanes reach their values at the part's start; tails still ringing from earlier play on
-    // through them and into the part. Throws std::invalid_argument for an unknown part, and std::logic_error while
-    // audio is missing.
+    // We drop kSettleBlocks stopped blocks first so faders and lanes reach their values at the part's start. Throws
+    // std::invalid_argument for an unknown part, and std::logic_error while audio is missing.
     void play(std::string_view part);
     void stop();
     // Moves to the part the event's trigger leads to, at the trigger's timing. Returns false when no trigger matches or

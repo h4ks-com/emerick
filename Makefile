@@ -1,5 +1,5 @@
 .PHONY: configure build test run run-release format format-check lint lint-changed quality quality-full fix tidy-fix check-fast docker-build e2e \
-	service-check service-run viewer-wasm release publish clean
+	service-check service-run viewer-wasm runtime-wasm runtime-wasm-check runtime-python-check release publish clean
 
 SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp')
 # The files changed since the last push to main, including unpushed commits, uncommitted edits and new files.
@@ -94,7 +94,7 @@ runtime-wasm:
 	JOBS=$(JOBS) ./scripts/runtime-wasm.sh build/runtime-wasm
 
 runtime-wasm-check: runtime-wasm
-	node --test src/runtime/js/test/
+	node --test src/runtime/js/test/*.test.js
 
 runtime-python-check:
 	cd src/runtime/python && uv run --group test pytest

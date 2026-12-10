@@ -1,3 +1,4 @@
+// An AudioWorklet scope has no TextEncoder or TextDecoder, so we convert UTF-8 by hand.
 function encodeUtf8(text) {
   const bytes = [];
   for (const symbol of text) {

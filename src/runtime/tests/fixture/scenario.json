@@ -1,0 +1,16 @@
+{
+  "seed": 7,
+  "otherSeed": 8,
+  "param": "danger",
+  "value": 0.75,
+  "part": "calm",
+  "event": "danger",
+  "quantum": 128,
+  "quantaBeforeEvent": 32,
+  "quantaAfterEvent": 96,
+  "audio": [
+    {"file": "calm.flac", "frames": 9000, "level": 0.5, "period": 64},
+    {"file": "fight.flac", "frames": 8000, "level": 0.25, "period": 40},
+    {"file": "ember.flac", "frames": 8000, "level": 0.125, "period": 24}
+  ]
+}

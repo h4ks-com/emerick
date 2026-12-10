@@ -85,8 +85,8 @@ export class EmerickPlayer extends EventTarget {
   }
 
   async play(part) {
-    await this.context.resume();
-    await this.#call('play', [part]);
+    const played = this.#call('play', [part]);
+    await Promise.all([this.context.resume(), played]);
   }
 
   stop() {

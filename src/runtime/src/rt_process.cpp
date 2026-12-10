@@ -155,7 +155,8 @@ Frames solidStart(const ClipPlayback& clip) { return clip.start + clip.fadeIn; }
 Frames solidEnd(const ClipPlayback& clip) { return clip.start + clip.length - clip.fadeOut; }
 
 // A later clip silences earlier ones wherever it plays at full gain, so the newest take wins and fades crossfade.
-// ponytail: scans every later clip per frame of an overlap, an interval list if tracks stack hundreds of takes.
+// We scan every later clip for each frame of an overlap, so a track that stacks hundreds of takes needs an interval
+// list.
 bool covered(std::span<const ClipPlayback> later, Frames at) {
     return std::ranges::any_of(
         later, [at](const ClipPlayback& clip) { return at >= solidStart(clip) && at < solidEnd(clip); });

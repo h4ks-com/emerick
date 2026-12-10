@@ -106,7 +106,8 @@ public:
         return SungPhrase{.samples = std::move(samples),
                           .sampleRate = phrase.sampleRate,
                           .pitch = pitch,
-                          .phonemes = std::move(phonemes)};
+                          .phonemes = std::move(phonemes),
+                          .notices = {}};
     }
 
     [[nodiscard]] std::string version() const override { return "guide-1"; }

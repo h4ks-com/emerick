@@ -148,7 +148,8 @@ public:
         SungPhrase sung{.samples = {},
                         .sampleRate = phrase.sampleRate,
                         .pitch = std::vector<double>(line.size(), std::numeric_limits<double>::quiet_NaN()),
-                        .phonemes = {}};
+                        .phonemes = {},
+                        .notices = {}};
         for (std::size_t index = 0; index < units.size(); ++index) {
             if (stop.load()) {
                 return std::nullopt;

@@ -76,6 +76,8 @@ struct SungPhrase {
     // The pitch line the singer sang as fractional MIDI notes, one value per kCurveStep, NaN where nothing sounds.
     std::vector<double> pitch;
     std::vector<PhonemeTiming> phonemes;
+    // Words the singer had to guess, such as "zorblax guessed from spelling".
+    std::vector<std::string> notices;
 };
 
 class SingError : public std::runtime_error {

@@ -119,7 +119,8 @@ void storeRender(const std::filesystem::path& folder, const std::string& key, co
         phonemes.push_back({{"phoneme", timing.phoneme}, {"start", timing.start}, {"length", timing.length}});
     }
     try {
-        model::writeJsonFile(Json{{"pitch", sung.pitch}, {"phonemes", phonemes}}, sidecarFile(folder, key));
+        model::writeJsonFile(Json{{"pitch", sung.pitch}, {"phonemes", phonemes}, {"notices", sung.notices}},
+                             sidecarFile(folder, key));
     } catch (const std::runtime_error& error) {
         throw app::AppError(error.what());
     }
@@ -135,6 +136,11 @@ std::optional<RenderDetails> renderDetails(const std::filesystem::path& folder, 
         return std::nullopt;
     }
     RenderDetails details;
+    for (const Json& notice : json.value("notices", Json::array())) {
+        if (notice.is_string()) {
+            details.notices.push_back(notice.get<std::string>());
+        }
+    }
     for (const Json& value : json.at("pitch")) {
         details.pitch.push_back(value.is_number() ? value.get<double>() : std::numeric_limits<double>::quiet_NaN());
     }

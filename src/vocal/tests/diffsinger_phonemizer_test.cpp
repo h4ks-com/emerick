@@ -2,10 +2,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "cmudict.hpp"
+#include "emerick/core/words.hpp"
 
 using namespace emerick::vocal;
 using Catch::Matchers::ContainsSubstring;
@@ -215,4 +218,99 @@ TEST_CASE("a CMUdict word that holds punctuation matches as written") {
     const CmuDict english("a.m. EH1 M\n");
     voice.lexicon.cmudict = &english;
     CHECK(wordPhonemes(note(0, 60, "A.M."), voice.lexicon) == std::vector<std::string>{"en/eh", "en/m"});
+}
+
+namespace {
+
+const std::string kGuessWords =
+    "street S T R IY1 T\nlights L AY1 T S\nlight L AY1 T\nfog F AA1 G\nmake M EY1 K\nwalk W AO1 K\n"
+    "want W AA1 N T\ndog D AO1 G\ncat K AE1 T\nquick K W IH1 K\nfast F AE1 S T\ntall T AO1 L\nsing S IH1 NG\n";
+
+struct GuessVoice {
+    static constexpr std::string_view kVowels = " iy ay aa ih ey ao ae ah er eh ";
+    static constexpr std::string_view kPhonemes = "s t r iy l ay z f aa g ih ng m ey k w ao d n ae ah er b eh";
+
+    CmuDict english{kGuessWords};
+    PhonemeDictionary dictionary;
+    PhonemeTokens tokens{{"SP", 1}};
+    Lexicon lexicon{.dictionary = &dictionary, .tokens = &tokens, .language = "", .cmudict = &english};
+
+    explicit GuessVoice(std::string_view lacking = "") {
+        std::string yaml = "symbols:\n";
+        std::int64_t id = 2;
+        for (const std::string_view phoneme : emerick::core::words(kPhonemes)) {
+            if (phoneme == lacking) {
+                continue;
+            }
+            const bool vowel = kVowels.contains(" " + std::string{phoneme} + " ");
+            yaml += "- symbol: " + std::string{phoneme} + "\n  type: " + (vowel ? "vowel" : "stop") + "\n";
+            tokens.emplace(std::string{phoneme}, id++);
+        }
+        dictionary = parseDictionary(yaml);
+    }
+
+    [[nodiscard]] SungWord sing(std::string lyric) const { return sungWord(note(0, 60, std::move(lyric)), lexicon); }
+};
+
+using Phonemes = std::vector<std::string>;
+
+}  // namespace
+
+TEST_CASE("an English word the dictionary lacks reads as a known stem and a suffix") {
+    const GuessVoice voice;
+    const auto check = [&](const std::string& word, const Phonemes& phonemes, const std::string& notice) {
+        const SungWord sung = voice.sing(word);
+        CHECK(sung.phonemes == phonemes);
+        CHECK(sung.notice == word + " " + notice);
+    };
+    check("fogging", {"f", "aa", "g", "ih", "ng"}, "spelled as fog + ing");
+    check("making", {"m", "ey", "k", "ih", "ng"}, "spelled as make + ing");
+    check("walked", {"w", "ao", "k", "t"}, "spelled as walk + ed");
+    check("wanted", {"w", "aa", "n", "t", "ih", "d"}, "spelled as want + ed");
+    check("dogs", {"d", "ao", "g", "z"}, "spelled as dog + s");
+    check("cats", {"k", "ae", "t", "s"}, "spelled as cat + s");
+    check("quickly", {"k", "w", "ih", "k", "l", "iy"}, "spelled as quick + ly");
+    check("faster", {"f", "ae", "s", "t", "er"}, "spelled as fast + er");
+    check("tallest", {"t", "ao", "l", "ah", "s", "t"}, "spelled as tall + est");
+    check("singin'", {"s", "ih", "ng", "ih", "ng"}, "spelled as sing + in'");
+}
+
+TEST_CASE("an English word the dictionary lacks reads as two dictionary words joined") {
+    const GuessVoice voice;
+    const SungWord sung = voice.sing("Streetlights");
+    CHECK(sung.phonemes == Phonemes{"s", "t", "r", "iy", "t", "l", "ay", "t", "s"});
+    CHECK(sung.notice == "Streetlights spelled as street + lights");
+    CHECK(voice.sing("streetfogging").notice == "streetfogging spelled as street + fog + ing");
+}
+
+TEST_CASE("an English word that nothing matches reads from its spelling") {
+    const GuessVoice voice;
+    const SungWord sung = voice.sing("zorblax");
+    CHECK(sung.phonemes == Phonemes{"z", "ao", "r", "b", "l", "ae", "k", "s"});
+    CHECK(sung.notice == "zorblax guessed from spelling");
+}
+
+TEST_CASE("a guess the voice cannot sing falls through to the next one") {
+    const GuessVoice voice("z");
+    const SungWord sung = voice.sing("dogs");
+    CHECK(sung.phonemes == Phonemes{"d", "aa", "g", "s"});
+    CHECK(sung.notice == "dogs guessed from spelling");
+    CHECK_THROWS_WITH(GuessVoice("k").sing("zorblax"), ContainsSubstring("is not in"));
+}
+
+TEST_CASE("spelled phonemes win over a guess, and a lyric with no letters still throws") {
+    const GuessVoice voice;
+    SungNote spelled = note(0, 60, "Streetlights");
+    spelled.phonemes = {"s", "t"};
+    const SungWord sung = sungWord(spelled, voice.lexicon);
+    CHECK(sung.phonemes == Phonemes{"s", "t"});
+    CHECK(sung.notice.empty());
+    CHECK_THROWS_WITH(voice.sing("..."), ContainsSubstring("is not in"));
+}
+
+TEST_CASE("sentences collect a notice for each guessed word") {
+    const GuessVoice voice;
+    std::vector<std::string> notices;
+    static_cast<void>(sentencesOf({note(0.0, 60, "fogging"), note(1.0, 60, "walk")}, voice.lexicon, &notices));
+    CHECK(notices == std::vector<std::string>{"fogging spelled as fog + ing"});
 }

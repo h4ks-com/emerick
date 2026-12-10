@@ -14,6 +14,7 @@ add_library(emerick_vocal
     diffsinger_phonemizer.cpp
     diffsinger_singer.cpp
     diffsinger_timing.cpp
+    english_guess.cpp
     guide_singer.cpp
     kana.cpp
     onnx_model.cpp

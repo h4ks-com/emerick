@@ -42,6 +42,7 @@ struct SingerLog {
     bool hold = false;
     std::string failure;
     std::string voiceFailure;
+    std::vector<std::string> notices;
 
     void release() {
         {
@@ -80,7 +81,8 @@ public:
         return vocal::SungPhrase{.samples = std::vector<float>(frames, kSung),
                                  .sampleRate = phrase.sampleRate,
                                  .pitch = std::vector<double>(frames / 220, 60.0),
-                                 .phonemes = {{.phoneme = "l", .start = 0.2, .length = 0.05}}};
+                                 .phonemes = {{.phoneme = "l", .start = 0.2, .length = 0.05}},
+                                 .notices = log_->notices};
     }
 
     [[nodiscard]] std::string version() const override { return "fake-1"; }
@@ -438,6 +440,23 @@ TEST_CASE("a lyric in brackets sings exactly the phonemes it spells") {
     REQUIRE(plain != rig.log->calls.end());
     CHECK(spelled->notes.front().phonemes == std::vector<std::string>{"hh", "ow", "l", "d"});
     CHECK(plain->notes.front().phonemes.empty());
+}
+
+TEST_CASE("a ready phrase lists the words the singer guessed as notices, and a phrase with none lists none") {
+    VocalRig rig;
+    rig.log->notices = {"zorblax guessed from spelling"};
+    const Json added = rig.run("vocal.add");
+    rig.addNotes(added.at("clip"), {{0, 60, "zorblax"}});
+    REQUIRE(processUntil([&] { return rig.status(added.at("track")).at("ready") == 1; }));
+    CHECK(rig.status(added.at("track")).at("phrases")[0].at("notices") ==
+          Json::array({"zorblax guessed from spelling"}));
+    const Json phrases = rig.run("vocal.phrases", {{"track", added.at("track")}});
+    CHECK(phrases.at("phrases")[0].at("notices") == Json::array({"zorblax guessed from spelling"}));
+
+    rig.log->notices.clear();
+    rig.addNotes(added.at("clip"), {{2, 60, "hold"}});
+    REQUIRE(processUntil([&] { return rig.status(added.at("track")).at("ready") == 2; }));
+    CHECK_FALSE(rig.status(added.at("track")).at("phrases")[1].contains("notices"));
 }
 
 TEST_CASE("a vocal track sings as the speaker and with the expression set on its voice") {

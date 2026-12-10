@@ -217,7 +217,8 @@ SungPhrase DiffSinger::sungPhrase(const Phrase& phrase, const std::vector<float>
     SungPhrase sung{.samples = resampled(placed, rate, phrase.sampleRate),
                     .sampleRate = phrase.sampleRate,
                     .pitch = notePitchLine(phrase),
-                    .phonemes = {}};
+                    .phonemes = {},
+                    .notices = {}};
     sung.samples.resize(static_cast<std::size_t>(std::ceil(phrase.length * phrase.sampleRate)), 0.0F);
 
     const std::vector<double> frames = pitch | std::ranges::to<std::vector<double>>();
@@ -245,7 +246,8 @@ std::optional<SungPhrase> DiffSinger::sing(const Phrase& phrase, const std::atom
             .samples = std::vector<float>(static_cast<std::size_t>(std::ceil(phrase.length * phrase.sampleRate))),
             .sampleRate = phrase.sampleRate,
             .pitch = notePitchLine(phrase),
-            .phonemes = {}};
+            .phonemes = {},
+            .notices = {}};
         return silent;
     }
     Models& loaded = models();
@@ -257,7 +259,8 @@ std::optional<SungPhrase> DiffSinger::sing(const Phrase& phrase, const std::atom
                           .cmudict = cmudictFor(language)};
     const double frame = root_.mel.frameSeconds();
     std::vector<std::vector<Phone>> sentences;
-    for (const Sentence& sentence : sentencesOf(phrase.notes, lexicon)) {
+    std::vector<std::string> notices;
+    for (const Sentence& sentence : sentencesOf(phrase.notes, lexicon, &notices)) {
         if (stop) {
             return std::nullopt;
         }
@@ -303,7 +306,9 @@ std::optional<SungPhrase> DiffSinger::sing(const Phrase& phrase, const std::atom
     if (outputs.empty()) {
         throw SingError("the vocoder gives no waveform");
     }
-    return sungPhrase(phrase, floatsOf(outputs.begin()->second), phones, pitch, start);
+    SungPhrase sung = sungPhrase(phrase, floatsOf(outputs.begin()->second), phones, pitch, start);
+    sung.notices = std::move(notices);
+    return sung;
 }
 
 std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder, const ModelConfig& root,

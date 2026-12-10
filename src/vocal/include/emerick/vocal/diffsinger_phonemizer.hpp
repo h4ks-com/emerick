@@ -44,9 +44,18 @@ inline constexpr double kSentencePadding = 0.5;
 // A lyric that holds the vowel of the note before: "+~", "+*" or "-".
 [[nodiscard]] bool holdsVowel(const std::string& lyric);
 
+// The phonemes of a word and, when they are a guess, a line saying how it was read, such as "Streetlights spelled as
+// street + lights".
+struct SungWord {
+    std::vector<std::string> phonemes;
+    std::string notice;
+};
+
 // The phonemes of the word that starts at note: its spelled phonemes, else the dictionary entry of its lyric or of
 // its lyric in lower case, else its CMUdict pronunciation mapped onto the voice's phonemes, else the lyric as one
-// phoneme. Throws SingError naming what the voice does not know.
+// phoneme, else a guess from a CMUdict stem and suffix, two CMUdict words joined, or its spelling, each only when the
+// voice sings all its phonemes. Throws SingError naming what the voice does not know.
+[[nodiscard]] SungWord sungWord(const SungNote& note, const Lexicon& lexicon);
 [[nodiscard]] std::vector<std::string> wordPhonemes(const SungNote& note, const Lexicon& lexicon);
 
 // Splits a word's phonemes at each vowel, or at the glide of a consonant-glide-vowel syllable, into the phonemes
@@ -55,7 +64,8 @@ inline constexpr double kSentencePadding = 0.5;
                                                               std::size_t noteCount,
                                                               const PhonemeDictionary& dictionary);
 
-// The sentences of notes, which must be sorted and must not overlap.
-[[nodiscard]] std::vector<Sentence> sentencesOf(const std::vector<SungNote>& notes, const Lexicon& lexicon);
+// The sentences of notes, which must be sorted and must not overlap. Each guessed word adds its notice to notices.
+[[nodiscard]] std::vector<Sentence> sentencesOf(const std::vector<SungNote>& notes, const Lexicon& lexicon,
+                                                std::vector<std::string>* notices = nullptr);
 
 }  // namespace emerick::vocal

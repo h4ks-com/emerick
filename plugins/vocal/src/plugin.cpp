@@ -85,6 +85,11 @@ Json trackStatusJson(Renders& renders, const model::Track& track) {
         if (!phrase.error.empty()) {
             entry["error"] = phrase.error;
         }
+        if (const std::optional<RenderDetails> details =
+                phrase.state == PhraseState::ready ? renderDetails(renders.folder(), phrase.key) : std::nullopt;
+            details && !details->notices.empty()) {
+            entry["notices"] = details->notices;
+        }
         phrases.push_back(std::move(entry));
     }
     const VocalSettings settings = settingsOf(track);
@@ -141,6 +146,9 @@ Json phrasesJson(Renders& renders, const model::Track& track, const core::TempoM
         entry["phonemes"] = std::move(phonemes);
         if (!status.error.empty()) {
             entry["error"] = status.error;
+        }
+        if (details && !details->notices.empty()) {
+            entry["notices"] = details->notices;
         }
         phrases.push_back(std::move(entry));
     }
@@ -394,7 +402,9 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
                         .description =
                             "Lists the voice of the vocal track, or of every vocal track, the language codes the voice "
                             "sings, and each phrase's start and end in ticks with its state: guide while it waits, "
-                            "rendering, ready or failed with the error.",
+                            "rendering, ready or failed with the error. A ready phrase lists as notices the English "
+                            "words the dictionary lacks and how the voice read each, such as \"zorblax guessed from "
+                            "spelling\".",
                         .category = "Vocal",
                         .schema = {{"properties", {{"track", trackSchema}}}},
                         .run =

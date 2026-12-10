@@ -21,12 +21,13 @@ namespace emerick::vocal {
 [[nodiscard]] std::filesystem::path renderFile(const std::filesystem::path& folder, const std::string& key);
 
 // Writes the render at sampleRate, resampled when the singer sang at another rate, and a JSON sidecar with its pitch
-// line and phonemes. Throws app::AppError when the folder takes no files.
+// line, phonemes and the words the singer guessed. Throws app::AppError when the folder takes no files.
 void storeRender(const std::filesystem::path& folder, const std::string& key, const SungPhrase& sung, int sampleRate);
 
 struct RenderDetails {
     std::vector<double> pitch;
     std::vector<PhonemeTiming> phonemes;
+    std::vector<std::string> notices;
 };
 
 // The sidecar of a stored render, or nothing when there is none it can read.

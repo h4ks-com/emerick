@@ -33,7 +33,10 @@ endif
 CLANG_FORMAT ?= $(LLVM_BIN)/clang-format
 CLANG_TIDY ?= $(LLVM_BIN)/clang-tidy
 
-configure:
+# Ninja reruns CMake when a CMakeLists changes, and every rerun rewrites generated sources, so we configure only once.
+configure: build/dev/build.ninja
+
+build/dev/build.ninja: CMakePresets.json
 	cmake --preset dev
 
 build: configure

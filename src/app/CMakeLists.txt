@@ -208,7 +208,9 @@ qt_add_resources(emerick_app example_scripts
         ${PROJECT_SOURCE_DIR}/scripts/examples/rename-from-list.lua)
 file(GLOB dexed_cartridges ${dexed_cartridges_SOURCE_DIR}/*.syx)
 qt_add_resources(emerick_app dexed_cartridges PREFIX /dexed BASE ${dexed_cartridges_SOURCE_DIR} FILES ${dexed_cartridges})
-target_compile_definitions(emerick_app PRIVATE EMERICK_VERSION="${PROJECT_VERSION}" SOL_PRINT_ERRORS=0)
+target_compile_definitions(emerick_app PRIVATE SOL_PRINT_ERRORS=0)
+# We define the version on one file, so a release bump recompiles that file alone.
+set_source_files_properties(core_actions.cpp PROPERTIES COMPILE_DEFINITIONS EMERICK_VERSION="${PROJECT_VERSION}")
 target_link_libraries(emerick_app
     PRIVATE lua54 sol2::sol2 tree_sitter_lua PkgConfig::SNDFILE libremidi Qt6::GuiPrivate emerick_sampler_params miniz
     PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::HttpServer emerick_core emerick_model emerick_engine

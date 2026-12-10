@@ -253,6 +253,20 @@ TEST_CASE("a bank with its configs in a subfolder installs whole from a zip and 
     CHECK(entries(rig.folder()).empty());
 }
 
+TEST_CASE("a bank with its models beside one config folder installs whole and reads its readme as terms") {
+    VoiceRig rig;
+    const Json voice =
+        rig.import(rig.zip("bare.zip", {{"bare-v1/readme.txt", "sing freely"},
+                                        {"bare-v1/acoustic.onnx", "model"},
+                                        {"bare-v1/configs/character.yaml", "name: Bare\n"},
+                                        {"bare-v1/configs/dsconfig.yaml", "acoustic: ../acoustic.onnx\n"}}));
+    const std::filesystem::path bank = rig.folder() / "bare";
+    CHECK(voice.at("folder") == bank.string());
+    CHECK(voice.at("terms") == "sing freely");
+    CHECK(std::filesystem::exists(bank / "acoustic.onnx"));
+    CHECK(rig.voices->find("bare").folder == bank / "configs");
+}
+
 TEST_CASE("a bank with two subfolders that hold a dsconfig.yaml is refused and both are named") {
     VoiceRig rig;
     CHECK_THROWS_WITH(rig.import(rig.zip("twins.zip", {{"twins/alpha/dsconfig.yaml", "x"},

@@ -8,7 +8,6 @@
 #include <array>
 #include <cstdint>
 #include <fstream>
-#include <iterator>
 #include <ranges>
 #include <string_view>
 #include <system_error>
@@ -57,6 +56,19 @@ bool holdsOto(const std::filesystem::path& folder, int depth) {
            (depth > 0 && std::ranges::any_of(entries(folder), [depth](const std::filesystem::path& entry) {
                 return isFolder(entry) && holdsOto(entry, depth - 1);
             }));
+}
+
+bool isBankFile(const std::filesystem::path& entry) {
+    return isFile(entry) && !entry.filename().string().starts_with('.');
+}
+
+std::optional<std::filesystem::path> findReadme(const std::filesystem::path& folder) {
+    const std::vector<std::filesystem::path> files = entries(folder);
+    const auto readme = std::ranges::find_if(files, [](const std::filesystem::path& file) {
+        return isFile(file) &&
+               QString::fromStdString(file.filename().string()).startsWith("readme", Qt::CaseInsensitive);
+    });
+    return readme == files.end() ? std::nullopt : std::optional{*readme};
 }
 
 bool isWrapper(const std::filesystem::path& entry) {
@@ -183,17 +195,13 @@ std::optional<Voice> readVoice(const std::filesystem::path& bank) {
     const auto read = [&](const QString& key) {
         return field(yaml, key, ':').or_else([&] { return field(txt, key, '='); });
     };
-    const std::vector<std::filesystem::path> files = entries(folder);
-    const auto readme = std::ranges::find_if(files, [](const std::filesystem::path& file) {
-        return isFile(file) &&
-               QString::fromStdString(file.filename().string()).startsWith("readme", Qt::CaseInsensitive);
-    });
+    const std::optional<std::filesystem::path> readme = findReadme(folder).or_else([&] { return findReadme(bank); });
     return Voice{.kind = kind,
                  .id = bank.filename().string(),
                  .name = read("name").value_or(bank.filename().string()),
                  .author = read("author").value_or(""),
                  .image = read("image").value_or(""),
-                 .terms = readme == files.end() ? "" : readText(*readme).value_or(QString{}).toStdString(),
+                 .terms = readme ? readText(*readme).value_or(QString{}).toStdString() : "",
                  .folder = folder,
                  .bank = bank,
                  .vocoder = kind == VoiceKind::DiffSinger
@@ -201,7 +209,15 @@ std::optional<Voice> readVoice(const std::filesystem::path& bank) {
                                 : ""};
 }
 
-std::filesystem::path findVoiceRoot(const std::filesystem::path& folder) { return findRoot(folder, kRootFiles); }
+std::filesystem::path findVoiceRoot(const std::filesystem::path& folder) {
+    std::filesystem::path root = findRoot(folder, kRootFiles);
+    // We keep the files beside a DiffSinger config folder, because its configs name models by paths that leave it.
+    if (root != folder && isFile(root / "dsconfig.yaml") &&
+        std::ranges::any_of(entries(root.parent_path()), isBankFile)) {
+        return root.parent_path();
+    }
+    return root;
+}
 
 std::filesystem::path findVocoderRoot(const std::filesystem::path& folder) {
     std::filesystem::path root = findRoot(folder, std::array<std::string_view, 1>{kVocoderFile});

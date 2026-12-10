@@ -277,6 +277,7 @@ Voices::Installation Voices::place(const Voice& staged, bool replace) {
     if (std::filesystem::exists(target, failed)) {
         if (!replace) {
             if (sameFiles(staged.bank, target)) {
+                rescan();
                 return {.id = id, .unchanged = true};
             }
             throw AppError("a voice " + id + " is installed already; pass replace: true to replace it");

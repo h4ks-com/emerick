@@ -77,8 +77,8 @@ const SongPart* findSongPart(const Song& song, std::string_view idOrName);
 const SongPart* songPartAt(const Song& song, Ticks tick);
 const SongParam* findSongParam(const Song& song, std::string_view idOrName);
 PartChange songPartChange(const SongPart& part, PartSync sync);
-// The change a game event makes while playing plays, as model::moveForEvent decides it: none when no trigger matches,
-// or when the event leads to the part that plays while settled, with no other change waiting.
+// The change a game event makes while the part playing plays, as model::moveForEvent decides it: none when no trigger
+// matches, or when the event leads to the part that plays while settled, with no other change waiting.
 std::optional<PartChange> songEventChange(const Song& song, std::string_view event, const SongPart* playing,
                                           bool settled);
 

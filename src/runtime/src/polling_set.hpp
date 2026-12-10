@@ -10,11 +10,11 @@
 namespace emerick::engine {
 
 // We hold members weakly, so each member's owners decide how long its worker thread polls it. A set without a thread
-// polls only when its owner calls pollAll.
+// polls only when its owner calls pollAll, on the one thread that also adds to it, so it takes no lock.
 template <class T>
 class PollingSet {
 public:
-    PollingSet(std::chrono::microseconds period, bool threaded) {
+    PollingSet(std::chrono::microseconds period, bool threaded) : threaded_(threaded) {
         if (threaded) {
             thread_ = std::jthread([this, period](const std::stop_token& stop) {
                 while (!stop.stop_requested()) {
@@ -26,12 +26,12 @@ public:
     }
 
     void add(const std::shared_ptr<T>& member) {
-        const std::scoped_lock lock(mutex_);
+        const std::unique_lock lock = locked();
         members_.push_back(member);
     }
 
     void pollAll() {
-        const std::scoped_lock lock(mutex_);
+        const std::unique_lock lock = locked();
         std::erase_if(members_, [](const std::weak_ptr<T>& member) {
             const std::shared_ptr<T> alive = member.lock();
             if (alive) {
@@ -42,6 +42,11 @@ public:
     }
 
 private:
+    std::unique_lock<std::mutex> locked() {
+        return threaded_ ? std::unique_lock(mutex_) : std::unique_lock<std::mutex>();
+    }
+
+    bool threaded_;
     std::mutex mutex_;
     std::vector<std::weak_ptr<T>> members_;
     std::jthread thread_;

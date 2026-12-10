@@ -391,6 +391,7 @@ BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout&
         if (const std::size_t channels = mixChannels(track, state); channels > 0) {
             state.outputMeter = meter(outputMeters_, track.id, channels);
             state.mix.assign(channels, std::vector<float>(static_cast<std::size_t>(layout.maxFrames)));
+            state.declick.samples.assign(static_cast<std::size_t>(kDeclickFrames) * channels, 0.0F);
             state.outputGains = std::views::iota(std::size_t{0}, channels) |
                                 std::views::transform(
                                     [&](std::size_t channel) { return outputGain(state, channel, snapshot.panLaw); }) |

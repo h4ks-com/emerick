@@ -1,11 +1,15 @@
 #include "emerick/engine/player.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <ranges>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
+#include "clock.hpp"
+#include "denormals.hpp"
 #include "emerick/engine/audio_backend.hpp"
 #include "emerick/engine/engine.hpp"
 #include "emerick/engine/midi_backend.hpp"
@@ -15,16 +19,59 @@ namespace emerick::engine {
 namespace {
 
 constexpr const char* kDevice = "player";
-// Faders and lanes ramp to the values at the part's start while stopped, as in the app's offline renders, so the part
-// starts at its levels with no ramp heard.
-constexpr Frames kSettleFrames = 16 * Player::kBlockFrames;
+constexpr std::size_t kChannels = 2;
 
 }  // namespace
+
+// Runs the engine's callback only when render asks, into channel buffers it sizes once when the stream opens.
+class PlayerBackend final : public AudioBackend {
+public:
+    [[nodiscard]] std::vector<AudioDeviceInfo> devices() override {
+        return {{.id = kDevice, .name = "Player", .inputChannels = 0, .outputChannels = static_cast<int>(kChannels)}};
+    }
+
+    StreamLayout open(const StreamRequest& request, AudioCallback callback) override {
+        layout_ = concatenateDevices(devices(), request);
+        callback_ = std::move(callback);
+        for (std::vector<float>& channel : channels_) {
+            channel.assign(static_cast<std::size_t>(layout_.maxFrames), 0.0F);
+        }
+        return layout_;
+    }
+
+    void close() override { callback_ = nullptr; }
+
+    // Realtime once the stream is open: it neither allocates nor locks.
+    void render(std::span<float> interleaved) {
+        const FlushedDenormals flushed;
+        const std::array<float*, kChannels> outputs{channels_[0].data(), channels_[1].data()};
+        const auto frames = static_cast<Frames>(interleaved.size() / kChannels);
+        std::ranges::fill(interleaved, 0.0F);
+        for (Frames done = 0; done < frames && callback_;) {
+            const Frames block = std::min(frames - done, layout_.maxFrames);
+            callback_({block, framesToNs(processed_, layout_.sampleRate), {}, outputs});
+            for (Frames frame = 0; frame < block; ++frame) {
+                for (std::size_t channel = 0; channel < kChannels; ++channel) {
+                    interleaved[(static_cast<std::size_t>(done + frame) * kChannels) + channel] =
+                        channels_[channel][static_cast<std::size_t>(frame)];
+                }
+            }
+            processed_ += block;
+            done += block;
+        }
+    }
+
+private:
+    StreamLayout layout_;
+    AudioCallback callback_;
+    std::array<std::vector<float>, kChannels> channels_;
+    Frames processed_ = 0;
+};
 
 Player::Player(Song song) : song_(std::move(song)) {
     auto files = std::make_unique<MemorySoundFiles>();
     files_ = files.get();
-    auto backend = std::make_unique<OfflineBackend>(std::vector<AudioDeviceInfo>{{kDevice, "Player", 0, 2}});
+    auto backend = std::make_unique<PlayerBackend>();
     backend_ = backend.get();
     engine_ = std::make_unique<Engine>(
         std::move(backend),
@@ -42,12 +89,14 @@ void Player::setAudio(const std::string& file, DecodedSound sound) {
     if (!std::ranges::contains(songAudioFiles(song_), file)) {
         throw std::invalid_argument("the song names no audio file " + file);
     }
+    if (files_->holds(file)) {
+        throw std::logic_error("the audio of " + file + " was already given; give each file once");
+    }
     if (sound.sampleRate != song_.sampleRate) {
         throw std::invalid_argument("audio " + file + " is at " + std::to_string(sound.sampleRate) +
                                     " Hz and the song plays at " + std::to_string(song_.sampleRate) + " Hz");
     }
     files_->add(file, std::move(sound));
-    built_ = false;
 }
 
 void Player::ensureSession() {
@@ -78,8 +127,8 @@ void Player::play(std::string_view part) {
         engine_->stop();
     }
     engine_->changePart(songPartChange(*found, PartSync::now));
-    backend_->process(kSettleFrames);
-    backend_->takeOutputs();
+    std::vector<float> settle(static_cast<std::size_t>(kSettleBlocks * kBlockFrames) * kChannels);
+    backend_->render(settle);
     engine_->play();
 }
 
@@ -105,22 +154,19 @@ void Player::setParam(std::string_view idOrName, double value) {
     if (param == nullptr) {
         throw std::invalid_argument("the song has no game parameter " + std::string(idOrName));
     }
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("give game parameter " + std::string(idOrName) + " a finite value");
+    }
     engine_->setGameParam(param->id, static_cast<float>(std::clamp(value, param->minimum, param->maximum)));
 }
 
 void Player::setSeed(std::uint64_t seed) { engine_->setFollowSeed(seed); }
 
 void Player::render(std::span<float> out) {
-    std::ranges::fill(out, 0.0F);
-    if (!built_) {
-        return;
-    }
-    backend_->process(static_cast<Frames>(out.size() / 2));
-    const std::vector<std::vector<float>> channels = backend_->takeOutputs();
-    for (std::size_t channel = 0; channel < std::min<std::size_t>(channels.size(), 2); ++channel) {
-        for (std::size_t frame = 0; frame < channels[channel].size() && frame < out.size() / 2; ++frame) {
-            out[(frame * 2) + channel] = channels[channel][frame];
-        }
+    if (built_) {
+        backend_->render(out);
+    } else {
+        std::ranges::fill(out, 0.0F);
     }
 }
 

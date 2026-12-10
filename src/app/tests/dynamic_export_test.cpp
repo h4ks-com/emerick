@@ -68,7 +68,8 @@ struct Fixture {
     std::string gain;
 };
 
-// Lead plays through the test gain plugin, which freezes, and a live Utility a game lane turns; Pad sends to a bus.
+// Lead plays through the test gain plugin, which freezes, and a live Utility a game lane turns; Pad sends to a bus;
+// Echo plays a short burst at Calm's start, whose echo comes 0.75 seconds after Calm's end, past a silent stretch.
 Fixture addFixture(const ExportRig& rig) {
     for (const auto& [name, bar, role] : {std::tuple{"Calm", 1, "loop"}, {"Fill", 3, "fill"}, {"Fight", 5, "loop"}}) {
         rig.run("marker.add", {{"at", barAt(bar)}, {"length", 3840}, {"name", name}, {"role", role}});
@@ -96,6 +97,12 @@ Fixture addFixture(const ExportRig& rig) {
     addClip(rig, pad, "padFight", 5, sine(165, 0.3F));
     const std::string bus = rig.run("track.addBus", {{"name", "Room"}}).at("id");
     rig.run("send.add", {{"track", pad}, {"bus", bus}, {"db", -6.0}});
+
+    const std::string echo = rig.run("track.addAudio", {{"name", "Echo"}}).at("id");
+    std::vector<float> burst = sine(220, 0.8F);
+    burst.resize(kBarFrames / 8);
+    addClip(rig, echo, "burst", 1, burst);
+    rig.run("insert.add", {{"track", echo}, {"plugin", "org.emerick.test.echo"}});
     return {.lead = lead, .gain = gain};
 }
 
@@ -175,7 +182,7 @@ TEST_CASE("the player plays an exported song as dynamic.simulate plays the proje
     addFixture(rig);
     const std::filesystem::path folder = rig.path("export");
     const Json exported = rig.run("dynamic.export", {{"folder", folder.string()}});
-    CHECK(exported.at("files") == 5);
+    CHECK(exported.at("files") == 6);
 
     const std::filesystem::path simulated = rig.path("simulated.wav");
     constexpr double kSeconds = 12;
@@ -201,9 +208,10 @@ TEST_CASE("the player plays an exported song as dynamic.simulate plays the proje
 
     // A 24-bit file is off by at most half a step, 2^-24, and libsndfile reads it back scaled by 2^23 / (2^23 - 1),
     // another 2^-23 of the sample, so each frozen sample is off by at most 3 * 2^-24 times its clip gain. Lead's clip
-    // gain is 2 and its Utility raises it by up to 6 dB, and Pad's error reaches the master directly and through the
-    // send, so the mix is off by at most 18 * 2^-24, and we allow as much again for float rounding in the mix.
-    constexpr float kTolerance = 36.0F / (1 << 24);
+    // gain is 2 and its Utility raises it by up to 6 dB, Pad's error reaches the master directly and through the send,
+    // and Echo's reaches it once, so the mix is off by at most 21 * 2^-24, and we allow as much again for float
+    // rounding in the mix.
+    constexpr float kTolerance = 42.0F / (1 << 24);
     REQUIRE(played.size() == expected.size());
     float worst = 0.0F;
     std::size_t worstAt = 0;
@@ -228,4 +236,5 @@ TEST_CASE("dynamic.export refuses a game lane on an insert it freezes and names 
 
     CHECK_THROWS_WITH(rig.run("dynamic.export", {{"folder", rig.path("export").string()}}),
                       Catch::Matchers::ContainsSubstring("the game lane " + fixture.gain + ".Gain on track Lead"));
+    CHECK_FALSE(std::filesystem::exists(rig.path("export")));
 }

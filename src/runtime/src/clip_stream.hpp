@@ -42,6 +42,8 @@ public:
                Frames maxBlock);
 
     [[nodiscard]] int channels() const { return channels_; }
+    // The most frames one read returns.
+    [[nodiscard]] Frames maxFrames() const { return static_cast<Frames>(scratch_.size()) / channels_; }
     // True once the reader filled the ring after the last seek and after the last read that took data from it.
     [[nodiscard]] bool buffered() const;
 

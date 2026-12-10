@@ -1,7 +1,6 @@
 #include "emerick/engine/audio_backend.hpp"
 
 #include <algorithm>
-#include <cfenv>
 #include <cmath>
 #include <ranges>
 #include <stdexcept>
@@ -13,23 +12,6 @@
 namespace emerick::engine {
 
 namespace {
-
-// Flushes denormals on this thread while it lives, then puts the floating point mode back.
-class FlushedDenormals {
-public:
-    FlushedDenormals() {
-        std::fegetenv(&saved_);
-        flushDenormalsToZero();
-    }
-    ~FlushedDenormals() { std::fesetenv(&saved_); }
-    FlushedDenormals(const FlushedDenormals&) = delete;
-    FlushedDenormals& operator=(const FlushedDenormals&) = delete;
-    FlushedDenormals(FlushedDenormals&&) = delete;
-    FlushedDenormals& operator=(FlushedDenormals&&) = delete;
-
-private:
-    std::fenv_t saved_{};
-};
 
 const DeviceChannels* findDevice(const StreamLayout& layout, std::string_view deviceId) {
     const auto found = std::ranges::find(layout.devices, deviceId, &DeviceChannels::id);

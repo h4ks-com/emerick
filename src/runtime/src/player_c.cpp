@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <new>
 #include <nlohmann/json.hpp>
@@ -43,6 +44,17 @@ int guarded(std::string& error, const Call& call) noexcept {
     return kFailed;
 }
 
+template <class Call>
+int guarded(EmerickPlayer* player, const Call& call) noexcept {
+    return player == nullptr ? kFailed : guarded(player->error, call);
+}
+
+void checkSize(std::size_t frames, std::size_t channels) {
+    if (frames > std::numeric_limits<std::size_t>::max() / channels) {
+        throw std::invalid_argument("give fewer frames than fit in memory");
+    }
+}
+
 const char* partId(const emerick::engine::SongPart* part) { return part == nullptr ? nullptr : part->id.c_str(); }
 
 }  // namespace
@@ -72,20 +84,23 @@ EmerickPlayer* emerick_player_create(const char* manifest_json, char* error, siz
 
 void emerick_player_destroy(EmerickPlayer* player) { const std::unique_ptr<EmerickPlayer> owned(player); }
 
-double emerick_player_sample_rate(const EmerickPlayer* player) { return player->player->song().sampleRate; }
+double emerick_player_sample_rate(const EmerickPlayer* player) {
+    return player == nullptr ? 0.0 : player->player->song().sampleRate;
+}
 
-size_t emerick_player_audio_count(const EmerickPlayer* player) { return player->audio.size(); }
+size_t emerick_player_audio_count(const EmerickPlayer* player) { return player == nullptr ? 0 : player->audio.size(); }
 
 const char* emerick_player_audio_name(const EmerickPlayer* player, size_t index) {
-    return index < player->audio.size() ? player->audio[index].c_str() : nullptr;
+    return player != nullptr && index < player->audio.size() ? player->audio[index].c_str() : nullptr;
 }
 
 int emerick_player_set_audio(EmerickPlayer* player, const char* name, const float* samples, size_t frames, int channels,
                              double sample_rate) {
-    return guarded(player->error, [&] {
+    return guarded(player, [&] {
         if (name == nullptr || (samples == nullptr && frames > 0) || channels <= 0) {
             throw std::invalid_argument("give a name, the samples and a channel count above 0");
         }
+        checkSize(frames, static_cast<std::size_t>(channels));
         const std::span<const float> source(samples, frames * static_cast<std::size_t>(channels));
         player->player->setAudio(
             name, {.samples = {source.begin(), source.end()}, .channels = channels, .sampleRate = sample_rate});
@@ -94,52 +109,61 @@ int emerick_player_set_audio(EmerickPlayer* player, const char* name, const floa
 }
 
 int emerick_player_play(EmerickPlayer* player, const char* part) {
-    return guarded(player->error, [&] {
+    return guarded(player, [&] {
         player->player->play(part == nullptr ? "" : part);
         return 0;
     });
 }
 
 int emerick_player_stop(EmerickPlayer* player) {
-    return guarded(player->error, [&] {
+    return guarded(player, [&] {
         player->player->stop();
         return 0;
     });
 }
 
 int emerick_player_event(EmerickPlayer* player, const char* event) {
-    return guarded(player->error, [&] { return player->player->event(event == nullptr ? "" : event) ? 1 : 0; });
+    return guarded(player, [&] { return player->player->event(event == nullptr ? "" : event) ? 1 : 0; });
 }
 
 int emerick_player_set_param(EmerickPlayer* player, const char* param, double value) {
-    return guarded(player->error, [&] {
+    return guarded(player, [&] {
         player->player->setParam(param == nullptr ? "" : param, value);
         return 0;
     });
 }
 
 void emerick_player_set_seed(EmerickPlayer* player, uint64_t seed) {
-    guarded(player->error, [&] {
+    guarded(player, [&] {
         player->player->setSeed(seed);
         return 0;
     });
 }
 
 int emerick_player_render(EmerickPlayer* player, float* out, size_t frames) {
-    return guarded(player->error, [&] {
+    return guarded(player, [&] {
         if (out == nullptr && frames > 0) {
             throw std::invalid_argument("give a buffer for the frames");
         }
+        checkSize(frames, 2);
         player->player->render(std::span(out, frames * 2));
         return 0;
     });
 }
 
-int emerick_player_playing(const EmerickPlayer* player) { return player->player->playing() ? 1 : 0; }
+int emerick_player_playing(const EmerickPlayer* player) {
+    return player != nullptr && player->player->playing() ? 1 : 0;
+}
 
-const char* emerick_player_playing_part(const EmerickPlayer* player) { return partId(player->player->playingPart()); }
+const char* emerick_player_playing_part(const EmerickPlayer* player) {
+    return player == nullptr ? nullptr : partId(player->player->playingPart());
+}
 
-const char* emerick_player_queued_part(const EmerickPlayer* player) { return partId(player->player->queuedPart()); }
+const char* emerick_player_queued_part(const EmerickPlayer* player) {
+    return player == nullptr ? nullptr : partId(player->player->queuedPart());
+}
 
-const char* emerick_player_last_error(const EmerickPlayer* player) { return player->error.c_str(); }
+const char* emerick_player_last_error(const EmerickPlayer* player) {
+    return player == nullptr ? nullptr : player->error.c_str();
+}
 }

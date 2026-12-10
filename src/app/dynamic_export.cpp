@@ -9,6 +9,7 @@
 #include <optional>
 #include <ranges>
 #include <set>
+#include <stdexcept>
 #include <stop_token>
 #include <string>
 #include <utility>
@@ -29,6 +30,8 @@ namespace {
 // A 24-bit file rounds anything below half its step to zero, so a tail ends at its last sample above that.
 constexpr float kSilence = 1.0F / (1 << 24);
 constexpr double kMaxTailSeconds = 30.0;
+// A delay can fall silent between its echoes, so a tail ends only after this long without a sound.
+constexpr double kQuietSeconds = 2.0;
 
 bool builtIn(const model::Insert& insert) { return !insert.plugin && engine::findEffect(insert.type) != nullptr; }
 
@@ -138,7 +141,7 @@ struct PartAudio {
     engine::Frames frames = 0;
 };
 
-// Renders the part from its start, stops at its end and lets every track ring until all are silent.
+// Renders the part from its start, stops at its end and lets every track ring until all stay silent for kQuietSeconds.
 PartAudio renderPart(ProjectController& controller, const Registry& registry, const model::Document& freeze,
                      const engine::Session& session, const model::Marker& part, std::vector<Frozen>& frozen) {
     const double rate = controller.sampleRate();
@@ -160,10 +163,11 @@ PartAudio renderPart(ProjectController& controller, const Registry& registry, co
         }
         return OfflineRender::kNoCue;
     });
+    const auto quiet = static_cast<engine::Frames>(std::llround(kQuietSeconds * rate));
+    engine::Frames heard = 0;
     std::stop_source stop;
     const auto sink = [&](std::vector<std::vector<float>> chunk) {
         const auto length = static_cast<engine::Frames>(chunk.front().size());
-        bool sounds = false;
         for (std::size_t index = 0; index < frozen.size(); ++index) {
             for (const std::size_t channel : {2 * index, (2 * index) + 1}) {
                 for (engine::Frames frame = 0; frame < length; ++frame) {
@@ -171,14 +175,14 @@ PartAudio renderPart(ProjectController& controller, const Registry& registry, co
                     frozen[index].peak = std::max(frozen[index].peak, level);
                     if (level >= kSilence * std::max(frozen[index].peak, 1.0F)) {
                         frozen[index].lastSound = std::max(frozen[index].lastSound, result.frames + frame);
-                        sounds = sounds || result.frames + frame >= partFrames;
+                        heard = std::max(heard, result.frames + frame + 1);
                     }
                 }
             }
         }
         result.audio.append(chunk);
         result.frames += length;
-        if (result.frames > partFrames && !sounds) {
+        if (result.frames >= std::max(heard, partFrames) + quiet) {
             stop.request_stop();
         }
     };
@@ -196,50 +200,69 @@ std::string fileName(const std::string& trackId, const model::Marker& part) {
     return trackId + "-" + part.id.value + ".flac";
 }
 
-// Writes each sounding track of the part to its file and adds its clip to the track's clips.
-void writePart(const std::filesystem::path& folder, const PartAudio& part, const model::Marker& marker,
-               const std::vector<Frozen>& frozen, double rate, std::vector<std::vector<engine::AudioClip>>& clips) {
-    struct Out {
-        std::optional<AudioWriter> writer;
-        engine::Frames frames = 0;
-        float scale = 1.0F;
-    };
-    std::vector<Out> outs(frozen.size());
+struct RenderedPart {
+    PartAudio audio;
+    // By frozen track, the clip of each track that sounds in the part.
+    std::vector<std::optional<engine::AudioClip>> clips;
+};
+
+std::vector<std::optional<engine::AudioClip>> partClips(const PartAudio& part, const model::Marker& marker,
+                                                        const std::vector<Frozen>& frozen) {
+    std::vector<std::optional<engine::AudioClip>> clips(frozen.size());
     for (std::size_t index = 0; index < frozen.size(); ++index) {
         if (frozen[index].lastSound < 0) {
             continue;
         }
-        Out& out = outs[index];
-        out.frames = std::max(frozen[index].lastSound + 1, part.frames);
-        out.scale = scaleFor(frozen[index].peak);
-        const std::string name = fileName(frozen[index].trackId, marker);
-        out.writer.emplace(folder / name, 2, rate, AudioEncoding{.format = AudioFormat::Flac});
-        engine::AudioClip& clip = clips[index].emplace_back();
-        clip.path = name;
+        engine::AudioClip& clip = clips[index].emplace();
+        clip.path = fileName(frozen[index].trackId, marker);
         clip.start = marker.at;
         clip.length = marker.length;
-        clip.gain = out.scale;
-        clip.tail = out.frames - part.frames;
+        clip.gain = scaleFor(frozen[index].peak);
+        clip.tail = std::max(frozen[index].lastSound + 1, part.frames) - part.frames;
+    }
+    return clips;
+}
+
+// Writes each sounding track of the part to its clip's file, divided by the clip's gain.
+void writePart(const std::filesystem::path& folder, const RenderedPart& part, double rate) {
+    std::vector<std::optional<AudioWriter>> writers(part.clips.size());
+    for (std::size_t index = 0; index < part.clips.size(); ++index) {
+        if (const std::optional<engine::AudioClip>& clip = part.clips[index]) {
+            writers[index].emplace(folder / clip->path, 2, rate, AudioEncoding{.format = AudioFormat::Flac});
+        }
     }
     engine::Frames done = 0;
-    part.audio.replay([&](std::span<const std::vector<float>> chunk) {
+    part.audio.audio.replay([&](std::span<const std::vector<float>> chunk) {
         const auto length = static_cast<engine::Frames>(chunk.front().size());
-        for (std::size_t index = 0; index < frozen.size(); ++index) {
-            Out& out = outs[index];
-            const engine::Frames take = std::clamp<engine::Frames>(out.frames - done, 0, length);
-            if (!out.writer || take == 0) {
+        for (std::size_t index = 0; index < part.clips.size(); ++index) {
+            const std::optional<engine::AudioClip>& clip = part.clips[index];
+            std::optional<AudioWriter>& writer = writers[index];
+            if (!clip || !writer) {
+                continue;
+            }
+            const engine::Frames take = std::clamp<engine::Frames>(part.audio.frames + clip->tail - done, 0, length);
+            if (take == 0) {
                 continue;
             }
             std::vector<std::vector<float>> pair;
             for (const std::size_t channel : {2 * index, (2 * index) + 1}) {
                 pair.push_back(chunk[channel] | std::views::take(take) |
-                               std::views::transform([&](float sample) { return sample / out.scale; }) |
+                               std::views::transform([&](float sample) { return sample / clip->gain; }) |
                                std::ranges::to<std::vector>());
             }
-            out.writer->write(pair);
+            writer->write(pair);
         }
         done += length;
     });
+}
+
+// We read the manifest back as the player will, so a song the player refuses fails the export before we write a file.
+void checkPlayable(const engine::Song& song) {
+    try {
+        engine::parseSong(engine::songJson(song));
+    } catch (const std::invalid_argument& failure) {
+        throw AppError(std::format("cannot export: {}", failure.what()));
+    }
 }
 
 engine::SongPart songPart(const model::Marker& part) {
@@ -305,12 +328,19 @@ Json exportDynamicSong(ProjectController& controller, const Registry& registry, 
         }
     }
     const engine::Session freezing = freezeSession(toSession(freeze, registry, controller.folder()), frozen);
-    std::filesystem::create_directories(folder);
     std::vector<std::vector<engine::AudioClip>> clips(frozen.size());
     const std::vector<const model::Marker*> parts = model::parts(live);
+    std::vector<RenderedPart> rendered;
     for (const model::Marker* part : parts) {
-        const PartAudio audio = renderPart(controller, registry, freeze, freezing, *part, frozen);
-        writePart(folder, audio, *part, frozen, rate, clips);
+        PartAudio audio = renderPart(controller, registry, freeze, freezing, *part, frozen);
+        std::vector<std::optional<engine::AudioClip>> sounding = partClips(audio, *part, frozen);
+        const RenderedPart& done =
+            rendered.emplace_back(RenderedPart{.audio = std::move(audio), .clips = std::move(sounding)});
+        for (std::size_t index = 0; index < frozen.size(); ++index) {
+            if (const std::optional<engine::AudioClip>& clip = done.clips[index]) {
+                clips[index].push_back(*clip);
+            }
+        }
     }
     engine::Song song{.sampleRate = rate,
                       .tempo = live.tempo,
@@ -337,6 +367,11 @@ Json exportDynamicSong(ProjectController& controller, const Registry& registry, 
         song.tracks.push_back(songTrack(track, *source,
                                         std::cmp_less(index, frozen.size()) ? clips[static_cast<std::size_t>(index)]
                                                                             : std::vector<engine::AudioClip>{}));
+    }
+    checkPlayable(song);
+    std::filesystem::create_directories(folder);
+    for (const RenderedPart& part : rendered) {
+        writePart(folder, part, rate);
     }
     const std::filesystem::path manifest = folder / "manifest.json";
     std::ofstream out(manifest);

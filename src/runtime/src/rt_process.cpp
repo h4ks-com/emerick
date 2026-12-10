@@ -150,6 +150,62 @@ LoopRange loopRange(const RealtimeState& state, const Snapshot& snapshot) {
     return {.start = snapshot.cycleStart, .end = snapshot.cycleEnd, .restart = snapshot.cycleRestart};
 }
 
+Frames solidStart(const ClipPlayback& clip) { return clip.start + clip.fadeIn; }
+
+Frames solidEnd(const ClipPlayback& clip) { return clip.start + clip.length - clip.fadeOut; }
+
+// A later clip silences earlier ones wherever it plays at full gain, so the newest take wins and fades crossfade.
+// ponytail: scans every later clip per frame of an overlap, an interval list if tracks stack hundreds of takes.
+bool covered(std::span<const ClipPlayback> later, Frames at) {
+    return std::ranges::any_of(
+        later, [at](const ClipPlayback& clip) { return at >= solidStart(clip) && at < solidEnd(clip); });
+}
+
+bool anyCovers(std::span<const ClipPlayback> later, Frames from, Frames to) {
+    return std::ranges::any_of(
+        later, [&](const ClipPlayback& clip) { return solidStart(clip) < to && solidEnd(clip) > from; });
+}
+
+// Keeps the frames each clip playback leaves before its end would have played next, from offset into the block on,
+// for playRingOuts to fade out.
+void declickLeftClips(Snapshot& snapshot, Frames frame, Frames offset) {
+    for (TrackState& track : snapshot.tracks) {
+        Declick& declick = track.declick;
+        bool started = false;
+        const std::size_t mixChannels = track.mix.size();
+        const std::span<const ClipPlayback> clips = track.clips;
+        for (std::size_t index = 0; index < clips.size(); ++index) {
+            const ClipPlayback& clip = clips[index];
+            const Frames local = frame - clip.start;
+            if (declick.samples.empty() || local <= 0 || local >= clip.length ||
+                covered(clips.subspan(index + 1), frame)) {
+                continue;
+            }
+            if (!std::exchange(started, true)) {
+                std::ranges::fill(declick.samples, 0.0F);
+                declick.played = 0;
+                declick.delay = offset;
+            }
+            const auto channels = static_cast<std::size_t>(clip.stream->channels());
+            const Frames frames = std::min(kDeclickFrames, clip.length - local);
+            for (Frames done = 0; done < frames;) {
+                const Frames count = std::min(frames - done, clip.stream->maxFrames());
+                const std::span<const float> samples = clip.stream->read(local + done, count, clip.preloads);
+                for (Frames at = 0; at < count; ++at) {
+                    const float gain = clip.gain * fadeGain(local + done + at, clip.length, clip.fadeIn, clip.fadeOut,
+                                                            clip.fadeInCurve, clip.fadeOutCurve);
+                    const auto source = static_cast<std::size_t>(at) * channels;
+                    const auto target = static_cast<std::size_t>(done + at) * mixChannels;
+                    for (std::size_t channel = 0; channel < mixChannels; ++channel) {
+                        declick.samples[target + channel] += samples[source + std::min(channel, channels - 1)] * gain;
+                    }
+                }
+                done += count;
+            }
+        }
+    }
+}
+
 // A preloaded clip waits at the preload's end, so its stream reads ahead from there while the preload plays.
 void jumpTo(RealtimeState& state, Snapshot& snapshot, Frames frame, std::span<const RestartMessage> restart,
             std::int64_t timestampNs) {
@@ -174,9 +230,12 @@ void jumpTo(RealtimeState& state, Snapshot& snapshot, Frames frame, std::span<co
     state.startPending = true;
 }
 
-void takePartJump(RealtimeState& state, Snapshot& snapshot, const PartJump& jump, std::int64_t timestampNs) {
+// The jump comes offset frames into the block.
+void takePartJump(RealtimeState& state, Snapshot& snapshot, const PartJump& jump, Frames offset,
+                  std::int64_t timestampNs) {
     state.partJump = std::exchange(state.partJumpAfter, std::nullopt);
     state.part = jump.part;
+    declickLeftClips(snapshot, state.frame, offset);
     jumpTo(state, snapshot, jump.part.start, {}, timestampNs);
 }
 
@@ -246,7 +305,7 @@ std::span<const FollowAction> followsOf(const Snapshot& snapshot, const PlayingP
 }
 
 // A part that reaches its end with no change waiting plays one of its follow actions, as a change at its end would.
-bool takeFollow(RealtimeState& state, Snapshot& snapshot, std::int64_t timestampNs) {
+bool takeFollow(RealtimeState& state, Snapshot& snapshot, Frames offset, std::int64_t timestampNs) {
     if (!state.part) {
         return false;
     }
@@ -257,19 +316,19 @@ bool takeFollow(RealtimeState& state, Snapshot& snapshot, std::int64_t timestamp
     schedulePart(state, snapshot,
                  {.part = action->to, .loops = action->loops, .via = action->via, .sync = PartSync::now}, timestampNs);
     if (const std::optional<PartJump> jump = state.partJump) {
-        takePartJump(state, snapshot, *jump, timestampNs);
+        takePartJump(state, snapshot, *jump, offset, timestampNs);
     }
     return true;
 }
 
 // A change that waits wins over a follow action.
 bool takePartMove(RealtimeState& state, Snapshot& snapshot, const std::optional<PartJump>& reachedJump,
-                  bool reachedFollow, std::int64_t timestampNs) {
+                  bool reachedFollow, Frames offset, std::int64_t timestampNs) {
     if (reachedJump) {
-        takePartJump(state, snapshot, *reachedJump, timestampNs);
+        takePartJump(state, snapshot, *reachedJump, offset, timestampNs);
         return true;
     }
-    return reachedFollow && takeFollow(state, snapshot, timestampNs);
+    return reachedFollow && takeFollow(state, snapshot, offset, timestampNs);
 }
 
 void startTransport(RealtimeState& state, Snapshot& snapshot, std::int64_t timestampNs) {
@@ -371,22 +430,6 @@ void apply(RealtimeState& state, Snapshot& snapshot, const Command& command, con
     }
 }
 
-Frames solidStart(const ClipPlayback& clip) { return clip.start + clip.fadeIn; }
-
-Frames solidEnd(const ClipPlayback& clip) { return clip.start + clip.length - clip.fadeOut; }
-
-// A later clip silences earlier ones wherever it plays at full gain, so the newest take wins and fades crossfade.
-// ponytail: scans every later clip per frame of an overlap, an interval list if tracks stack hundreds of takes.
-bool covered(std::span<const ClipPlayback> later, Frames at) {
-    return std::ranges::any_of(
-        later, [at](const ClipPlayback& clip) { return at >= solidStart(clip) && at < solidEnd(clip); });
-}
-
-bool anyCovers(std::span<const ClipPlayback> later, Frames from, Frames to) {
-    return std::ranges::any_of(
-        later, [&](const ClipPlayback& clip) { return solidStart(clip) < to && solidEnd(clip) > from; });
-}
-
 // With every slot ringing, the tail that has played longest, and so is quietest, gives way.
 void startRingOut(TrackState& track, const ClipPlayback& clip, Frames delay) {
     RingOut& slot = *std::ranges::max_element(track.ringOuts, {}, [](const RingOut& ring) {
@@ -465,6 +508,19 @@ void playRingOuts(Snapshot& snapshot, Frames blockFrames) {
                 ring = {};
             }
         }
+        Declick& declick = track.declick;
+        const Frames count = std::min(blockFrames - declick.delay, kDeclickFrames - declick.played);
+        for (Frames at = 0; plays && at < count; ++at) {
+            const Frames frame = declick.played + at;
+            const float gain = 1.0F - (static_cast<float>(frame) / static_cast<float>(kDeclickFrames));
+            const auto source = static_cast<std::size_t>(frame) * track.mix.size();
+            for (std::size_t channel = 0; channel < track.mix.size(); ++channel) {
+                track.mix[channel][static_cast<std::size_t>(declick.delay + at)] +=
+                    declick.samples[source + channel] * gain;
+            }
+        }
+        declick.played += count;
+        declick.delay = 0;
     }
 }
 
@@ -848,7 +904,7 @@ BlockTime playTransport(RealtimeState& state, Snapshot& snapshot, const AudioBlo
         offset += frames;
         state.frame += frames;
         const std::int64_t timestampNs = block.hostTimeNs + framesToNs(offset, snapshot.sampleRate);
-        if (!takePartMove(state, snapshot, frames == toPartJump ? jump : std::nullopt, frames == toFollow,
+        if (!takePartMove(state, snapshot, frames == toPartJump ? jump : std::nullopt, frames == toFollow, offset,
                           timestampNs)) {
             if (frames != toLoopEnd) {
                 continue;

@@ -9,8 +9,10 @@ extern "C" {
 #endif
 
 /* Plays a dynamic song that Emerick's dynamic.export wrote. Every call runs on the caller's thread, and one player takes
-   calls from one thread at a time. Calls that return int return 0 on success and -1 on an error, which
-   emerick_player_last_error describes until the next call. */
+   calls from one thread at a time. emerick_player_render neither allocates nor locks once emerick_player_play returned,
+   so it is safe in an audio callback; the other calls can allocate, so they belong between renders. Calls that return
+   int return 0 on success and -1 on an error, which emerick_player_last_error describes until the next call. A NULL
+   player makes them return -1, and the getters NULL or 0. */
 typedef struct EmerickPlayer EmerickPlayer; /* NOLINT(modernize-use-using): the header is C */
 
 /* Reads the manifest.json text. Returns NULL on an error and writes its message to error, cut to error_size bytes. */
@@ -21,7 +23,7 @@ double emerick_player_sample_rate(const EmerickPlayer* player);
 /* The audio files the manifest names, which each need their decoded audio before the song plays. */
 size_t emerick_player_audio_count(const EmerickPlayer* player);
 const char* emerick_player_audio_name(const EmerickPlayer* player, size_t index);
-/* Copies frames interleaved frames of channels channels, at the song's sample rate. */
+/* Copies frames interleaved frames of channels channels, at the song's sample rate. Each file takes its audio once. */
 int emerick_player_set_audio(EmerickPlayer* player, const char* name, const float* samples, size_t frames,
                              int channels, double sample_rate);
 

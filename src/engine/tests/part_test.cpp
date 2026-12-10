@@ -198,13 +198,19 @@ TEST_CASE("audio plays a part start right after the jump while the stream reads 
                            .parts = {{.range = {.start = 3 * kBeatTicks, .end = 4 * kBeatTicks}, .follows = {}}}});
     playOnceReadAhead(rig);
     rig.audio.process(kBlock);
+    const Frames left = rig.engine.position().frames;
     rig.engine.changePart({.part = {.start = 3 * kBeatTicks, .end = kBarTicks}, .sync = PartSync::now});
     const Frames jumped = rig.audio.processedFrames();
     rig.audio.process(4000);
 
+    // The clip the jump leaves fades out over the engine's 256 frame declick on top of the part's start.
+    constexpr Frames kDeclick = 256;
     const auto output = rig.audio.output("keyboard", 1);
     for (Frames after = 0; after < 4000; after += 97) {
+        const float fading = after < kDeclick ? static_cast<float>(left + after) * kRampStep *
+                                                    (1.0F - (static_cast<float>(after) / static_cast<float>(kDeclick)))
+                                              : 0.0F;
         CHECK(output[static_cast<std::size_t>(jumped + after)] ==
-              Approx(static_cast<float>(3 * kBeat + after) * kRampStep));
+              Approx((static_cast<float>(3 * kBeat + after) * kRampStep) + fading));
     }
 }

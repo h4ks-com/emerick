@@ -89,4 +89,16 @@ TEST_CASE("a manifest that names a part it lacks or another format is refused") 
     CHECK_THROWS_AS(parseSong(newer), std::invalid_argument);
 }
 
+TEST_CASE("a manifest with an odd meter denominator or an upside down game parameter range is refused") {
+    Song oddMeter = fullSong();
+    oddMeter.tempo.meter.denominator = 3;
+    CHECK_THROWS_AS(parseSong(songJson(oddMeter)), std::invalid_argument);
+    oddMeter.tempo.meter.denominator = 64;
+    CHECK_THROWS_AS(parseSong(songJson(oddMeter)), std::invalid_argument);
+
+    Song upsideDown = fullSong();
+    upsideDown.params.front().minimum = 3;
+    CHECK_THROWS_AS(parseSong(songJson(upsideDown)), std::invalid_argument);
+}
+
 }  // namespace emerick::engine

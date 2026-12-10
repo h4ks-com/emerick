@@ -2,6 +2,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -74,6 +75,29 @@ TEST_CASE("the player refuses to play before it has every audio file") {
     CHECK(emerick_player_play(player.get(), "calm") == -1);
     CHECK(std::string(emerick_player_last_error(player.get())) == "give the audio of fight.flac before playing");
     CHECK(emerick_player_set_audio(player.get(), "other.flac", nullptr, 0, 1, kRate) == -1);
+    const float sample = 0.0F;
+    CHECK(emerick_player_set_audio(player.get(), "calm.flac", &sample, 1, 1, kRate) == -1);
+    CHECK(std::string(emerick_player_last_error(player.get())).contains("already given"));
+}
+
+TEST_CASE("the C API refuses a null player, an oversized buffer and a parameter value that is not finite") {
+    CHECK(emerick_player_play(nullptr, "calm") == -1);
+    CHECK(emerick_player_render(nullptr, nullptr, 0) == -1);
+    CHECK(emerick_player_playing(nullptr) == 0);
+    CHECK(emerick_player_audio_count(nullptr) == 0);
+    CHECK(emerick_player_last_error(nullptr) == nullptr);
+
+    Song song = twoParts();
+    song.params = {{.id = "danger", .name = "Danger", .minimum = 0, .maximum = 1, .defaultValue = 0}};
+    const PlayerHandle player = created(song);
+    const float sample = 0.0F;
+    CHECK(emerick_player_set_audio(player.get(), "calm.flac", &sample, std::numeric_limits<std::size_t>::max(), 2,
+                                   kRate) == -1);
+    give(player.get(), "calm.flac", kBarFrames, 0.5F);
+    give(player.get(), "fight.flac", kBarFrames, 0.25F);
+    REQUIRE(emerick_player_play(player.get(), "calm") == 0);
+    CHECK(emerick_player_set_param(player.get(), "danger", std::numeric_limits<double>::quiet_NaN()) == -1);
+    CHECK(emerick_player_set_param(player.get(), "danger", 0.5) == 0);
 }
 
 TEST_CASE("the player plays a part, rings its clip's tail into the next loop and takes an event at the bar") {
@@ -97,6 +121,24 @@ TEST_CASE("the player plays a part, rings its clip's tail into the next loop and
     CHECK(left(second, boundary + kTail + 1) == Approx(0.25F));
     CHECK(std::string(emerick_player_playing_part(player.get())) == "fight");
     CHECK(emerick_player_queued_part(player.get()) == nullptr);
+}
+
+TEST_CASE("the player fades a clip out when a part change leaves it before its end") {
+    // The engine's declick length.
+    constexpr Frames kDeclick = 256;
+    Song song = twoParts();
+    song.parts[1].triggers.front().when = PartSync::now;
+    const PlayerHandle player = created(song);
+    give(player.get(), "calm.flac", kBarFrames + kTail, 0.5F);
+    give(player.get(), "fight.flac", kBarFrames, 0.25F);
+    REQUIRE(emerick_player_play(player.get(), "calm") == 0);
+    rendered(player.get(), kBarFrames / 2);
+
+    REQUIRE(emerick_player_event(player.get(), "danger") == 1);
+    const std::vector<float> after = rendered(player.get(), 2 * kDeclick);
+    CHECK(left(after, 0) == Approx(0.75F));
+    CHECK(left(after, kDeclick / 2) == Approx(0.5F));
+    CHECK(left(after, kDeclick + 1) == Approx(0.25F));
 }
 
 TEST_CASE("the C API reports a manifest it cannot read") {

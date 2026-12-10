@@ -308,13 +308,13 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
              "Write the dynamic song to folder for the runtime's headless player: manifest.json and a 24-bit FLAC for "
              "each part of each track that plays audio. Each file holds the track's signal up to and including its "
              "last plugin insert, instrument and MIDI rendered, from the part's start to its end and then on until "
-             "every track falls silent, so a reverb or delay rings out past a part jump or loop. The built-in inserts "
-             "after that point, the fader, pan, sends, buses and the master stay live in the manifest with their "
-             "params, and lanes on them keep their curves. Time lanes on the frozen inserts play into the audio. A "
-             "game lane on a frozen insert, a plugin on a bus, overlapping parts or a song without parts fail the "
-             "export with a message naming them. The player releases notes at each part's end, so a note held from "
-             "one part into the part it runs on into stops there, and a part change before a part's end cuts its "
-             "frozen audio without a ring out.",
+             "every track stays silent for 2 seconds, so a reverb or delay rings out past a part jump or loop. The "
+             "built-in inserts after that point, the fader, pan, sends, buses and the master stay live in the "
+             "manifest with their params, and lanes on them keep their curves. Time lanes on the frozen inserts play "
+             "into the audio. A game lane on a frozen insert, a plugin on a bus, overlapping parts or a song without "
+             "parts fail the export with a message naming them, before it writes any file. The player releases notes "
+             "at each part's end, so a note held from one part into the part it runs on into stops there, and a part "
+             "change before a part's end fades its frozen audio out over a few milliseconds without a ring out.",
          .aliases = {"export game music", "freeze dynamic song"},
          .keywords = {"parts", "runtime", "game", "manifest", "flac"},
          .category = "Parts",

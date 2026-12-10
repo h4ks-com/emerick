@@ -61,9 +61,10 @@ if(EMERICK_BUILD_TESTS)
     endforeach()
     target_compile_definitions(emerick_test_crash PRIVATE EMERICK_TEST_CRASH)
     target_compile_definitions(emerick_test_hang PRIVATE EMERICK_TEST_HANG)
-    # Test effects as CLAP bundles in their own folder: a gain, and a copy that delays its output and reports it.
+    # Test effects as CLAP bundles in their own folder: a gain, a copy that delays its output and reports it, and a
+    # copy that adds an echo.
     set(test_clap_effect_folder ${CMAKE_BINARY_DIR}/test-clap-effect)
-    foreach(variant gain late)
+    foreach(variant gain late echo)
         set(name emerick_test_clap_${variant})
         add_library(${name} MODULE tests/clap/gain_plugin_test.cpp)
         target_link_libraries(${name} PRIVATE clap)
@@ -74,6 +75,7 @@ if(EMERICK_BUILD_TESTS)
         endif()
     endforeach()
     target_compile_definitions(emerick_test_clap_late PRIVATE EMERICK_TEST_LATENCY)
+    target_compile_definitions(emerick_test_clap_echo PRIVATE EMERICK_TEST_ECHO)
     if(APPLE)
         set(test_sine_clap "$<TARGET_BUNDLE_DIR:emerick_test_sine>")
     else()
@@ -81,7 +83,7 @@ if(EMERICK_BUILD_TESTS)
     endif()
     add_library(emerick_test_clap INTERFACE)
     add_dependencies(emerick_test_clap emerick_test_sine emerick_test_crash emerick_test_hang emerick_test_clap_gain
-        emerick_test_clap_late emerick-plugin-scanner)
+        emerick_test_clap_late emerick_test_clap_echo emerick-plugin-scanner)
     target_compile_definitions(emerick_test_clap INTERFACE EMERICK_TEST_CLAP_FOLDER="${test_clap_folder}"
         EMERICK_TEST_CLAP_EFFECT_FOLDER="${test_clap_effect_folder}"
         EMERICK_TEST_SINE_CLAP="${test_sine_clap}" EMERICK_PLUGIN_SCANNER="$<TARGET_FILE:emerick-plugin-scanner>")

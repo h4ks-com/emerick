@@ -1,5 +1,6 @@
 // A tiny CLAP effect for the tests: it scales its stereo input by a Gain param its state saves.
 // Built with EMERICK_TEST_LATENCY, it also delays its output by kLatency frames and reports that latency.
+// Built with EMERICK_TEST_ECHO, it adds one echo at half level kEchoFrames later, so it rings on after its input stops.
 
 #include <clap/clap.h>
 
@@ -14,17 +15,30 @@ namespace {
 constexpr std::uint32_t kLatency = 480;
 constexpr const char* kId = "org.emerick.test.late";
 constexpr const char* kName = "Test Late";
+#elifdef EMERICK_TEST_ECHO
+constexpr std::uint32_t kLatency = 0;
+constexpr const char* kId = "org.emerick.test.echo";
+constexpr const char* kName = "Test Echo";
 #else
 constexpr std::uint32_t kLatency = 0;
 constexpr const char* kId = "org.emerick.test.gain";
 constexpr const char* kName = "Test Gain";
 #endif
 
+#ifdef EMERICK_TEST_ECHO
+constexpr std::uint32_t kEchoFrames = 132000;
+#else
+constexpr std::uint32_t kEchoFrames = 0;
+#endif
+constexpr float kEchoLevel = 0.5F;
+
 struct Gain {
     clap_plugin plugin{};
     double gain = 1.0;
     std::array<std::array<float, kLatency + 1>, 2> lines{};
     std::uint32_t write = 0;
+    std::array<std::array<float, std::max(kEchoFrames, 1U)>, 2> echoes{};
+    std::uint32_t echoAt = 0;
 };
 
 Gain& gainOf(const clap_plugin* plugin) { return *static_cast<Gain*>(plugin->plugin_data); }
@@ -49,9 +63,17 @@ clap_process_status process(const clap_plugin* plugin, const clap_process* proce
         for (std::size_t channel = 0; channel < 2; ++channel) {
             auto& line = effect.lines.at(channel);
             line.at(effect.write) = inputs[channel][frame] * static_cast<float>(effect.gain);
-            outputs[channel][frame] = line.at((effect.write + 1) % line.size());
+            float out = line.at((effect.write + 1) % line.size());
+            if constexpr (kEchoFrames > 0) {
+                float& delayed = effect.echoes.at(channel).at(effect.echoAt);
+                const float dry = out;
+                out = dry + (delayed * kEchoLevel);
+                delayed = dry;
+            }
+            outputs[channel][frame] = out;
         }
         effect.write = (effect.write + 1) % static_cast<std::uint32_t>(effect.lines[0].size());
+        effect.echoAt = (effect.echoAt + 1) % static_cast<std::uint32_t>(effect.echoes[0].size());
     }
     return CLAP_PROCESS_CONTINUE;
 }

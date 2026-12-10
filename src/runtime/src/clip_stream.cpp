@@ -34,6 +34,7 @@ std::optional<Preload> preloadClip(SoundFiles& files, const std::filesystem::pat
         return std::nullopt;
     }
     SoundReader& reader = **opened;
+    frames = std::clamp<Frames>(frames, 0, reader.frames() - sourceOffset - local);
     const auto channels = static_cast<std::size_t>(reader.channels());
     Preload preload{
         .start = local, .frames = 0, .samples = std::vector<float>(static_cast<std::size_t>(frames) * channels)};

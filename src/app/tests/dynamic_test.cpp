@@ -204,7 +204,9 @@ TEST_CASE("dynamic.simulate jumps at the exact frame of a now event and sends sa
     const float calm = sampleAt(mix, 0.5);
     REQUIRE(calm > 0.0F);
     CHECK(mix.at(kRushFrame - 1) == Approx(calm));
-    CHECK(mix.at(kRushFrame) == Approx(3 * calm));
+    // Calm fades out over 256 frames on top of Fight from the jump on, so the cut never clicks.
+    CHECK(mix.at(kRushFrame) == Approx(4 * calm));
+    CHECK(mix.at(kRushFrame + 256) == Approx(3 * calm));
     CHECK(sampleAt(mix, 4.0) == Approx(calm));
 }
 

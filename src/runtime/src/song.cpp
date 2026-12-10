@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <ranges>
@@ -316,9 +317,17 @@ void checkSong(const Song& song) {
     if (song.parts.empty()) {
         throw std::invalid_argument("the manifest has no parts");
     }
-    if (song.sampleRate <= 0 || song.tempo.bpm <= 0 || song.tempo.meter.numerator <= 0 ||
-        song.tempo.meter.denominator <= 0) {
+    if (song.sampleRate <= 0 || song.tempo.bpm <= 0 || song.tempo.meter.numerator <= 0) {
         throw std::invalid_argument("the manifest needs a sample rate, tempo and meter above 0");
+    }
+    if (const int denominator = song.tempo.meter.denominator;
+        denominator <= 0 || denominator > 32 || !std::has_single_bit(static_cast<unsigned>(denominator))) {
+        throw std::invalid_argument("the manifest needs a meter denominator of 1, 2, 4, 8, 16 or 32");
+    }
+    for (const SongParam& param : song.params) {
+        if (!(param.minimum <= param.maximum)) {
+            throw std::invalid_argument("game parameter " + param.id + " needs a minimum at or below its maximum");
+        }
     }
     const auto checkPart = [&](const std::string& id, const std::string& by) {
         if (std::ranges::find(song.parts, id, &SongPart::id) == song.parts.end()) {
@@ -342,12 +351,12 @@ void checkSong(const Song& song) {
     }
 }
 
-TimeRange rangeOf(const Song& song, const std::string& id) {
-    return std::ranges::find(song.parts, id, &SongPart::id)->range;
+const SongPart& partOf(const Song& song, const std::string& id) {
+    return *std::ranges::find(song.parts, id, &SongPart::id);
 }
 
 std::optional<TimeRange> optionalRange(const Song& song, const std::optional<std::string>& id) {
-    return id ? std::optional{rangeOf(song, *id)} : std::nullopt;
+    return id ? std::optional{partOf(song, *id).range} : std::nullopt;
 }
 
 }  // namespace
@@ -429,7 +438,7 @@ Session songSession(const Song& song, const std::string& device) {
     for (const SongPart& part : song.parts) {
         session.parts.push_back({.range = part.range,
                                  .follows = part.follows | std::views::transform([&](const SongFollow& follow) {
-                                                const SongPart& to = *findSongPart(song, follow.to);
+                                                const SongPart& to = partOf(song, follow.to);
                                                 return FollowAction{.to = to.range,
                                                                     .loops = to.loops,
                                                                     .via = optionalRange(song, follow.via),

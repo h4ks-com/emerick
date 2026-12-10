@@ -12,15 +12,16 @@
 namespace emerick::engine {
 
 class Engine;
-class OfflineBackend;
+class PlayerBackend;
 
 // Plays an exported dynamic song through the engine on the caller's thread, with no thread of its own. It plays once
-// every audio file the song names has its decoded audio.
+// every audio file the song names has its decoded audio. One thread at a time calls it: render can run in an audio
+// callback, and the other calls then run between renders.
 class Player {
 public:
     static constexpr Frames kBlockFrames = 512;
+    static constexpr Frames kSettleBlocks = 16;
 
-    // Throws std::invalid_argument for a song the engine cannot play.
     explicit Player(Song song);
     ~Player();
     Player(const Player&) = delete;
@@ -29,19 +30,23 @@ public:
     Player& operator=(Player&&) = delete;
 
     [[nodiscard]] const Song& song() const { return song_; }
-    // Throws std::invalid_argument for a file the song does not name or audio at another sample rate.
+    // Takes each file once. Throws std::invalid_argument for a file the song does not name or audio at another sample
+    // rate, and std::logic_error for a file already given.
     void setAudio(const std::string& file, DecodedSound sound);
-    // Starts the part, by id or name, from its start, after a few silent blocks that drop what still rang. Throws
-    // std::invalid_argument for an unknown part, and std::logic_error while audio is missing.
+    // Starts the part, by id or name, from its start. It first renders kSettleBlocks blocks while stopped, which it
+    // drops, so faders and lanes reach their values at the part's start; tails still ringing from earlier play on
+    // through them and into the part. Throws std::invalid_argument for an unknown part, and std::logic_error while
+    // audio is missing.
     void play(std::string_view part);
     void stop();
     // Moves to the part the event's trigger leads to, at the trigger's timing. Returns false when no trigger matches or
     // the event leads to the part that already plays.
     bool event(std::string_view name);
-    // Throws std::invalid_argument for an unknown parameter.
+    // Throws std::invalid_argument for an unknown parameter or a value that is not finite.
     void setParam(std::string_view idOrName, double value);
     void setSeed(std::uint64_t seed);
-    // Renders interleaved stereo frames in blocks of kBlockFrames from the start of out.
+    // Renders interleaved stereo frames in blocks of kBlockFrames from the start of out. Once play returned it neither
+    // allocates nor locks, so it is safe in an audio callback.
     void render(std::span<float> out);
     [[nodiscard]] bool playing() const;
     [[nodiscard]] const SongPart* playingPart() const;
@@ -53,7 +58,7 @@ private:
 
     Song song_;
     MemorySoundFiles* files_ = nullptr;
-    OfflineBackend* backend_ = nullptr;
+    PlayerBackend* backend_ = nullptr;
     std::unique_ptr<Engine> engine_;
     bool built_ = false;
 };

@@ -15,6 +15,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <random>
@@ -187,6 +188,20 @@ TEST_CASE("importing a different voice of an installed id is refused unless repl
     CHECK(rig.import(update, true).at("id") == "kasane-teto");
     CHECK(std::filesystem::exists(rig.folder() / "kasane-teto" / "A4" / "extra.wav"));
     CHECK(entries(rig.folder()) == std::vector<std::string>{"kasane-teto"});
+}
+
+TEST_CASE("a voice whose files have the same sizes but other bytes is a different voice") {
+    VoiceRig rig;
+    rig.import(rig.zip("teto.zip", kTeto));
+    Entries edited = kTeto;
+    edited[2].second = "a.wav=a,0,0,0,0,1\r\n";
+    REQUIRE(edited[2].second.size() == kTeto[2].second.size());
+    const std::filesystem::path update = rig.zip("teto-2.zip", edited);
+    CHECK_THROWS_WITH(rig.import(update), ContainsSubstring("replace: true"));
+    const Json replaced = rig.import(update, true);
+    CHECK(replaced.at("message") == "Installed Kasane Teto");
+    std::ifstream text(rig.folder() / "kasane-teto" / "A4" / "oto.ini");
+    CHECK(std::string(std::istreambuf_iterator<char>(text), {}) == edited[2].second);
 }
 
 TEST_CASE("importing the same voice again leaves the installed one alone and says so") {

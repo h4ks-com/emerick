@@ -83,6 +83,13 @@ std::filesystem::path pathInside(const std::filesystem::path& bank, const std::f
     if (inside.empty() || *inside.begin() == "..") {
         throw SingError(relative + " in " + base.string() + " leads outside the voice folder " + bank.string());
     }
+    std::filesystem::path step = root;
+    for (const std::filesystem::path& part : inside) {
+        step /= part;
+        if (std::filesystem::is_symlink(step, unreadable)) {
+            throw SingError(relative + " in " + base.string() + " follows a link to a file that is missing");
+        }
+    }
     return base / relative;
 }
 

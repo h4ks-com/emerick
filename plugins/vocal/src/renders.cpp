@@ -82,7 +82,7 @@ const Renders::VoiceSinger& Renders::singerFor(const app::Voice& voice) {
         VoiceSinger made;
         try {
             made.singer = factory_(voice);
-            std::vector<std::filesystem::path> folders{voice.folder};
+            std::vector<std::filesystem::path> folders{voice.bank};
             if (!voice.vocoder.empty()) {
                 folders.push_back(app::vocoderFolder(voices_.folder()) / voice.vocoder);
             }

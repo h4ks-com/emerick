@@ -35,9 +35,10 @@ void checkChangesAllowed(const Registry& registry) {
     }
 }
 
-Json imported(const Voices& voices, const Voice& voice) {
+Json imported(const Voices& voices, const Voices::Installation& installation) {
+    const Voice& voice = voices.find(installation.id);
     Json result = voices.voiceState(voice);
-    result["message"] = voices.unchanged(voice.id) ? voice.name + " is installed already" : "Installed " + voice.name;
+    result["message"] = installation.unchanged ? voice.name + " is installed already" : "Installed " + voice.name;
     return result;
 }
 
@@ -59,7 +60,7 @@ QUrl downloadUrl(const Registry& registry, const std::string& given) {
     throw AppError("download a voice from an http, https or file url, not " + given);
 }
 
-std::string waitForInstall(Voices& voices, const std::string& key) {
+Voices::Installation waitForInstall(Voices& voices, const std::string& key) {
     if (!processEventsUntil([&] { return !voices.busy(key); }, kInstallWait)) {
         throw AppError(key + " is still downloading after " + std::to_string(kInstallWait.count()) + " h");
     }
@@ -166,7 +167,7 @@ std::unique_ptr<Voices> registerVoices(Registry& registry, Nav& nav, std::filesy
                            optionalParam<std::string>(params, "sha256").value_or(""),
                            optionalParam<bool>(params, "replace").value_or(false));
              if (optionalParam<bool>(params, "wait").value_or(false)) {
-                 return imported(owned, owned.find(waitForInstall(owned, key)));
+                 return imported(owned, waitForInstall(owned, key));
              }
              return owned.listJson();
          }});
@@ -188,7 +189,7 @@ std::unique_ptr<Voices> registerVoices(Registry& registry, Nav& nav, std::filesy
              if (!optionalParam<bool>(params, "wait").value_or(false)) {
                  return owned.listJson();
              }
-             const std::string vocoder = waitForInstall(owned, key);
+             const std::string vocoder = waitForInstall(owned, key).id;
              Json result = owned.voiceState(owned.find(id));
              result["message"] = "Installed the vocoder " + vocoder;
              return result;

@@ -65,14 +65,14 @@ std::filesystem::path findVocoderRoot(const std::filesystem::path& folder);
 // EMERICK_VOICE_DIR, else the voices folder of a --profile run, else the user's app data folder.
 std::filesystem::path voiceFolder(const QString& profileFolder);
 
-// The folders in bank that hold a voicebank: bank itself when it holds dsconfig.yaml or oto.ini, else the shallowest
-// subfolders, two levels down at most, that hold a dsconfig.yaml.
+// The folders in bank that hold a voicebank: bank itself when it holds dsconfig.yaml or oto.ini, else every folder
+// within two levels of bank that holds a dsconfig.yaml, where we do not look below such a folder.
 std::vector<std::filesystem::path> voiceRoots(const std::filesystem::path& bank);
 
 // The voice in bank, named by the folder, or nothing when bank holds no voicebank or several.
 std::optional<Voice> readVoice(const std::filesystem::path& bank);
 
-// Whether both folders hold the same files at the same paths and sizes.
+// Whether both folders hold the same files at the same paths with the same bytes.
 bool sameFiles(const std::filesystem::path& first, const std::filesystem::path& second);
 
 // The folder of the voicebank inside an extracted zip or a copied folder, stepping into the folders that wrap it.

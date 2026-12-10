@@ -47,12 +47,16 @@ public:
     [[nodiscard]] QVariantMap stateMap() const;
     // Reads the voice folder again, for voices added or removed by hand.
     void rescan();
-    // Whether the last voice we installed held the same files as the installed voice of that id, so we left it alone.
-    [[nodiscard]] bool unchanged(const std::string& id) const { return id == unchangedId_; }
+    // What an install put in the voice folder: the id of a voice or the name of a vocoder, and whether the voice
+    // already held the same files, bytes included, so we left it alone.
+    struct Installation {
+        std::string id;
+        bool unchanged = false;
+    };
 
-    // Installs the voice, or leaves the installed one of the same id alone when it holds the same files. A different
-    // voice of an installed id needs replace.
-    Voice importVoice(const std::filesystem::path& source, bool replace);
+    // Installs the voice. Without replace, a voice that holds the same files as the installed one of its id is left
+    // alone, and a different one is refused.
+    Installation importVoice(const std::filesystem::path& source, bool replace);
     // Starts the download; voice.list shows its progress and any error under downloads.
     void install(const std::string& key, const std::string& name, const QUrl& url, const std::string& sha256,
                  bool replace);
@@ -61,7 +65,7 @@ public:
     std::string installVocoder(const Voice& voice);
     // The voice id or vocoder name a finished download installed, which we forget once read, or AppError with what
     // went wrong.
-    std::string installedBy(const std::string& key);
+    Installation installedBy(const std::string& key);
     // Stops a download or its extraction, or forgets a failed one.
     void cancel(const std::string& key);
     void remove(const std::string& id);
@@ -78,10 +82,10 @@ private:
     };
 
     friend class VoiceDownload;
-    Voice place(const Voice& staged, bool replace);
+    Installation place(const Voice& staged, bool replace);
     void placeVocoder(const std::filesystem::path& staged, const std::string& name);
     void download(const std::string& key, std::unique_ptr<VoiceDownload> started);
-    void finish(const std::string& key, const std::string& installed);
+    void finish(const std::string& key, Installation installed);
     void fail(const std::string& key, FailedDownload failed);
     void forget(const std::string& key);
     void createFolder() const;
@@ -93,8 +97,7 @@ private:
     std::vector<Voice> voices_;
     std::map<std::string, std::unique_ptr<VoiceDownload>> downloads_;
     std::map<std::string, FailedDownload> failed_;
-    std::map<std::string, std::string> installed_;
-    std::string unchangedId_;
+    std::map<std::string, Installation> installed_;
 };
 
 // Registers the voices.openUtauIndex setting, voice.list, voice.import, voice.importFolder, voice.install,

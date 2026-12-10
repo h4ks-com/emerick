@@ -50,7 +50,7 @@ struct Placement {
     std::function<std::filesystem::path(const std::filesystem::path& zip, const std::filesystem::path& target,
                                         const std::atomic<bool>& stop)>
         stage;
-    std::function<std::string(const std::filesystem::path& staged)> place;
+    std::function<Voices::Installation(const std::filesystem::path& staged)> place;
 };
 
 // UI thread: downloads one voicebank or vocoder .zip into a temporary folder, then extracts it there on a worker
@@ -151,7 +151,7 @@ private:
         }
     }
 
-    void done(const std::string& error, const std::string& installed) {
+    void done(const std::string& error, const Voices::Installation& installed) {
         staging_.remove();
         if (error.empty()) {
             owner_.finish(key_, installed);
@@ -255,7 +255,7 @@ void Voices::createFolder() const {
     }
 }
 
-Voice Voices::importVoice(const std::filesystem::path& source, bool replace) {
+Voices::Installation Voices::importVoice(const std::filesystem::path& source, bool replace) {
     createFolder();
     const QTemporaryDir staging(qs((folder_ / ".import-XXXXXX").string()));
     if (!staging.isValid()) {
@@ -270,17 +270,15 @@ Voice Voices::importVoice(const std::filesystem::path& source, bool replace) {
     }
 }
 
-Voice Voices::place(const Voice& staged, bool replace) {
+Voices::Installation Voices::place(const Voice& staged, bool replace) {
     const std::string id = voiceId(staged.name);
     const std::filesystem::path target = folder_ / id;
     std::error_code failed;
-    unchangedId_.clear();
     if (std::filesystem::exists(target, failed)) {
-        if (sameFiles(staged.bank, target)) {
-            unchangedId_ = id;
-            return find(id);
-        }
         if (!replace) {
+            if (sameFiles(staged.bank, target)) {
+                return {.id = id, .unchanged = true};
+            }
             throw AppError("a voice " + id + " is installed already; pass replace: true to replace it");
         }
         std::filesystem::remove_all(target, failed);
@@ -292,7 +290,7 @@ Voice Voices::place(const Voice& staged, bool replace) {
         throw AppError("cannot move " + staged.name + " into place: " + failed.message());
     }
     rescan();
-    return find(id);
+    return {.id = find(id).id};
 }
 
 void Voices::install(const std::string& key, const std::string& name, const QUrl& url, const std::string& sha256,
@@ -309,7 +307,7 @@ void Voices::install(const std::string& key, const std::string& name, const QUrl
                                 if (!voice) {
                                     throw AppError(staged.filename().string() + " holds no voicebank any more");
                                 }
-                                return place(*voice, replace).id;
+                                return place(*voice, replace);
                             }};
     download(key, std::make_unique<VoiceDownload>(*this, network_, key, name, url, sha256, std::move(placement)));
 }
@@ -339,7 +337,7 @@ std::string Voices::installVocoder(const Voice& voice) {
         .place =
             [this, name = known->name](const std::filesystem::path& staged) {
                 placeVocoder(staged, name);
-                return name;
+                return Installation{.id = name};
             }};
     download(known->name, std::make_unique<VoiceDownload>(*this, network_, known->name, known->name,
                                                           QUrl(qs(known->url)), known->sha256, std::move(placement)));
@@ -370,7 +368,7 @@ void Voices::download(const std::string& key, std::unique_ptr<VoiceDownload> sta
     emit changed();
 }
 
-std::string Voices::installedBy(const std::string& key) {
+Voices::Installation Voices::installedBy(const std::string& key) {
     if (const auto failed = failed_.find(key); failed != failed_.end()) {
         throw AppError(failed->second.error);
     }
@@ -403,9 +401,9 @@ void Voices::remove(const std::string& id) {
     }
 }
 
-void Voices::finish(const std::string& key, const std::string& installed) {
+void Voices::finish(const std::string& key, Installation installed) {
     forget(key);
-    installed_[key] = installed;
+    installed_[key] = std::move(installed);
     emit changed();
 }
 

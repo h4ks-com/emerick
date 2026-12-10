@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <ranges>
 #include <string_view>
 #include <system_error>
@@ -70,16 +72,31 @@ void collectConfigFolders(const std::filesystem::path& folder, int depth, std::v
     }
 }
 
-std::vector<std::pair<std::filesystem::path, std::uintmax_t>> fileSizes(const std::filesystem::path& folder) {
-    std::vector<std::pair<std::filesystem::path, std::uintmax_t>> sizes;
+using FileSizes = std::vector<std::pair<std::filesystem::path, std::uintmax_t>>;
+
+// The relative path and size of every file under folder, or nothing when a part of it cannot be read.
+std::optional<FileSizes> fileSizes(const std::filesystem::path& folder) {
+    FileSizes sizes;
     std::error_code failed;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder, failed)) {
-        if (entry.is_regular_file(failed)) {
-            sizes.emplace_back(entry.path().lexically_relative(folder), entry.file_size(failed));
+    for (auto file = std::filesystem::recursive_directory_iterator(folder, failed);
+         !failed && file != std::filesystem::recursive_directory_iterator(); file.increment(failed)) {
+        if (file->is_regular_file(failed) && !failed) {
+            sizes.emplace_back(file->path().lexically_relative(folder), file->file_size(failed));
         }
+    }
+    if (failed) {
+        return std::nullopt;
     }
     std::ranges::sort(sizes);
     return sizes;
+}
+
+bool sameBytes(const std::filesystem::path& first, const std::filesystem::path& second) {
+    std::ifstream one(first, std::ios::binary);
+    std::ifstream other(second, std::ios::binary);
+    return std::ranges::equal(
+        std::ranges::subrange(std::istreambuf_iterator<char>(one), std::istreambuf_iterator<char>()),
+        std::ranges::subrange(std::istreambuf_iterator<char>(other), std::istreambuf_iterator<char>()));
 }
 
 std::optional<QString> readText(const std::filesystem::path& file) {
@@ -245,7 +262,10 @@ Voice stageVoice(const std::filesystem::path& source, const std::filesystem::pat
 }
 
 bool sameFiles(const std::filesystem::path& first, const std::filesystem::path& second) {
-    return fileSizes(first) == fileSizes(second);
+    const std::optional<FileSizes> sizes = fileSizes(first);
+    return sizes && sizes == fileSizes(second) && std::ranges::all_of(*sizes, [&](const auto& file) {
+               return sameBytes(first / file.first, second / file.first);
+           });
 }
 
 std::string voiceId(const std::string& name) {

@@ -314,7 +314,12 @@ std::filesystem::path vocoderFolder(const std::filesystem::path& voiceFolder, co
     if (root.vocoder.empty()) {
         throw SingError(voiceFolder.filename().string() + " names no vocoder in its dsconfig.yaml");
     }
-    const std::filesystem::path folder = dependencyFolder / root.vocoder;
+    const std::filesystem::path name = root.vocoder;
+    if (name.filename() != name || name == "." || name == "..") {
+        throw SingError(voiceFolder.filename().string() + " names the vocoder " + root.vocoder +
+                        ", which is no vocoder folder name");
+    }
+    const std::filesystem::path folder = dependencyFolder / name;
     if (!isFile(folder / "vocoder.yaml")) {
         throw SingError(voiceFolder.filename().string() + " sings through the vocoder " + root.vocoder +
                         ", which is not installed; install it from the voices dialog or with voice.installVocoder");

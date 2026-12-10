@@ -102,9 +102,16 @@ struct VocalRig : app::test::ProjectRig {
     std::unique_ptr<app::Voices> voices;
     std::unique_ptr<vocal::Renders> renders;
 
-    explicit VocalRig(std::optional<std::filesystem::path> cache = std::nullopt) {
-        std::filesystem::create_directories(path("voices") / "teto");
-        std::ofstream(path("voices") / "teto" / "oto.ini") << "a.wav=a,0,0,0,0,0\n";
+    explicit VocalRig(std::optional<std::filesystem::path> cache = std::nullopt, bool tetoConfigsInSubfolder = false) {
+        if (tetoConfigsInSubfolder) {
+            std::filesystem::create_directories(path("voices") / "teto" / "configs");
+            std::filesystem::create_directories(path("voices") / "teto" / "files");
+            std::ofstream(path("voices") / "teto" / "configs" / "dsconfig.yaml") << "acoustic: ../files/model.onnx\n";
+            std::ofstream(path("voices") / "teto" / "files" / "model.onnx") << "model";
+        } else {
+            std::filesystem::create_directories(path("voices") / "teto");
+            std::ofstream(path("voices") / "teto" / "oto.ini") << "a.wav=a,0,0,0,0,0\n";
+        }
         std::filesystem::create_directories(path("voices") / "zeta");
         std::ofstream(path("voices") / "zeta" / "oto.ini") << "a.wav=a,0,0,0,0,0\n";
         voices = app::registerVoices(registry, nav, path("voices"));
@@ -298,6 +305,20 @@ TEST_CASE("a render of a voice whose files changed on disk renders again") {
 
     VocalRig second(first.path("vocal"));
     std::ofstream(second.path("voices") / "teto" / "oto.ini") << "a.wav=a,10,0,0,0,0\n";
+    const Json again = second.run("vocal.add");
+    second.addNotes(again.at("clip"), {{0, 60, "la"}});
+    REQUIRE(second.waitUntilReady(again.at("track")));
+    CHECK(second.log->callCount() == 1);
+}
+
+TEST_CASE("a render of a voice whose files beside its configs changed renders again") {
+    VocalRig first(std::nullopt, true);
+    const Json added = first.run("vocal.add");
+    first.addNotes(added.at("clip"), {{0, 60, "la"}});
+    REQUIRE(first.waitUntilReady(added.at("track")));
+
+    VocalRig second(first.path("vocal"), true);
+    std::ofstream(second.path("voices") / "teto" / "files" / "model.onnx") << "a bigger model";
     const Json again = second.run("vocal.add");
     second.addNotes(again.at("clip"), {{0, 60, "la"}});
     REQUIRE(second.waitUntilReady(again.at("track")));

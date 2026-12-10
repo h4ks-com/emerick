@@ -167,6 +167,41 @@ TEST_CASE("a file a config names outside the bank is refused when the singer ope
                       ContainsSubstring("outside the voice folder"));
 }
 
+TEST_CASE("an absolute path, a sibling folder that shares the bank's name as a prefix and a link are refused") {
+    const TemporaryFolder folder;
+    folder.write("secret.json", "{}");
+    folder.write("aka-evil/languages.json", "{}");
+    folder.write("aka/configs/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: v\n");
+    folder.write("aka/configs/dsvocoder/vocoder.yaml", "model: model.onnx\n");
+    const std::filesystem::path bank = folder.path / "aka";
+    const auto opens = [&](const std::string& languages) {
+        folder.write("aka/configs/dsdur/dsconfig.yaml",
+                     "linguistic: linguistic.onnx\ndur: dur.onnx\nlanguages: " + languages + "\n");
+        return openDiffSinger(bank / "configs", folder.path, bank);
+    };
+    CHECK_THROWS_WITH(opens((folder.path / "secret.json").string()), ContainsSubstring("outside the voice folder"));
+    CHECK_THROWS_WITH(opens("../../../aka-evil/languages.json"), ContainsSubstring("outside the voice folder"));
+
+    std::filesystem::create_symlink(folder.path / "secret.json", bank / "configs" / "dsdur" / "link.json");
+    CHECK_THROWS_WITH(opens("link.json"), ContainsSubstring("outside the voice folder"));
+    std::filesystem::create_symlink(folder.path / "missing.json", bank / "configs" / "dsdur" / "dangling.json");
+    CHECK_THROWS_WITH(opens("dangling.json"), ContainsSubstring("link to a file that is missing"));
+    std::filesystem::create_directory_symlink(folder.path / "missing", bank / "configs" / "dsdur" / "gone");
+    CHECK_THROWS_WITH(opens("gone/languages.json"), ContainsSubstring("link to a file that is missing"));
+}
+
+TEST_CASE("a vocoder name that is no single folder name is refused") {
+    const TemporaryFolder folder;
+    folder.write("dependencies/evil/vocoder.yaml", "model: model.onnx\n");
+    folder.write("voice/dsdur/dsconfig.yaml", "linguistic: linguistic.onnx\ndur: dur.onnx\n");
+    const std::vector<std::string> names{"../evil", "sub/evil", "..", (folder.path / "dependencies" / "evil").string()};
+    for (const std::string& name : names) {
+        folder.write("voice/dsconfig.yaml", "acoustic: acoustic.onnx\nvocoder: " + name + "\n");
+        CHECK_THROWS_WITH(openDiffSinger(folder.path / "voice", folder.path / "dependencies" / "unused"),
+                          ContainsSubstring("no vocoder folder name"));
+    }
+}
+
 TEST_CASE("English words use CMUdict for English and for a voice with no language list, and no other language does") {
     CHECK(cmudictFor("en") == &bundledCmuDict());
     CHECK(cmudictFor("") == &bundledCmuDict());

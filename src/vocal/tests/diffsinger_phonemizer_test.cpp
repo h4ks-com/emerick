@@ -408,6 +408,7 @@ const std::string kJapaneseDictionary = R"(symbols:
 entries:
 - {grapheme: kyo, phonemes: [ja/ky, ja/o]}
 - {grapheme: u, phonemes: [ja/u]}
+- {grapheme: o, phonemes: [ja/o]}
 - {grapheme: wa, phonemes: [ja/w, ja/a]}
 - {grapheme: to, phonemes: [ja/t, ja/o]}
 - {grapheme: cl, phonemes: [ja/cl]}
@@ -449,8 +450,8 @@ TEST_CASE("a lyric in kanji sings the morae of its reading and says how it was r
     for (const std::string language : {"ja", ""}) {
         const ScriptVoice voice(kJapaneseDictionary, language);
         const SungWord sung = sungWord(note(0, 60, "今日は"), voice.lexicon);
-        CHECK(sung.phonemes == Phonemes{"ja/ky", "ja/o", "ja/u", "ja/w", "ja/a"});
-        CHECK(sung.notice == "今日は read as きょうわ");
+        CHECK(sung.phonemes == Phonemes{"ja/ky", "ja/o", "ja/o", "ja/w", "ja/a"});
+        CHECK(sung.notice == "今日は read as きょおわ");
     }
     const ScriptVoice voice(kJapaneseDictionary, "ja");
     CHECK(sungWord(note(0, 60, "キョウ"), voice.lexicon).notice.empty());
@@ -461,7 +462,7 @@ TEST_CASE("a lyric in kanji sings the morae of its reading and says how it was r
 TEST_CASE("a lyric reads without its punctuation") {
     const ScriptVoice voice(kJapaneseDictionary, "ja");
     CHECK(sungWord(note(0, 60, "今日は。"), voice.lexicon).phonemes ==
-          Phonemes{"ja/ky", "ja/o", "ja/u", "ja/w", "ja/a"});
+          Phonemes{"ja/ky", "ja/o", "ja/o", "ja/w", "ja/a"});
 }
 
 TEST_CASE("a lone kanji reads as Japanese on a voice with no language that spells Japanese") {
@@ -486,7 +487,7 @@ TEST_CASE("a kanji word over several notes spreads its morae across them") {
     REQUIRE(sentences.size() == 1);
     CHECK(sentences[0] == Sentence{{.start = -0.5, .pitch = 60, .phonemes = {"SP", "ja/ky"}},
                                    {.start = 0.0, .pitch = 60, .phonemes = {"ja/o"}},
-                                   {.start = 0.5, .pitch = 62, .phonemes = {"ja/u", "ja/w"}},
+                                   {.start = 0.5, .pitch = 62, .phonemes = {"ja/o", "ja/w"}},
                                    {.start = 1.0, .pitch = 64, .phonemes = {"ja/a"}},
                                    {.start = 1.5, .pitch = 64, .phonemes = {}}});
 }

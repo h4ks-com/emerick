@@ -16,8 +16,9 @@ namespace emerick::vocal {
 // The letters of text, each a whole UTF-8 sequence.
 [[nodiscard]] std::vector<std::string> lettersOf(std::string_view text);
 
-// The hiragana Japanese text reads as, through MeCab's IPADIC: kanji and katakana as hiragana, ー as the vowel before
-// it, the particles は and へ as わ and え, and を as お. Letters the dictionary has no reading for stay as written.
+// The hiragana Japanese text is sung as, through UniDic's pronunciations: kanji and katakana as hiragana, a long
+// vowel as the vowel it holds (今日 as きょお), the particles は, へ and を as わ, え and お. Letters the dictionary
+// has no reading for stay as written.
 [[nodiscard]] std::string japaneseReading(std::string_view text);
 
 // The morae of a Japanese word's reading, one kana each with small kana joining the one before; empty when part of the

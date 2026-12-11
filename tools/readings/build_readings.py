@@ -1,74 +1,55 @@
-"""Builds the lyric readings in src/vocal/data from MeCab's IPADIC and pypinyin."""
+"""Builds the lyric readings in src/vocal/data from UniDic and pypinyin."""
 
 import hashlib
 import importlib.metadata
 import struct
 import sys
-import tarfile
-import urllib.request
+import zipfile
+from array import array
 from pathlib import Path
+from urllib.request import urlretrieve
 
 from pypinyin import Style, lazy_pinyin, pinyin
 from pypinyin.phrases_dict import phrases_dict
 from pypinyin.pinyin_dict import pinyin_dict
 
-MECAB_COMMIT = "61b90ba6e669dc2d7d533d4a80d206f3b31d52b1"
-MECAB_URL = f"https://codeload.github.com/taku910/mecab/tar.gz/{MECAB_COMMIT}"
-MECAB_SHA256 = "7ad44f987ae0b7fd345c72a4b67e14dbe0f4bd1669d247a8aaeb0f15218a3fd1"
-CACHE = Path.home() / ".cache" / "emerick" / "ipadic"
+UNIDIC = "unidic-mecab-2.1.2_src"
+UNIDIC_URL = f"https://clrd.ninjal.ac.jp/unidic_archive/cwj/2.1.2/{UNIDIC}.zip"
+UNIDIC_SHA256 = "6cce98269214ce7de6159f61a25ffc5b436375c098cc86d6aa98c0605cbf90d4"
+UNIDIC_FILES = ("lex.csv", "matrix.def", "char.def", "unk.def", "BSD")
+CACHE = Path.home() / ".cache" / "emerick" / "unidic"
 DATA = Path(__file__).resolve().parents[2] / "src" / "vocal" / "data"
 FORMAT_VERSION = 1
-READING = 11
+PRONUNCIATION = 13
 MAX_TEXT_BYTES = 255
+CATEGORY_FIELDS = 4
 KATAKANA = range(ord("ァ"), ord("ヶ") + 1)
 KATAKANA_TO_HIRAGANA = ord("ァ") - ord("ぁ")
-# IPADIC reads these words in a way songs seldom sing them, so we add the usual reading at a cost that wins.
-READING_FIXES = {"二人": "ふたり"}
-FIX_COST = 1000
-NOUN_ID = 1285
-# MeCab's char.def: whether a category also tries unknown words where the dictionary has words, whether a run of it
-# makes one unknown word, and the longest unknown word of it read letter by letter.
-CATEGORIES = {
-    "DEFAULT": (0, 1, 0),
-    "SPACE": (0, 1, 0),
-    "KANJI": (0, 0, 2),
-    "SYMBOL": (1, 1, 0),
-    "NUMERIC": (1, 1, 0),
-    "ALPHA": (1, 1, 0),
-    "HIRAGANA": (0, 1, 2),
-    "KATAKANA": (1, 1, 2),
-    "KANJINUMERIC": (1, 1, 0),
-    "GREEK": (1, 1, 0),
-    "CYRILLIC": (1, 1, 0),
-}
+# Songs sing these words in one of their readings, so we keep only that one.
+SUNG_READINGS = {"明日": "あした"}
 
 
-def ipadic() -> Path:
-    folder = CACHE / f"mecab-{MECAB_COMMIT}" / "mecab-ipadic"
-    if folder.exists():
+def unidic() -> Path:
+    folder = CACHE / UNIDIC
+    if all((folder / name).exists() for name in UNIDIC_FILES):
         return folder
     CACHE.mkdir(parents=True, exist_ok=True)
-    archive = CACHE / f"mecab-{MECAB_COMMIT}.tar.gz"
+    archive = CACHE / f"{UNIDIC}.zip"
     if not archive.exists():
-        urllib.request.urlretrieve(MECAB_URL, archive)
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != MECAB_SHA256:
+        urlretrieve(UNIDIC_URL, archive)
+    digest = hashlib.sha256()
+    with archive.open("rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() != UNIDIC_SHA256:
         sys.exit(f"{archive} does not match the pinned sha256, delete it and run again")
-    with tarfile.open(archive) as tar:
-        members = [member for member in tar.getmembers() if "/mecab-ipadic/" in member.name and member.isfile()]
-        tar.extractall(CACHE, members=members, filter="data")
+    with zipfile.ZipFile(archive) as unpacked:
+        unpacked.extractall(CACHE, members=[f"{UNIDIC}/{name}" for name in UNIDIC_FILES])
     return folder
 
 
 def hiragana(text: str) -> str:
     return "".join(chr(ord(letter) - KATAKANA_TO_HIRAGANA) if ord(letter) in KATAKANA else letter for letter in text)
-
-
-def sung_reading(fields: list[str]) -> str:
-    surface = fields[0]
-    reading = fields[READING] if len(fields) > READING and fields[READING] != "*" else surface
-    if fields[4] == "助詞" and surface in ("は", "へ"):
-        reading = {"は": "わ", "へ": "え"}[surface]
-    return hiragana(reading).replace("を", "お")
 
 
 def text_bytes(text: str) -> bytes:
@@ -78,37 +59,55 @@ def text_bytes(text: str) -> bytes:
     return bytes([len(data)]) + data
 
 
+def same_context(fields: list[str]) -> int:
+    if fields[1] != fields[2]:
+        sys.exit(f"{','.join(fields)} has different left and right ids")
+    return int(fields[1])
+
+
+def categories(folder: Path) -> dict[str, tuple[int, int, int]]:
+    found = {}
+    for line in (folder / "char.def").read_text(encoding="utf-8").splitlines():
+        fields = line.split("#")[0].split()
+        if len(fields) == CATEGORY_FIELDS and not fields[0].startswith("0x"):
+            found[fields[0]] = (int(fields[1]), int(fields[2]), int(fields[3]))
+    return found
+
+
 def japanese(folder: Path) -> bytes:
     words = []
-    for path in sorted(folder.glob("*.csv")):
-        for line in path.read_text(encoding="euc_jp").splitlines():
-            fields = line.split(",")
-            if fields[1] != fields[2]:
-                sys.exit(f"{line} has different left and right ids")
-            words.append((fields[0], int(fields[1]), int(fields[3]), sung_reading(fields)))
-    words += [(surface, NOUN_ID, FIX_COST, reading) for surface, reading in READING_FIXES.items()]
+    with (folder / "lex.csv").open(encoding="utf-8") as lex:
+        for line in lex:
+            fields = line.rstrip("\n").split(",")
+            pronunciation = fields[PRONUNCIATION] if len(fields) > PRONUNCIATION else ""
+            reading = hiragana(pronunciation if pronunciation not in ("", "*") else fields[0])
+            if SUNG_READINGS.get(fields[0], reading) == reading:
+                words.append((fields[0], same_context(fields), int(fields[3]), reading))
 
-    matrix_lines = (folder / "matrix.def").read_text().splitlines()
-    size = int(matrix_lines[0].split()[0])
-    costs = [0] * (size * size)
-    for line in matrix_lines[1:]:
-        previous, following, cost = map(int, line.split())
-        costs[previous + size * following] = cost
+    with (folder / "matrix.def").open() as matrix:
+        size = int(matrix.readline().split()[0])
+        costs = array("h", bytes(2 * size * size))
+        for line in matrix:
+            previous, following, cost = line.split()
+            costs[int(previous) + size * int(following)] = int(cost)
 
     unknown: dict[str, list[tuple[int, int]]] = {}
-    for line in (folder / "unk.def").read_text(encoding="euc_jp").splitlines():
+    for line in (folder / "unk.def").read_text(encoding="utf-8").splitlines():
         fields = line.split(",")
-        unknown.setdefault(fields[0], []).append((int(fields[1]), int(fields[3])))
+        unknown.setdefault(fields[0], []).append((same_context(fields), int(fields[3])))
 
+    classes = categories(folder)
     out = bytearray(b"EMJA" + struct.pack("<HH", FORMAT_VERSION, size))
-    out += struct.pack(f"<{size * size}h", *costs)
-    out += bytes([len(CATEGORIES)])
-    for name, (invoke, group, length) in CATEGORIES.items():
+    if sys.byteorder == "big":
+        costs.byteswap()
+    out += costs.tobytes()
+    out += bytes([len(classes)])
+    for name, (invoke, group, length) in classes.items():
         out += text_bytes(name) + bytes([invoke, group, length]) + struct.pack("<H", len(unknown[name]))
         for word_id, cost in unknown[name]:
             out += struct.pack("<Hh", word_id, cost)
     out += struct.pack("<I", len(words))
-    for surface, word_id, cost, reading in words:
+    for surface, word_id, cost, reading in sorted(words, key=lambda word: word[0].encode()):
         out += text_bytes(surface) + struct.pack("<Hh", word_id, cost)
         out += text_bytes("" if reading == hiragana(surface) else reading)
     return bytes(out)
@@ -148,10 +147,10 @@ def chinese() -> str:
 
 
 def main() -> None:
-    folder = ipadic()
+    folder = unidic()
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "japanese.bin").write_bytes(japanese(folder))
-    (DATA / "ipadic-COPYING").write_bytes((folder / "COPYING").read_bytes())
+    (DATA / "unidic-BSD").write_bytes((folder / "BSD").read_bytes())
     (DATA / "chinese.txt").write_text(chinese(), encoding="utf-8", newline="\n")
     license_file = next(f for f in importlib.metadata.files("pypinyin") or [] if f.name == "LICENSE.txt")
     (DATA / "pypinyin-LICENSE").write_text(license_file.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")

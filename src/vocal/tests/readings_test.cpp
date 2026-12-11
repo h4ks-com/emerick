@@ -7,13 +7,29 @@
 using namespace emerick::vocal;
 using Syllables = std::vector<std::string>;
 
-TEST_CASE("japanese text reads as hiragana with the reading of each word") {
-    CHECK(japaneseReading("今日は") == "きょうわ");
+TEST_CASE("japanese text reads as hiragana with the pronunciation of each word") {
+    CHECK(japaneseReading("今日は") == "きょおわ");
     CHECK(japaneseReading("君の名前を呼んだ") == "きみのなまえおよんだ");
-    CHECK(japaneseReading("明日へ続く道を歩いていく") == "あしたえつづくみちおあるいていく");
+    CHECK(japaneseReading("明日へ続く道を歩いていく") == "あしたえつずくみちおあるいていく");
     CHECK(japaneseReading("愛してると言えなくて") == "あいしてるといえなくて");
     CHECK(japaneseReading("二人の夢は終わらない") == "ふたりのゆめわおわらない");
-    CHECK(japaneseReading("東京の空") == "とうきょうのそら");
+    CHECK(japaneseReading("東京の空") == "とおきょおのそら");
+    CHECK(japaneseReading("先生") == "せんせえ");
+    CHECK(japaneseReading("行こう") == "いこお");
+}
+
+TEST_CASE("japanese compounds read as one word") {
+    CHECK(japaneseReading("一人で歩く") == "ひとりであるく");
+    CHECK(japaneseReading("一人きりの夜") == "ひとりきりのよる");
+    CHECK(japaneseReading("このまま二人で") == "このままふたりで");
+    CHECK(japaneseReading("歩き出そう二人") == "あるきだそおふたり");
+    CHECK(japaneseReading("二人の未来") == "ふたりのみらい");
+    CHECK(japaneseReading("夜風に揺れている") == "よかぜにゆれている");
+    CHECK(japaneseReading("午前中") == "ごぜんちゅう");
+    CHECK(japaneseReading("夏色") == "なついろ");
+    CHECK(japaneseReading("夜を彷徨う") == "よるおさまよう");
+    CHECK(japaneseReading("恋の波音") == "こいのなみおと");
+    CHECK(japaneseReading("光を失くして") == "ひかりおなくして");
 }
 
 TEST_CASE("katakana reads as hiragana and a long vowel mark as the vowel it holds") {
@@ -28,8 +44,8 @@ TEST_CASE("japanese text the dictionary cannot read keeps its letters") {
 }
 
 TEST_CASE("a japanese word splits into the morae of its reading") {
-    CHECK(japaneseSyllables("今日") == Syllables{"きょ", "う"});
-    CHECK(japaneseSyllables("今日は") == Syllables{"きょ", "う", "わ"});
+    CHECK(japaneseSyllables("今日") == Syllables{"きょ", "お"});
+    CHECK(japaneseSyllables("今日は") == Syllables{"きょ", "お", "わ"});
     CHECK(japaneseSyllables("ちょっと") == Syllables{"ちょ", "っ", "と"});
     CHECK(japaneseSyllables("か") == Syllables{"か"});
     CHECK(japaneseSyllables("Hello").empty());
@@ -54,7 +70,7 @@ TEST_CASE("the script of a lyric is told from its letters") {
 }
 
 TEST_CASE("lyrics spell as the singer reads them, line by line") {
-    CHECK(spelledLyrics("今日は 夜の向こう 続き", "ja") == "きょうわ よるのむこう つづき");
+    CHECK(spelledLyrics("今日は 夜の向こう 続き", "ja") == "きょおわ よるのむこお つずき");
     CHECK(spelledLyrics("[chorus]\n君の名前を呼んだ\n\n空", "ja") == "[chorus]\nきみのなまえおよんだ\n\nそら");
     CHECK(spelledLyrics("我爱你 月亮", "zh") == "wo ai ni yue liang");
     CHECK(spelledLyrics("我爱you 银 行", "zh") == "wo ai you yin hang");
@@ -63,7 +79,7 @@ TEST_CASE("lyrics spell as the singer reads them, line by line") {
 }
 
 TEST_CASE("a word of one kana spells as written, as the singers sing it") {
-    CHECK(spelledLyrics("今日 は ハ", "ja") == "きょう は は");
+    CHECK(spelledLyrics("今日 は ハ", "ja") == "きょお は は");
 }
 
 TEST_CASE("a long phrase keeps its reading over a shorter phrase inside it") {

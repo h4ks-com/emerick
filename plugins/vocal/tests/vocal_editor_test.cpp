@@ -97,7 +97,7 @@ TEST_CASE("spell lyrics reads text in a language as the singer does") {
     EditorRig rig;
     CHECK(rig.run("vocal.spell", {{"text", "我爱你 月亮"}, {"language", "zh"}}).at("text") == "wo ai ni yue liang");
     CHECK(rig.run("vocal.spell", {{"text", "[chorus]\n今日は 夜の向こう 続き"}, {"language", "ja"}}).at("text") ==
-          "[chorus]\nきょうわ よるのむこう つづき");
+          "[chorus]\nきょおわ よるのむこお つずき");
     CHECK(rig.run("vocal.spell", {{"text", "hold me"}, {"language", "en"}}).at("text") == "hold me");
 }
 

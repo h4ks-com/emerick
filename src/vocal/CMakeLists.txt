@@ -31,7 +31,9 @@ emerick_target(emerick_vocal)
 qt_add_resources(emerick_vocal cmudict PREFIX /cmudict BASE ${cmudict_SOURCE_DIR}
     FILES ${cmudict_SOURCE_DIR}/cmudict.dict ${cmudict_SOURCE_DIR}/LICENSE)
 qt_add_resources(emerick_vocal readings PREFIX /readings BASE data
-    FILES data/japanese.bin data/chinese.txt data/ipadic-COPYING data/pypinyin-LICENSE)
+    FILES data/chinese.txt data/unidic-BSD data/pypinyin-LICENSE)
+qt_add_resources(emerick_vocal japanese_readings PREFIX /readings BASE data BIG_RESOURCES OPTIONS -no-compress
+    FILES data/japanese.bin)
 
 if(EMERICK_BUILD_TESTS)
     emerick_test(emerick_vocal_tests

@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QFile>
+#include <QResource>
 #include <QString>
 #include <algorithm>
 #include <array>
@@ -122,6 +123,16 @@ std::string withVowelsHeld(const std::string& reading) {
     return held.toStdString();
 }
 
+// We keep the Japanese readings uncompressed in the binary and read them in place, so the connection costs load only
+// where a lyric looks them up.
+std::string_view bundledInPlace(const char* path) {
+    const QResource resource(path);
+    if (!resource.isValid() || resource.compressionAlgorithm() != QResource::NoCompression) {
+        throw SingError("the bundled Japanese readings are missing");
+    }
+    return {reinterpret_cast<const char*>(resource.data()), static_cast<std::size_t>(resource.size())};
+}
+
 QByteArray bundled(const char* path, const std::string& name) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
@@ -132,7 +143,9 @@ QByteArray bundled(const char* path, const std::string& name) {
 
 class Cursor {
 public:
-    explicit Cursor(const QByteArray& bytes) : at_(bytes.constData()), end_(bytes.constData() + bytes.size()) {}
+    explicit Cursor(std::string_view bytes) : at_(bytes.data()), end_(bytes.data() + bytes.size()) {}
+
+    [[nodiscard]] const char* position() const { return at_; }
 
     template <typename Number>
     Number number() {
@@ -184,18 +197,20 @@ struct Node {
     std::string_view reading;
 };
 
+std::string_view surfaceOf(const char* record) {
+    return {record + 1, static_cast<std::size_t>(static_cast<unsigned char>(*record))};
+}
+
 class Japanese {
 public:
-    explicit Japanese(QByteArray bytes) : bytes_(std::move(bytes)) {
+    explicit Japanese(std::string_view bytes) : bytes_(bytes) {
         Cursor cursor(bytes_);
         if (std::string_view(cursor.take(kJapaneseMagic.size()), kJapaneseMagic.size()) != kJapaneseMagic ||
             cursor.number<std::uint16_t>() != kFormatVersion) {
             throw SingError("the bundled Japanese readings are damaged");
         }
         size_ = cursor.number<std::uint16_t>();
-        costs_.resize(size_ * size_);
-        std::memcpy(costs_.data(), cursor.take(costs_.size() * sizeof(std::int16_t)),
-                    costs_.size() * sizeof(std::int16_t));
+        costs_ = cursor.take(size_ * size_ * sizeof(std::int16_t));
         const auto categoryCount = cursor.number<std::uint8_t>();
         for (std::uint8_t index = 0; index < categoryCount; ++index) {
             const std::string_view name = cursor.text();
@@ -210,12 +225,16 @@ public:
             }
         }
         const auto wordCount = cursor.number<std::uint32_t>();
+        words_.reserve(wordCount);
         for (std::uint32_t index = 0; index < wordCount; ++index) {
+            words_.push_back(cursor.position());
             const std::string_view surface = cursor.text();
-            const auto id = cursor.number<std::uint16_t>();
-            const auto cost = cursor.number<std::int16_t>();
-            words_[surface].push_back({.id = id, .cost = cost, .reading = cursor.text()});
+            cursor.take(sizeof(std::uint16_t) + sizeof(std::int16_t));
+            cursor.text();
             longest_ = std::max(longest_, static_cast<std::size_t>(std::ranges::count_if(surface, startsLetter)));
+        }
+        if (!std::ranges::is_sorted(words_, {}, surfaceOf)) {
+            throw SingError("the bundled Japanese readings are damaged");
         }
     }
 
@@ -272,7 +291,18 @@ public:
 
 private:
     [[nodiscard]] std::int64_t connection(std::uint16_t previous, std::uint16_t next) const {
-        return costs_[previous + (static_cast<std::size_t>(size_) * next)];
+        std::int16_t cost = 0;
+        std::memcpy(&cost, costs_ + ((previous + (static_cast<std::size_t>(size_) * next)) * sizeof(cost)),
+                    sizeof(cost));
+        return cost;
+    }
+
+    [[nodiscard]] Word wordAt(const char* record) const {
+        Cursor cursor(std::string_view(record, static_cast<std::size_t>(bytes_.data() + bytes_.size() - record)));
+        cursor.text();
+        const auto id = cursor.number<std::uint16_t>();
+        const auto cost = cursor.number<std::int16_t>();
+        return {.id = id, .cost = cost, .reading = cursor.text()};
     }
 
     // The dictionary words that start at letter start, and the unknown words MeCab adds there for its category, whose
@@ -286,10 +316,9 @@ private:
         for (std::size_t length = 1; length <= std::min(longest_, letters.size() - start); ++length) {
             const std::string_view& last = letters[start + length - 1];
             const auto end = static_cast<std::size_t>(last.data() - text.data()) + last.size();
-            if (const auto words = words_.find(text.substr(offset, end - offset)); words != words_.end()) {
-                for (const Word& word : words->second) {
-                    found.emplace_back(length, word);
-                }
+            for (const char* record :
+                 std::ranges::equal_range(words_, text.substr(offset, end - offset), {}, surfaceOf)) {
+                found.emplace_back(length, wordAt(record));
             }
         }
         const Category& category = categories_.at(name);
@@ -316,11 +345,11 @@ private:
         return found;
     }
 
-    QByteArray bytes_;
+    std::string_view bytes_;
     std::size_t size_ = 0;
-    std::vector<std::int16_t> costs_;
+    const char* costs_ = nullptr;
     std::unordered_map<std::string_view, Category> categories_;
-    std::unordered_map<std::string_view, std::vector<Word>> words_;
+    std::vector<const char*> words_;
     std::size_t longest_ = 0;
 };
 
@@ -378,7 +407,7 @@ private:
 };
 
 const Japanese& japanese() {
-    static const Japanese dictionary(bundled(":/readings/japanese.bin", "Japanese"));
+    static const Japanese dictionary(bundledInPlace(":/readings/japanese.bin"));
     return dictionary;
 }
 

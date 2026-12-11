@@ -21,7 +21,12 @@ for _ in $(seq 120); do
     sleep 5
 done
 [[ -n $run ]] || fail "No CI run started for $sha within 10 minutes, so we stop before the release."
-gh run watch "$run" --exit-status || fail "CI failed or was cancelled on $sha, fix it, push and run make publish again."
+# The Retry workflow reruns jobs no runner took, so we give it time to start another attempt before we give up.
+until gh run watch "$run" --exit-status; do
+    sleep 120
+    [[ $(gh run view "$run" --json status --jq .status) != completed ]] ||
+        fail "CI failed or was cancelled on $sha, fix it, push and run make publish again."
+done
 
 if [[ -z ${NOTES:-} ]]; then
     notes=(--generate-notes)

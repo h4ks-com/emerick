@@ -230,6 +230,27 @@ TEST_CASE("the viewer opens a project with the view it was saved with") {
     CHECK(viewer.nav.automationLane(QString::fromStdString(keys)) == "pan");
 }
 
+TEST_CASE("the viewer follows a live session's snapshots and keeps the view the person set") {
+    ensureApplication();
+    model::Document document = sampleDocument();
+    document.view = {{"pixelsPerTick", 0.2}};
+    viewer::Viewer viewer;
+    const auto snapshot = [](const model::Document& shown) {
+        return QByteArray::fromStdString(nlohmann::json{{"name", "Live"}, {"document", model::toJson(shown)}}.dump());
+    };
+    REQUIRE(viewer.follow(snapshot(document)).isEmpty());
+    viewer.showView();
+    CHECK(viewer.project.name() == "Live");
+    CHECK(viewer.nav.pixelsPerTick() == Catch::Approx(0.2));
+
+    viewer.nav.setPixelsPerTick(0.5);
+    document.tracks.pop_back();
+    REQUIRE(viewer.follow(snapshot(document)).isEmpty());
+    CHECK(viewer.project.document().tracks.size() == document.tracks.size());
+    CHECK(viewer.nav.pixelsPerTick() == Catch::Approx(0.5));
+    CHECK_FALSE(viewer.follow("{}").isEmpty());
+}
+
 TEST_CASE("the viewer opens a saved view with two lanes on a track and shows a row for each") {
     ensureApplication();
     const auto [viewer, view] = shownViewer();

@@ -47,6 +47,7 @@ Environment variables. Set a limit to `none` to leave its flag off.
 | `EMERICK_LIBRARY_INSTALL` | | `1` lets sessions run `library.install` and `library.remove` |
 | `EMERICK_VOICE_DIR` | `/data/voices` in the image | the singing voices every session reads; `emerick --install-voice <path, url or singer id>` installs one there |
 | `EMERICK_VOICE_INSTALL` | | `1` lets sessions run `voice.import`, `voice.install`, `voice.installVocoder` and `voice.remove` |
+| `EMERICK_BROADCAST` | | `1` lets sessions run `broadcast.start`, which streams the mix to an Icecast server |
 | `EMERICK_VIEWER_DIR` | `/opt/emerick/viewer` | the Emerick Viewer build (`index.html`, `*.wasm`, `*.js`) |
 | `EMERICK_MAX_RENDERS` | `1` | mix renders at once; more wait in a queue |
 | `EMERICK_RENDER_TIMEOUT_SECONDS` | `1800` | stop a mix render after this long |
@@ -72,11 +73,14 @@ At startup the service reads `emerick --help` and exits naming any flag the bina
 | `POST /sessions/{id}/save` | saves the project and stores it |
 | `DELETE /sessions/{id}` | saves the project, stops the session and stores the project |
 | `POST /sessions/{id}/mcp` | the session's Emerick MCP |
+| `POST /sessions/{id}/live` | returns the session's public live link, `url` and `events_url`, the same one each time |
+| `GET /live/{token}/?delay=` | opens Emerick Viewer on the live session, `delay` seconds behind it |
+| `GET /live/{token}/events` | the live session's server-sent events, below |
 | `POST /mcp` | the service's MCP, below |
 
 ## Agents
 
-Register one MCP server, `<service url>/mcp`. Its tools are `project.create`, `project.list`, `project.upload`, `project.bundle`, `session.create`, `session.list`, `session.tools`, `session.call` and `session.close`.
+Register one MCP server, `<service url>/mcp`. Its tools are `project.create`, `project.list`, `project.upload`, `project.bundle`, `session.create`, `session.list`, `session.tools`, `session.call`, `session.shareLive` and `session.close`.
 
 ```
 project.create {name}                       -> {id: P}
@@ -99,6 +103,12 @@ A live session's `project_dir` is the folder its Emerick works in, with the bund
 Without `?bundle=`, the viewer and the mix use the `.erk` bundle whose `project.json` changed last. The mix is the newest audio file at the project root or in the bundle, or `?path=`. When there is none, we render `<bundle>/viewer-mix.mp3` with a one-shot `emerick --script` run on a copy of the stored project, outside the session pool, and write the peak files of the bundle's audio clips in the same run. We render again only when `project.json` changes.
 
 When the project has a marker with a length (a part of a dynamic song), the viewer redirect adds a `dynamic` URL, and the first request for it runs `dynamic.export` into `<bundle>/viewer-dynamic/` in its own one-shot run. `GET /projects/{id}/dynamic/{bundle}/viewer-dynamic/{file}` serves those files and answers 202 for `manifest.json` while the export runs, and 404 with the export's error when it fails, so the page falls back to the mix. We export again only when `project.json` changes.
+
+## Live viewer
+
+`session.shareLive` or `POST /sessions/{id}/live` gives a session a public token. Its links show the session as it plays, with no audio, and serve only the viewer, the session's peak files and the event stream, so a proxy can expose `/live/` alone. The links work while the session runs.
+
+`GET /live/{token}/events` streams two kinds of event. `document`, with the revision as its id, carries `{revision, name, document}`, the project as `project.json` holds it, on connect and whenever the project changes. `live` carries `{revision, tempo, playing, position, parts}` four times a second, with the part playing and the part queued next. One poll of the session serves every listener, and a session with no listener gets no polls. A watched session still idles out after `EMERICK_SESSION_IDLE_SECONDS` with no MCP call.
 
 The `skills/` folder holds song production skills for the agent that drives a session; the agent loads them, and the image leaves them out.
 

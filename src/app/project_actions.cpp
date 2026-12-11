@@ -258,6 +258,17 @@ core::TempoMap tempoFromParams(const Json& params, core::TempoMap tempo) {
 void registerProjectActions(Registry& registry, ProjectController& controller, Nav& nav, ViewEngine& views) {
     registry.addStateProvider("project", [&controller] { return projectState(controller); });
     registry.addStateProvider("transport", [&controller] { return transportState(controller); });
+    registry.addStateProvider("live", [&controller] { return liveState(controller); });
+    registry.addAction(
+        {.id = "project.document",
+         .title = "Read project document",
+         .description = "Returns the project as its project.json holds it, with its name, its bundle folder and the "
+                        "revision the live state reports, so a reader can draw it and read it again when "
+                        "the revision moves.",
+         .aliases = {"project json", "export document"},
+         .category = "Project",
+         .run = [&controller](const Json&) { return documentState(controller); },
+         .quiet = true});
     registry.addStateProvider("devices", [&controller] { return devicesState(controller); });
     model::Project& project = controller.project();
     registry.setUndoSteps(

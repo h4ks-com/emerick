@@ -103,9 +103,12 @@ TEST_CASE("tools/list names every tool") {
                                             "lua.eval", "screenshot"});
 }
 
-TEST_CASE("state.get lists the active limits") {
+TEST_CASE("state.get returns only the state it names, such as the active limits") {
     Fixture fixture;
-    const Json open = fixture.tool("state.get", {{"name", "limits"}}).at("structuredContent").at("limits");
+    const Json reply = fixture.tool("state.get", {{"name", "limits"}}).at("structuredContent");
+    CHECK(reply.size() == 1);
+    CHECK(fixture.tool("state.get", Json::object()).at("structuredContent").contains("limits"));
+    const Json open = reply.at("limits");
     CHECK(open == Json{{"luaTimeoutMs", nullptr},
                        {"luaMemoryMb", 256},
                        {"maxRenderSeconds", nullptr},

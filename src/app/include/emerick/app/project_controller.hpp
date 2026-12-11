@@ -105,6 +105,8 @@ public:
     [[nodiscard]] const std::filesystem::path& projectsFolder() const { return projectsFolder_; }
     // An untitled project keeps the name we gave it until saveAs names it.
     [[nodiscard]] bool untitled() const { return untitled_; }
+    // Counts the changes to the document, so a reader can tell when to read it again.
+    [[nodiscard]] std::uint64_t revision() const { return revision_; }
     [[nodiscard]] QString name() const;
     // Edited means project.json lags the document; autosave writes it about 2 s after the last edit.
     [[nodiscard]] bool edited() const { return edited_; }
@@ -352,6 +354,7 @@ private:
     std::map<std::string, double> gameValues_;
     bool recording_ = false;
     bool flushPending_ = false;
+    std::uint64_t revision_ = 0;
     core::Ticks stopTicks_ = 0;
     core::Ticks lastTicks_ = -1;
     bool lastPlaying_ = false;

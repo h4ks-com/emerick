@@ -45,6 +45,11 @@ class SessionView(Session):
     project_dir: str | None
 
 
+class LiveShare(BaseModel):
+    url: str = Field(description="The viewer page that follows the session, read-only and safe to share")
+    events_url: str = Field(description="The server-sent event stream the page reads")
+
+
 class ProjectFile(BaseModel):
     path: str
     size: int

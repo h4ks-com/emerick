@@ -48,6 +48,15 @@ def make_client(tmp_path: Path, fake_bin: Path) -> Iterator[MakeClient]:
         client.__exit__(None, None, None)
 
 
+@pytest.fixture
+def viewer_dir(tmp_path: Path) -> Path:
+    folder = tmp_path / "viewer"
+    folder.mkdir()
+    (folder / "index.html").write_text("<html>viewer</html>")
+    (folder / "emerick-viewer.wasm").write_bytes(b"\0asm" + bytes(4096))
+    return folder
+
+
 def new_project(client: TestClient, name: str = "song") -> str:
     response = client.post("/projects", json={"name": name})
     assert response.status_code == 201, response.text

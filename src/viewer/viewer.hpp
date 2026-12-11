@@ -30,6 +30,10 @@ struct Viewer {
     void exposeToQml();
     // Loads project.json bytes; returns the error text, or an empty string.
     QString load(const QByteArray& json, const QString& name);
+    // Replaces the document with a live session's {name, document} snapshot and keeps the view the person set.
+    QString follow(const QByteArray& snapshot);
+    // Shows the document's saved view, or its automation lanes, and its parts.
+    void showView();
 };
 
 }  // namespace emerick::viewer

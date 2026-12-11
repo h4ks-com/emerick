@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <string>
 
 #include "project_rig.hpp"
@@ -108,4 +109,28 @@ TEST_CASE("part.addFollow and part.removeFollow edit a part's follow actions as 
     rig.run("project.undo");
     CHECK(rig.controller->project().document().markers[0].follows.size() == 2);
     CHECK(rig.run("part.removeFollow", {{"part", "Calm"}, {"to", "Calm"}}).at("follows").size() == 1);
+}
+
+TEST_CASE("the live state follows the transport and the parts, and its revision moves only when the document changes") {
+    ProjectRig rig;
+    rig.run("project.setTempo", {{"bpm", 120}});
+    const std::string calm = rig.run("marker.add", {{"at", 0}, {"length", 4 * kBeat}, {"name", "Calm"}}).at("id");
+    const Json before = rig.registry.state("live");
+    CHECK(before.at("tempo").at("bpm") == 120);
+    CHECK_FALSE(before.at("playing").get<bool>());
+    CHECK(before.at("parts").at("playing") == calm);
+
+    const Json document = rig.run("project.document");
+    CHECK(document.at("revision") == before.at("revision"));
+    CHECK(document.at("document").at("markers").size() == 1);
+    CHECK(document.at("folder") == rig.controller->folder().string());
+
+    rig.run("part.play", {{"marker", calm}});
+    CHECK(processUntil([&] { return rig.registry.state("live").at("position").at("ticks").get<int>() > 0; }, kWaitMs));
+    CHECK(rig.registry.state("live").at("playing").get<bool>());
+    rig.run("transport.stop");
+    CHECK(rig.registry.state("live").at("revision") == before.at("revision"));
+
+    rig.run("marker.add", {{"at", 8 * kBeat}, {"length", kBeat}, {"name", "Fight"}});
+    CHECK(rig.registry.state("live").at("revision").get<std::uint64_t>() > before.at("revision").get<std::uint64_t>());
 }

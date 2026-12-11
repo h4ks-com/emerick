@@ -24,15 +24,6 @@ def wait_for_render(client: TestClient, project_id: str, timeout: float = 10) ->
     raise AssertionError("the mix never rendered")
 
 
-@pytest.fixture
-def viewer_dir(tmp_path: Path) -> Path:
-    folder = tmp_path / "viewer"
-    folder.mkdir()
-    (folder / "index.html").write_text("<html>viewer</html>")
-    (folder / "emerick-viewer.wasm").write_bytes(b"\0asm" + bytes(4096))
-    return folder
-
-
 def test_viewer_page_redirects_with_the_project_urls_then_serves_the_page(
     make_client: MakeClient, viewer_dir: Path
 ) -> None:

@@ -130,9 +130,11 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
       projectsFolder_(normalizedPath(projectsFolder.empty() ? defaultProjectsFolder() : projectsFolder)) {
     engine_.setFollowSeed(QRandomGenerator::system()->generate64());
     project_.addListener([this](const model::Change&) {
+        ++revision_;
         setEdited(true);
         scheduleFlush();
     });
+    connect(this, &ProjectController::projectReplaced, this, [this] { ++revision_; });
     connect(&registry_, &Registry::settingsChanged, this, [this] { engineTracks_ = {}; });
     connect(this, &ProjectController::transportChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::partsChanged);

@@ -9,23 +9,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 ENV CC=gcc-14 CXX=g++-14
 
-# video.render pipes frames to this ffmpeg, which takes only raw video and WAV and writes only H.264 and AAC in MP4.
+# video.render pipes frames to this ffmpeg for H.264 and AAC in MP4, and the broadcaster pipes raw float audio to it for
+# Opus in Ogg or MP3.
 FROM ubuntu:24.04 AS ffmpeg
 ARG FFMPEG_VERSION=7.1.1
 ARG FFMPEG_SHA256=733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1
 ARG JOBS=4
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates build-essential curl nasm pkg-config xz-utils libx264-dev \
+        ca-certificates build-essential curl nasm pkg-config xz-utils libx264-dev libopus-dev libmp3lame-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /ffmpeg
 RUN curl -fsSL "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" -o ffmpeg.tar.xz \
     && echo "$FFMPEG_SHA256  ffmpeg.tar.xz" | sha256sum -c - \
     && tar xJf ffmpeg.tar.xz --strip-components=1 \
-    && ./configure --enable-gpl --enable-libx264 --enable-static --disable-shared --pkg-config-flags=--static \
+    && ./configure --enable-gpl --enable-libx264 --enable-libopus --enable-libmp3lame --enable-static --disable-shared --pkg-config-flags=--static \
         --extra-ldflags=-static --disable-autodetect --disable-everything --disable-network --disable-doc \
         --disable-ffplay --disable-ffprobe --disable-debug \
-        --enable-encoder=libx264,aac --enable-decoder=rawvideo,pcm_f32le,pcm_s16le,pcm_s24le \
-        --enable-demuxer=rawvideo,wav --enable-muxer=mp4 --enable-protocol=file,pipe \
+        --enable-encoder=libx264,aac,libopus,libmp3lame --enable-decoder=rawvideo,pcm_f32le,pcm_s16le,pcm_s24le \
+        --enable-demuxer=rawvideo,wav,pcm_f32le --enable-muxer=mp4,ogg,mp3 --enable-protocol=file,pipe \
         --enable-filter=buffer,buffersink,abuffer,abuffersink,scale,format,aformat,aresample,null,anull,trim,atrim \
     && make -j "$JOBS" ffmpeg && strip ffmpeg
 

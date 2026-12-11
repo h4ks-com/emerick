@@ -82,8 +82,9 @@ std::vector<McpTool> mcpTools(Registry& registry, const UiApi& ui, LuaHost* lua,
         {"state.get", "Read one state provider by name, or all of them.", objectSchema({{"name", "string"}}),
          [&registry](const Json& arguments) {
              const auto name = optionalParam<std::string>(arguments, "name");
-             return name ? Json{{*name, registry.state(*name)}} : Json::object();
-         }},
+             return name ? Json{{*name, registry.state(*name)}} : registry.allState();
+         },
+         false},
     };
     if (lua != nullptr) {
         tools.push_back(

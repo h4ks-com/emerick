@@ -17,15 +17,40 @@ def option(name: str) -> str:
     return next(arg.split("=", 1)[1] for arg in sys.argv if arg.startswith(f"--{name}="))
 
 
+def revision(root: Path) -> int:
+    log = root / "actions.log"
+    return len(log.read_text().splitlines()) if log.exists() else 0
+
+
+def live_state(root: Path) -> dict[str, object]:
+    return {
+        "revision": revision(root),
+        "tempo": {"bpm": 120, "numerator": 4, "denominator": 4},
+        "playing": True,
+        "position": {"ticks": 960},
+        "parts": {"playing": None, "queued": None},
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         result: dict[str, object] = {}
         if message["method"] == "tools/list":
             result = {"tools": [{"name": "actions.run"}, {"name": "lua.eval"}]}
-        if message["method"] == "tools/call":
+        root = Path(option("agent-write-root"))
+        if message["method"] == "tools/call" and message["params"]["name"] == "state.get":
+            result = {"structuredContent": {"live": live_state(root)}}
+        elif message["method"] == "tools/call" and message["params"]["arguments"]["id"] == "project.document":
+            snapshot = {
+                "revision": revision(root),
+                "name": "song",
+                "folder": str(root / "song.erk"),
+                "document": {"x": 1},
+            }
+            result = {"structuredContent": {"result": snapshot}}
+        elif message["method"] == "tools/call":
             action = message["params"]["arguments"]["id"]
-            root = Path(option("agent-write-root"))
             with (root / "actions.log").open("a") as log:
                 log.write(action + "\n")
             if action == "crash":

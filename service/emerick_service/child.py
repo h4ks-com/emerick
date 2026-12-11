@@ -39,6 +39,7 @@ class ChildError(RuntimeError):
 
 class ActionResult(BaseModel):
     error: str | None = None
+    result: JsonValue = None
 
 
 class ToolResult(BaseModel):
@@ -57,7 +58,13 @@ class RpcReply(BaseModel):
 JSON_REPLY = TypeAdapter(dict[str, JsonValue])
 
 
-SHARED_DATA_ENV = ("EMERICK_LIBRARY_DIR", "EMERICK_LIBRARY_INSTALL", "EMERICK_VOICE_DIR", "EMERICK_VOICE_INSTALL")
+PASSED_ENV = (
+    "EMERICK_LIBRARY_DIR",
+    "EMERICK_LIBRARY_INSTALL",
+    "EMERICK_VOICE_DIR",
+    "EMERICK_VOICE_INSTALL",
+    "EMERICK_BROADCAST",
+)
 
 
 def child_env(home: Path) -> dict[str, str]:
@@ -73,7 +80,7 @@ def child_env(home: Path) -> dict[str, str]:
         "QT_QPA_PLATFORM": "offscreen",
         "QT_QUICK_BACKEND": "software",
         "LC_ALL": "C.UTF-8",
-        **{name: os.environ[name] for name in SHARED_DATA_ENV if name in os.environ},
+        **{name: os.environ[name] for name in PASSED_ENV if name in os.environ},
     }
 
 
@@ -143,8 +150,10 @@ class Child:
     def mcp_url(self) -> str:
         return f"http://127.0.0.1:{self.port}/mcp"
 
-    async def run_action(self, client: httpx.AsyncClient, action: str, params: dict[str, str]) -> None:
-        """Run one registry action over the child's MCP.
+    async def run_action(
+        self, client: httpx.AsyncClient, action: str, params: dict[str, str], timeout: float = 120
+    ) -> JsonValue:
+        """Run one registry action over the child's MCP and return its result.
 
         :raises ChildError: when the call or the action fails.
         :raises httpx.HTTPError: when the child does not answer.
@@ -155,7 +164,7 @@ class Child:
             "method": "tools/call",
             "params": {"name": "actions.run", "arguments": {"id": action, "params": params}},
         }
-        response = await client.post(self.mcp_url, json=body, timeout=120)
+        response = await client.post(self.mcp_url, json=body, timeout=timeout)
         try:
             reply = RpcReply.model_validate_json(response.content)
         except ValidationError as error:
@@ -163,6 +172,7 @@ class Child:
         error = reply.error.message if reply.error else reply.result.structuredContent.error if reply.result else None
         if error is not None:
             raise ChildError(f"{action}: {error}")
+        return reply.result.structuredContent.result if reply.result else None
 
     async def rpc(
         self, client: httpx.AsyncClient, method: str, params: dict[str, JsonValue], timeout: float

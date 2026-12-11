@@ -8,7 +8,8 @@ from pydantic import Field, JsonValue
 from starlette.requests import Request
 
 from emerick_service.db import Database
-from emerick_service.models import Project, ProjectFile, SessionView
+from emerick_service.live import LiveFeeds
+from emerick_service.models import LiveShare, Project, ProjectFile, SessionView
 from emerick_service.sessions import SessionManager
 
 INSTRUCTIONS = (
@@ -34,7 +35,12 @@ def session_view(manager: SessionManager, session_id: str, base: str) -> Session
     )
 
 
-def build_mcp(manager: SessionManager, db: Database) -> MCPServer:
+def live_share(feeds: LiveFeeds, session_id: str, base: str) -> LiveShare:
+    token = feeds.share(session_id)
+    return LiveShare(url=f"{base}/live/{token}/", events_url=f"{base}/live/{token}/events")
+
+
+def build_mcp(manager: SessionManager, db: Database, feeds: LiveFeeds) -> MCPServer:
     mcp = MCPServer("emerick-service", instructions=INSTRUCTIONS)
 
     def base(ctx: Context[None, Request]) -> str:
@@ -108,6 +114,18 @@ def build_mcp(manager: SessionManager, db: Database) -> MCPServer:
         db.touch(session_id)
         child = manager.running_child(session_id)
         return await child.rpc(manager.client, "tools/call", {"name": tool, "arguments": arguments}, call_timeout())
+
+    @mcp.tool(
+        name="session.shareLive",
+        description=(
+            "Return a public link to a read-only page that follows a live session's project and playhead with no "
+            "audio, and the event stream the page reads. Anyone with the link can watch the session, read-only. "
+            "Add ?delay=<seconds> to the link to hold the page back, such as to match a radio "
+            "stream."
+        ),
+    )
+    def session_share_live(session_id: str, ctx: Context[None, Request]) -> LiveShare:
+        return live_share(feeds, session_id, base(ctx))
 
     @mcp.tool(
         name="session.close",

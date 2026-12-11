@@ -22,10 +22,12 @@ from starlette.routing import Mount
 from emerick_service.child import ChildError, check_flags
 from emerick_service.config import Settings, StorageKind
 from emerick_service.db import Database
-from emerick_service.mcp_tools import base_url, build_mcp, session_view
+from emerick_service.live import LiveFeeds
+from emerick_service.mcp_tools import base_url, build_mcp, live_share, session_view
 from emerick_service.models import (
     LIVE_STATUSES,
     Health,
+    LiveShare,
     Project,
     ProjectCreate,
     ProjectFile,
@@ -128,7 +130,8 @@ def create_app(settings: Settings, storage: Storage | None = None) -> FastAPI:
     client = httpx.AsyncClient(timeout=httpx.Timeout(10, read=None), limits=httpx.Limits(max_keepalive_connections=0))
     manager = SessionManager(settings, db, storage or make_storage(settings), client)
     renderer = Renderer(settings, db, manager.storage)
-    mcp = build_mcp(manager, db)
+    feeds = LiveFeeds(manager)
+    mcp = build_mcp(manager, db, feeds)
     mcp_app = mcp.streamable_http_app(
         json_response=True,
         stateless_http=True,
@@ -348,6 +351,33 @@ def create_app(settings: Settings, storage: Storage | None = None) -> FastAPI:
             headers={name: value for name, value in response.headers.items() if name in FORWARDED_RESPONSE_HEADERS},
             background=BackgroundTask(response.aclose),
         )
+
+    @app.post("/sessions/{session_id}/live")
+    def share_live(request: Request, session_id: str) -> LiveShare:
+        return live_share(feeds, session_id, base_url(settings.public_url, request))
+
+    @app.get("/live/{token}/events")
+    def live_events(token: str) -> StreamingResponse:
+        return StreamingResponse(
+            feeds.feed(token).events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.get("/live/{token}/")
+    def live_page(request: Request, token: str) -> Response:
+        feeds.feed(token)
+        index = viewer_file(settings.viewer_dir, "index.html")
+        if "live" in request.query_params:
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        query = urlencode({"live": "events", **request.query_params})
+        return RedirectResponse(f"{request.url.path}?{query}", status_code=307)
+
+    @app.get("/live/{token}/{name:path}")
+    def live_file(request: Request, token: str, name: str) -> Response:
+        if PurePosixPath(name).parent.name == ".peaks":
+            return FileResponse(feeds.peaks(token, name), headers={"Cache-Control": "no-cache"})
+        return viewer_asset(request, name)
 
     app.router.routes.append(Mount("/", app=mcp_app))
     return app

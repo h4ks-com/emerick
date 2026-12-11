@@ -3,6 +3,7 @@
 #include <QQmlEngine>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <string>
 
 #include "emerick/app/clip_notes.hpp"
 #include "emerick/app/control_curve.hpp"
@@ -63,13 +64,30 @@ QString Viewer::load(const QByteArray& json, const QString& name) {
     } catch (const std::runtime_error& error) {
         return QString::fromUtf8(error.what());
     }
+    showView();
+    return {};
+}
+
+QString Viewer::follow(const QByteArray& snapshot) {
+    try {
+        const nlohmann::json json = nlohmann::json::parse(snapshot.toStdString());
+        project.setDocument(model::documentFromJson(json.at("document")),
+                            QString::fromStdString(json.value("name", std::string{})));
+    } catch (const nlohmann::json::exception& error) {
+        return QString::fromUtf8(error.what());
+    } catch (const std::runtime_error& error) {
+        return QString::fromUtf8(error.what());
+    }
+    return {};
+}
+
+void Viewer::showView() {
     if (project.document().view.empty()) {
         showAutomation(project.document(), nav);
     } else {
         app::applyViewState(nav, project.document().view);
     }
     nav.setPartsOpen(project.hasParts());
-    return {};
 }
 
 }  // namespace emerick::viewer

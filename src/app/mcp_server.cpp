@@ -153,7 +153,9 @@ Json McpServer::callTool(const Json& params) const {
         result = Json{{"value", std::move(result)}};
     }
     const bool isError = result.contains("error");
-    result["state"] = registry_->allState();
+    if (tool->returnsState) {
+        result["state"] = registry_->allState();
+    }
     return {{"content", {{{"type", "text"}, {"text", dumped(result)}}}},
             {"structuredContent", result},
             {"isError", isError}};

@@ -16,7 +16,8 @@
 <body>
   <!-- ?project=, ?mix=, ?bundle= and ?dynamic= name project.json, the rendered mix, the bundle folder the peak files sit in
        and the folder a dynamic.export wrote. With ?dynamic= the page plays that song through the runtime, and the
-       rendered mix when the song does not load. -->
+       rendered mix when the song does not load. ?live= names a live session's event stream, which the page follows with
+       no audio, ?delay= seconds behind it. -->
   <div id="screen"></div>
   <div id="status">Wait for the viewer to load</div>
   <audio id="mix" preload="auto" hidden></audio>
@@ -28,6 +29,9 @@
     const project = absolute(query.get("project") ?? "project.json");
     const bundle = absolute(query.get("bundle") ?? new URL(".", project).href);
     const mix = absolute(query.get("mix") ?? "mix");
+    const live = query.get("live");
+    const delayMs = 1000 * Math.max(0, Number(query.get("delay")) || 0);
+    let session = "waiting";
     const status = document.getElementById("status");
     let viewerReady = false;
     let mixState = "rendering";
@@ -47,6 +51,7 @@
       status.classList.toggle("corner", viewerReady);
       status.textContent = failure ? failure
         : !viewerReady ? "Wait for the viewer to load"
+        : live ? (session === "waiting" ? "Wait for the live session" : session === "ended" ? "Reload the page to follow the session again" : "")
         : song === "loading" ? "Wait for the song to load"
         : song === "ready" ? (played ? "" : "Click a part to play")
         : mixState === "rendering" ? "Wait for the mix to render"
@@ -107,8 +112,47 @@
       setSong("ready");
     }
 
+    // The viewer's C++ reads emerickLive by name, so we keep its name and fields in step with followLive.
+    function followSession(url) {
+      let reported = {playing: false, position: {ticks: 0}, parts: {playing: null, queued: null}};
+      let reportedAt = 0;
+      window.emerickLive = {
+        revision: null,
+        document: "",
+        state: () => ({
+          playing: reported.playing,
+          playingPart: reported.parts.playing,
+          queuedPart: reported.parts.queued?.part ?? null,
+          queuedAtTicks: reported.parts.queued?.at.ticks ?? null,
+          positionTicks: reported.position.ticks,
+          ageSeconds: Math.min((performance.now() - reportedAt) / 1000, 2),
+        }),
+      };
+      const later = apply => event => setTimeout(() => apply(event), delayMs);
+      const events = new EventSource(url);
+      events.addEventListener("document", later(event => {
+        window.emerickLive.document = event.data;
+        window.emerickLive.revision = Number(event.lastEventId);
+        session = "live";
+        showStatus();
+      }));
+      events.addEventListener("live", later(event => {
+        reported = JSON.parse(event.data);
+        reportedAt = performance.now();
+      }));
+      events.onerror = () => {
+        if (events.readyState === EventSource.CLOSED) {
+          reported = {...reported, playing: false};
+          session = "ended";
+          showStatus();
+        }
+      };
+    }
+
     function start() {
-      if (song === "loading") {
+      if (live) {
+        followSession(absolute(live));
+      } else if (song === "loading") {
         loadSong(absolute(query.get("dynamic")).replace(/\/?$/, "/")).catch(() => {
           setSong("failed");
           waitForMix();
@@ -117,7 +161,7 @@
         waitForMix();
       }
       return qtLoad({
-        arguments: [project, "--bundle", bundle],
+        arguments: live ? [project, "--bundle", bundle, "--live"] : [project, "--bundle", bundle],
         qt: {
           entryFunction: window.emerick_viewer_entry,
           containerElements: [document.getElementById("screen")],

@@ -25,6 +25,10 @@ Json tempoState(const core::TempoMap& tempo);
 Json projectState(ProjectController& controller);
 Json cycleState(const model::Document& document);
 Json transportState(const ProjectController& controller);
+// The document as a project file holds it, with its revision, name and bundle folder, for a reader that draws it.
+Json documentState(ProjectController& controller);
+// What a watcher of the project follows: the document's revision, the tempo, the transport and the parts.
+Json liveState(ProjectController& controller);
 PartsNow partsNow(const ProjectController& controller);
 // The part that plays, as a marker id or null, and the queued change as {part, at} or null.
 Json partsState(const ProjectController& controller);

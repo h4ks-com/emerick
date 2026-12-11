@@ -103,7 +103,10 @@ def test_child_gets_roots_and_limits(tmp_path: Path) -> None:
     assert not any(arg.startswith(("--lua-timeout-ms", "--bundled-plugins-only")) for arg in unlimited)
 
 
-def test_child_reads_the_shared_library_and_voice_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_child_reads_the_shared_folders_and_the_broadcast_switch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EMERICK_BROADCAST", "1")
     monkeypatch.setenv("EMERICK_LIBRARY_DIR", "/data/libraries")
     monkeypatch.delenv("EMERICK_LIBRARY_INSTALL", raising=False)
     monkeypatch.setenv("EMERICK_VOICE_DIR", "/data/voices")
@@ -113,6 +116,7 @@ def test_child_reads_the_shared_library_and_voice_folders(tmp_path: Path, monkey
     assert "EMERICK_LIBRARY_INSTALL" not in env
     assert env["EMERICK_VOICE_DIR"] == "/data/voices"
     assert "EMERICK_VOICE_INSTALL" not in env
+    assert env["EMERICK_BROADCAST"] == "1"
 
 
 def test_top_level_mcp_lists_tools(make_client: MakeClient) -> None:
@@ -137,6 +141,7 @@ def test_top_level_mcp_lists_tools(make_client: MakeClient) -> None:
         "session.tools",
         "session.call",
         "session.close",
+        "session.shareLive",
     }
 
 

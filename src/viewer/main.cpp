@@ -14,6 +14,7 @@
 #include <emscripten/val.h>
 
 #include <string>
+#include <utility>
 #endif
 
 using emerick::viewer::DynamicState;
@@ -23,6 +24,13 @@ namespace {
 
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
+
+void reportLoadError(const QString& error) {
+    qWarning().noquote() << error;
+#ifdef Q_OS_WASM
+    emscripten::val::global().call<void>("emerickLoadError", error.toStdString());
+#endif
+}
 
 #ifdef Q_OS_WASM
 constexpr int kAudioPollMs = 30;
@@ -95,8 +103,7 @@ constexpr int kRuntimePollMs = 30;
 // The player reports null for the part that plays or waits and for the tick a change plays at, while none does.
 std::string textOf(const emscripten::val& value) { return value.isNull() ? std::string{} : value.as<std::string>(); }
 
-DynamicState runtimeState(const emscripten::val& player) {
-    const emscripten::val state = player.call<emscripten::val>("state");
+DynamicState runtimeState(const emscripten::val& state) {
     return {.playing = state["playing"].as<bool>(),
             .playingPart = textOf(state["playingPart"]),
             .queuedPart = textOf(state["queuedPart"]),
@@ -108,7 +115,7 @@ void followRuntime(Viewer& viewer, QObject* owner) {
     auto* timer = new QTimer(owner);
     QObject::connect(timer, &QTimer::timeout, owner, [&viewer] {
         if (const emscripten::val player = dynamicPlayer(); !player.isUndefined()) {
-            viewer.project.setDynamicState(runtimeState(player));
+            viewer.project.setDynamicState(runtimeState(player.call<emscripten::val>("state")));
         }
     });
     timer->start(kRuntimePollMs);
@@ -130,14 +137,34 @@ void followRuntime(Viewer& viewer, QObject* owner) {
                      [call, &viewer] { call("toggle", viewer.project.firstPart().toStdString()); });
     QObject::connect(&registry, &emerick::viewer::ViewerRegistry::pauseRequested, owner, [call] { call("stop"); });
 }
-#endif
 
-void reportLoadError(const QString& error) {
-    qWarning().noquote() << error;
-#ifdef Q_OS_WASM
-    emscripten::val::global().call<void>("emerickLoadError", error.toStdString());
-#endif
+// The session reports its position a few times a second, so we move the playhead on by the time since the report.
+void followLive(Viewer& viewer, QObject* owner) {
+    auto* timer = new QTimer(owner);
+    QObject::connect(timer, &QTimer::timeout, owner, [&viewer, shown = -1.0, viewShown = false]() mutable {
+        const emscripten::val live = emscripten::val::global("emerickLive");
+        if (live.isUndefined() || live["revision"].isNull()) {
+            return;
+        }
+        if (const auto revision = live["revision"].as<double>(); revision != shown) {
+            shown = revision;
+            if (const QString error = viewer.follow(QByteArray::fromStdString(live["document"].as<std::string>()));
+                !error.isEmpty()) {
+                reportLoadError(error);
+            } else if (!std::exchange(viewShown, true)) {
+                viewer.showView();
+            }
+        }
+        const emscripten::val reported = live.call<emscripten::val>("state");
+        DynamicState state = runtimeState(reported);
+        if (state.playing) {
+            state.positionTicks += viewer.project.document().tempo.secondsToTicks(reported["ageSeconds"].as<double>());
+        }
+        viewer.project.setDynamicState(state);
+    });
+    timer->start(kRuntimePollMs);
 }
+#endif
 
 void loadProject(Viewer& viewer, QNetworkAccessManager& network, const QUrl& url) {
     QNetworkReply* reply = network.get(QNetworkRequest{url});
@@ -159,7 +186,9 @@ int run(int argc, char** argv) {
     QCommandLineParser parser;
     parser.addPositionalArgument("project", "URL or path of the project.json to show.");
     const QCommandLineOption bundle("bundle", "URL of the bundle folder the peak files sit in.", "url");
+    const QCommandLineOption live("live", "Follow the live session the page streams, with no audio.");
     parser.addOption(bundle);
+    parser.addOption(live);
     parser.process(application);
 
     const QUrl project = QUrl::fromUserInput(parser.positionalArguments().value(0, QStringLiteral("project.json")),
@@ -175,12 +204,18 @@ int run(int argc, char** argv) {
         return 1;
     }
     view.resize(kWidth, kHeight);
-#ifdef Q_OS_WASM
-    followMix(viewer, &view);
-    followRuntime(viewer, &view);
-#endif
     QNetworkAccessManager network;
-    loadProject(viewer, network, project);
+    if (parser.isSet(live)) {
+#ifdef Q_OS_WASM
+        followLive(viewer, &view);
+#endif
+    } else {
+#ifdef Q_OS_WASM
+        followMix(viewer, &view);
+        followRuntime(viewer, &view);
+#endif
+        loadProject(viewer, network, project);
+    }
 #ifdef Q_OS_WASM
     // A full screen window fills the page's container without a title bar, and taking focus gives it the keys.
     view.showFullScreen();

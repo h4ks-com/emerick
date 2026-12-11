@@ -14,6 +14,7 @@
 #include "emerick/engine/effects.hpp"
 #include "emerick/model/automation.hpp"
 #include "emerick/model/controls.hpp"
+#include "emerick/model/json.hpp"
 #include "emerick/model/midi_notes.hpp"
 #include "emerick/model/part.hpp"
 
@@ -323,6 +324,24 @@ Json transportState(const ProjectController& controller) {
             {"sync", syncState(controller)},
             {"meters", controller.meters().state()},
             {"stream", streamState(controller.engine())}};
+}
+
+Json documentState(ProjectController& controller) {
+    controller.flush();
+    return {{"revision", controller.revision()},
+            {"name", controller.name().toStdString()},
+            {"folder", controller.folder().string()},
+            {"document", model::toJson(controller.project().document())}};
+}
+
+Json liveState(ProjectController& controller) {
+    controller.flush();
+    const core::TempoMap& tempo = controller.project().document().tempo;
+    return {{"revision", controller.revision()},
+            {"tempo", tempoState(tempo)},
+            {"playing", controller.playing()},
+            {"position", positionState(controller.positionTicks(), tempo)},
+            {"parts", partsState(controller)}};
 }
 
 Json midiOutputChoices(const ProjectController& controller) {

@@ -13,6 +13,7 @@
 
 #include "emerick/core/join.hpp"
 #include "emerick/core/words.hpp"
+#include "emerick/vocal/readings.hpp"
 
 namespace emerick::vocal {
 
@@ -99,11 +100,24 @@ std::vector<std::string> wordsOf(std::string_view text) {
 
 }  // namespace
 
-std::vector<std::string> lyricsOf(std::string_view text) {
+std::vector<std::string> lyricsOf(std::string_view text, std::string_view language) {
     std::vector<std::string> lyrics;
     for (const std::string& word : wordsOf(text)) {
         if (continuesWord(word) || !spelledPhonemes(word).empty()) {
             lyrics.push_back(word);
+            continue;
+        }
+        const std::string letters = withoutSymbols(word);
+        if (!word.contains('-') && language == "zh" && allHan(letters)) {
+            std::ranges::move(lettersOf(letters), std::back_inserter(lyrics));
+            continue;
+        }
+        if (!word.contains('-') && (hasKana(letters) || (language == "ja" && hasHan(letters)))) {
+            // The singers split a word at its vowels, so we give っ no note of its own.
+            const auto notes =
+                std::ranges::count_if(japaneseSyllables(letters), [](const std::string& mora) { return mora != "っ"; });
+            lyrics.push_back(word);
+            lyrics.insert(lyrics.end(), notes > 1 ? static_cast<std::size_t>(notes - 1) : 0, "+");
             continue;
         }
         const std::vector<std::string> syllables =

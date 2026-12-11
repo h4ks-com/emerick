@@ -34,8 +34,10 @@ struct PathPoint {
 
 // The lyric of each note that text sings, in order. Spaces part the words, and a word with hyphens such as "hel-lo"
 // sings as the whole word on its first note and "+" on each later syllable, which the singers read as the next
-// syllable of the word. A word that already starts with "+", or is "-", stays as typed.
-[[nodiscard]] std::vector<std::string> lyricsOf(std::string_view text);
+// syllable of the word. A word that already starts with "+", or is "-", stays as typed. In "zh" each Chinese character
+// of a word made of them sings on its own note, and in "ja", or for any word with kana, a word sings a note per mora of
+// its reading, with っ on the note before.
+[[nodiscard]] std::vector<std::string> lyricsOf(std::string_view text, std::string_view language = {});
 
 // The notes in the order lyrics go onto them: by start, the higher pitch first.
 [[nodiscard]] std::vector<model::Note> notesInSingingOrder(std::vector<model::Note> notes);

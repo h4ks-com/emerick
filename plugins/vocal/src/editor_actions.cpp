@@ -20,6 +20,8 @@
 #include "emerick/model/midi_notes.hpp"
 #include "emerick/vocal/editor.hpp"
 #include "emerick/vocal/plugin.hpp"
+#include "emerick/vocal/readings.hpp"
+#include "emerick/vocal/track_phrases.hpp"
 
 namespace emerick::vocal {
 
@@ -149,7 +151,9 @@ Json clearPitchOffset(app::ProjectController& controller, const Json& params) {
 Json setLyrics(app::ProjectController& controller, const app::Nav& nav, const Json& params) {
     const model::ClipId clip = app::targetClip(controller, nav, params);
     const std::vector<model::NoteId> ids = app::targetNotes(controller, nav, clip, params, app::AllWhenNone::yes);
-    const std::vector<std::string> lyrics = lyricsOf(app::param<std::string>(params, "text"));
+    const std::optional<model::ClipRef> vocal = vocalClipWithId(controller, clip);
+    const std::vector<std::string> lyrics =
+        lyricsOf(app::param<std::string>(params, "text"), vocal ? settingsOf(*vocal->track).language : std::string{});
     if (lyrics.empty()) {
         throw AppError("type the lyrics to sing, words parted by spaces and syllables by hyphens");
     }
@@ -285,8 +289,11 @@ void registerEditorActions(app::Registry& registry, app::ProjectController& cont
          .description = "Writes text onto the selected notes, or every note of the clip when none is selected, in time "
                         "order as one undo step. Spaces part the words, and a word with hyphens such as hel-lo sings "
                         "the whole word on its first note and \"+\" on each later syllable; a word that starts with "
-                        "\"+\", or is \"-\", stays as typed. Notes past the text keep their lyrics, and the result "
-                        "lists the words left over.",
+                        "\"+\", or is \"-\", stays as typed. On a track that sings zh each Chinese character takes its "
+                        "own note, and a word with kana, or with kanji on a track that sings ja, sings a note per mora "
+                        "of its reading with っ on the note before, the same way as a hyphenated word. Notes past the "
+                        "text keep "
+                        "their lyrics, and the result lists the words left over.",
          .aliases = {"lyrics", "write lyrics", "sing words"},
          .category = "Vocal",
          .schema = {{"required", {"text"}},
@@ -295,6 +302,24 @@ void registerEditorActions(app::Registry& registry, app::ProjectController& cont
                       {"notes", {{"type", "array"}, {"items", {{"type", "string"}}}}},
                       {"text", {{"type", "string"}}}}}},
          .run = [&controller, &nav](const Json& params) { return setLyrics(controller, nav, params); }});
+    registry.addAction(
+        {.id = "vocal.spell",
+         .title = "Spell lyrics",
+         .description =
+             "Returns text as a singer reads it in language, the same reading a vocal track sings. In ja each run of "
+             "words parted by spaces reads as hiragana, one kana per mora, with kanji read as words, the particles は "
+             "and へ as わ and え, を as お and ー as the vowel it holds. In zh each Chinese character reads as "
+             "toneless "
+             "pinyin with ü as v, parted by spaces, with the characters of its line around it. Line breaks stay, lines "
+             "that start with \"[\" stay as written, and text in any other language comes back as written.",
+         .aliases = {"read lyrics", "kana", "pinyin"},
+         .category = "Vocal",
+         .schema = {{"required", {"text", "language"}},
+                    {"properties", {{"text", {{"type", "string"}}}, {"language", {{"type", "string"}}}}}},
+         .run = [](const Json& params) {
+             return Json{{"text", spelledLyrics(app::param<std::string>(params, "text"),
+                                                app::param<std::string>(params, "language"))}};
+         }});
     registry.addAction(
         {.id = "vocal.playPhrase",
          .title = "Play phrase",

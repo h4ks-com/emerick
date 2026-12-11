@@ -52,7 +52,9 @@ struct SungWord {
 };
 
 // The phonemes of the word that starts at note: its spelled phonemes, else the dictionary entry of its lyric or of
-// its lyric in lower case, else the lyric as one phoneme, else its English reading: the CMUdict pronunciation, each
+// its lyric in lower case, else the lyric as one phoneme, else for kanji, kana or Chinese characters the dictionary
+// entry of each syllable they read as, kana by mora and Chinese as pinyin, else its English reading: the CMUdict
+// pronunciation, each
 // part of a hyphenated word, then a guess from a CMUdict stem and suffix, two CMUdict words joined, or its spelling,
 // each only when the voice sings all its phonemes. Throws SingError naming what the voice does not know.
 [[nodiscard]] SungWord sungWord(const SungNote& note, const Lexicon& lexicon);
@@ -64,6 +66,7 @@ struct SungWord {
                                                               const PhonemeDictionary& dictionary);
 
 // The sentences of notes, which must be sorted and must not overlap. Each guessed word adds its notice to notices.
+// Chinese characters on consecutive words read together, so a character reads with the phrase its neighbours form.
 [[nodiscard]] std::vector<Sentence> sentencesOf(const std::vector<SungNote>& notes, const Lexicon& lexicon,
                                                 std::vector<std::string>* notices = nullptr);
 

@@ -10,6 +10,9 @@ namespace emerick::vocal {
 // The lyric as hiragana when it is hiragana, katakana or a romaji syllable of the standard Japanese set.
 [[nodiscard]] std::optional<std::string> hiraganaOf(std::string_view lyric);
 
+// The text with each katakana letter as its hiragana.
+[[nodiscard]] std::string asHiragana(std::string_view text);
+
 // The romaji of a hiragana or katakana syllable of the standard Japanese set, in its Hepburn spelling.
 [[nodiscard]] std::optional<std::string> romajiOf(std::string_view lyric);
 

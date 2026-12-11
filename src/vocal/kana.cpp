@@ -74,6 +74,14 @@ bool isHiragana(QChar letter) { return letter.unicode() >= kFirstHiragana && let
 
 }  // namespace
 
+std::string asHiragana(std::string_view text) {
+    QString letters = QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
+    for (QChar& letter : letters) {
+        letter = QChar(toHiragana(letter.unicode()));
+    }
+    return letters.toStdString();
+}
+
 std::optional<std::string> hiraganaOf(std::string_view lyric) {
     QString text = QString::fromUtf8(lyric.data(), static_cast<qsizetype>(lyric.size())).trimmed();
     for (QChar& letter : text) {

@@ -19,6 +19,7 @@ add_library(emerick_vocal
     kana.cpp
     onnx_model.cpp
     oto.cpp
+    readings.cpp
     resample.cpp
     utau_singer.cpp
     world_voice.cpp
@@ -29,6 +30,8 @@ target_link_libraries(emerick_vocal PUBLIC emerick_vocal_score PRIVATE emerick_e
 emerick_target(emerick_vocal)
 qt_add_resources(emerick_vocal cmudict PREFIX /cmudict BASE ${cmudict_SOURCE_DIR}
     FILES ${cmudict_SOURCE_DIR}/cmudict.dict ${cmudict_SOURCE_DIR}/LICENSE)
+qt_add_resources(emerick_vocal readings PREFIX /readings BASE data
+    FILES data/japanese.bin data/chinese.txt data/ipadic-COPYING data/pypinyin-LICENSE)
 
 if(EMERICK_BUILD_TESTS)
     emerick_test(emerick_vocal_tests
@@ -41,6 +44,7 @@ if(EMERICK_BUILD_TESTS)
         tests/kana_test.cpp
         tests/phrases_test.cpp
         tests/pitch_line_test.cpp
+        tests/readings_test.cpp
         tests/resample_test.cpp
         tests/utau_singer_test.cpp)
     target_include_directories(emerick_vocal_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

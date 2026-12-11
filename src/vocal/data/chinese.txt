@@ -41924,15 +41924,10 @@
 一丘之貉	yi qiu zhi he
 一了	yi liao
 一了百了	yi liao bai liao
-一了百当	yi liao bai dang
 一似	yi si
 一佛出世	yi fo chu shi
-一刹那	yi cha na
 一口两匙	yi kou liang chi
-一叶扁舟	yi ye pian zhou
-一夕一朝	yi xi yi zhao
-一字长城	yi zi chang cheng
-一字长蛇阵	yi zi chang she zhen
+一块石头落了地	yi kuai shi tou luo le di
 一宿	yi xiu
 一弹指顷	yi tan zhi qing
 一扎	yi za
@@ -41940,26 +41935,21 @@
 一报还一报	yi bao huan yi bao
 一撮	yi zuo
 一无所长	yi wu suo chang
-一无长物	yi wu chang wu
 一日三省	yi ri san xing
 一日之长	yi ri zhi chang
 一暴十寒	yi pu shi han
 一朝	yi zhao
-一朝一夕	yi zhao yi xi
-一朝之忿	yi zhao zhi fen
-一朝之患	yi zhao zhi huan
-一朝千里	yi zhao qian li
+一朝天子一朝臣	yi chao tian zi yi chao chen
 一模一样	yi mu yi yang
 一步步地	yi bu bu de
 一死了之	yi si liao zhi
 一物降一物	yi wu xiang yi wu
 一百二十行	yi bai er shi hang
-一目了然	yi mu liao ran
 一目五行	yi mu wu hang
 一目十行	yi mu shi hang
 一目数行	yi mu shu hang
 一笑了之	yi xiao liao zhi
-一见了然	yi jian liao ran
+一笑了事	yi xiao le shi
 一觉	yi jiao
 一言中的	yi yan zhong di
 一语中的	yi yu zhong di
@@ -41978,62 +41968,46 @@
 一驮粮	yi duo liang
 七十二行	qi shi er hang
 七行俱下	qi hang ju xia
-七返还丹	qi fan huan dan
 七长八短	qi chang ba duan
 万俟	mo qi
-万古长存	wan gu chang cun
-万古长春	wan gu chang chun
-万古长青	wan gu chang qing
-万头攒动	wan tou cuan dong
 万家生佛	wan jia sheng fo
 万箭攒心	wan jian cuan xin
-万里长城	wan li chang cheng
-万里长征	wan li chang zheng
 三不拗六	san bu niu liu
 三十六行	san shi liu hang
-三句不离本行	san ju bu li ben hang
-三句话不离本行	san ju hua bu li ben hang
 三天两宿	san tian liang xiu
+三徙成都	san xi cheng dou
 三百六十行	san bai liu shi hang
 三省吾身	san xing wu shen
 三臡八菹	san ni ba zu
 三藏	san zang
 三重	san chong
-三重唱	san chong chang
 三长两短	san chang liang duan
 三长四短	san chang si duan
 上行	shang hang
-下不了台	xia bu liao tai
+上行下效	shang xing xia xiao
 下乘	xia sheng
 下调	xia tiao
 不了	bu liao
-不了不当	bu liao bu dang
 不了了之	bu liao liao zhi
 不了而了	bu liao er liao
 不亦说乎	bu yi yue hu
-不到长城非好汉	bu dao chang cheng fei hao han
 不可揆度	bu ke kui duo
-不可究诘	bu ke jiu jie
-不念僧面念佛面	bu nian seng mian nian fo mian
 不战而降	bu zhan er xiang
 不犯着	bu fan zhao
-不甚了了	bu shen liao liao
-不相称	bu xiang chen
 不省人事	bu xing ren shi
 不看僧面看佛面	bu kan seng mian kan fo mian
 不着疼热	bu zhuo teng re
-不着边际	bu zhuo bian ji
 不粘锅	bu nian guo
 不胜杯杓	bu sheng bei shao
 不胜桮杓	bu sheng bei shao
-不见经传	bu jian jing zhuan
 不辟斧钺	bu bi fu yue
 不遗寸长	bu yi cun chang
-与世长辞	yu shi chang ci
+丑媳妇总得见公婆	chou xi fu zong de jian gong po
 丑角	chou jue
-专业银行	zhuan ye yin hang
 专差	zhuan chai
 专长	zhuan chang
+且食蛤蜊	qie shi ha li
+东躲西藏	dong duo xi cang
 东量西折	dong liang xi she
 东阿	dong e
 东飘西泊	dong piao xi bo
@@ -42042,30 +42016,24 @@
 丢卒保车	diu zu bao ju
 两肋插刀	liang lei cha dao
 两重天	liang chong tian
-严肃音乐	yan su yin yue
-中国农业银行	zhong guo nong ye yin hang
 中牟	zhong mu
 中行	zhong hang
 中都	zhong du
 中长	zhong chang
-中长期	zhong chang qi
-中长跑	zhong chang pao
 丰草长林	feng cao chang lin
 临了	lin liao
 临崖勒马	lin ya le ma
-临时抱佛脚	lin shi bao fo jiao
 临深履薄	lin shen lv bo
+丹凤朝阳	dan feng chao yang
 丹参	dan shen
-为之语塞	wei zhi yu se
 主角	zhu jue
 丽都	li du
-久别重逢	jiu bie chong feng
 久安长治	jiu an chang zhi
 久长	jiu chang
 义薄云天	yi bo yun tian
+乌头白马生角	wu tou bai ma sheng jiao
 乍暖还寒	zha nuan huan han
 乐亭	lao ting
-乐亭县	lao ting xian
 乐器	yue qi
 乐团	yue tuan
 乐坛	yue tan
@@ -42073,7 +42041,6 @@
 乐工	yue gong
 乐师	yue shi
 乐府	yue fu
-乐府诗	yue fu shi
 乐律	yue lv
 乐感	yue gan
 乐户	yue hu
@@ -42092,36 +42059,22 @@
 乐队	yue dui
 乐音	yue yin
 乘舆	sheng yu
-乘间伺隙	cheng jian si xi
+乘舆播越	cheng yu bo yue
 乜斜缠帐	nie xie chan zhang
 九垓八埏	jiu gai ba yan
 九行八业	jiu hang ba ye
 九重	jiu chong
-九重关	jiu chong guan
-九重城	jiu chong cheng
-九重墙	jiu chong qiang
-九重天	jiu chong tian
-九重宫	jiu chong gong
-九重泉	jiu chong quan
-九重锁	jiu chong suo
-九重闺	jiu chong gui
-九重阁	jiu chong ge
-九重霄	jiu chong xiao
 乞降	qi xiang
 乡长	xiang chang
-书归正传	shu gui zheng zhuan
-买椟还珠	mai du huan zhu
 乱弹	luan tan
-乱弹琴	luan tan qin
 乱箭攒心	luan jian cuan xin
 乳臭	ru xiu
-乳臭未干	ru xiu wei gan
+乳臭未除	ru chou wei chu
 了不可见	liao bu ke jian
 了不得	liao bu de
 了不起	liao bu qi
 了不长进	liao bu zhang jin
 了了	liao liao
-了了可见	liao liao ke jian
 了事	liao shi
 了却	liao que
 了如指掌	liao ru zhi zhang
@@ -42131,11 +42084,8 @@
 了悟	liao wu
 了断	liao duan
 了无	liao wu
-了无惧色	liao wu ju se
 了望台	liao wang tai
 了然	liao ran
-了然于胸	liao ran yu xiong
-了然无闻	liao ran wu wen
 了结	liao jie
 了若指掌	liao ruo zhi zhang
 了解	liao jie
@@ -42145,38 +42095,30 @@
 争短论长	zheng duan lun chang
 争长竞短	zheng chang jing duan
 争长论短	zheng chang lun duan
-二万五千里长征	er wan wu qian li chang zheng
 二十八宿	er shi ba xiu
 二重	er chong
-二重唱	er chong chang
-二重奏	er chong zou
-二重性	er chong xing
-二重根	er chong gen
 于思	yu sai
 云朝雨暮	yun zhao yu mu
 云窗雾槛	yun chuang wu jian
 五藏六府	wu zang liu fu
 五行八作	wu hang ba zuo
 五行并下	wu hang bing xia
-五言长城	wu yan chang cheng
 五金行	wu jin hang
+井底虾蟆	jing di xia ma
 交响乐	jiao xiang yue
 交差	jiao chai
 交恶	jiao wu
 交行	jiao hang
 交还	jiao huan
-交通梗塞	jiao tong geng se
 京都	jing du
 亲家	qing jia
-亲家公	qing jia gong
-亲家母	qing jia mu
 人事不省	ren shi bu xing
 人参	ren shen
-人参果	ren shen guo
 人模狗样	ren mu gou yang
-人生如朝露	ren sheng ru zhao lu
+人生朝露	ren sheng chao lu
 人生自古谁无死	ren sheng zi gu shei wu si
 人给家足	ren ji jia zu
+人行道	ren xing dao
 人足家给	ren zu jia ji
 人轧人	ren ga ren
 什件儿	shi jian er
@@ -42189,13 +42131,10 @@
 什锦	shi jin
 仇姓	qiu xing
 今朝	jin zhao
-今朝有酒今朝醉	jin zhao you jiu jin zhao zui
 从长商议	cong chang shang yi
 从长计议	cong chang ji yi
 从长计较	cong chang ji jiao
 仓卒	cang cu
-仓卒主人	cang cu zhu ren
-仓卒之际	cang cu zhi ji
 仔密	zi mi
 仔猪	zi zhu
 仔畜	zi chu
@@ -42222,21 +42161,17 @@
 仿徨失措	pang huang shi cuo
 伎俩	ji liang
 伏而咶天	fu er shi tian
-伏虎降龙	fu hu xiang long
 众口难调	zhong kou nan tiao
 众好众恶	zhong hao zhong wu
 众星攒月	zhong xing cuan yue
 众毛攒裘	zhong mao cuan qiu
 众矢之的	zhong shi zhi di
 会计	kuai ji
-会计制度	kuai ji zhi du
-会计师	kuai ji shi
 伛偻	yu lv
 传柄移藉	chuan bing yi jie
 传略	zhuan lve
 传神阿堵	chuan shen e du
 传记	zhuan ji
-传记片	zhuan ji pian
 伸长	shen chang
 伺弄	si nong
 伺机	si ji
@@ -42249,7 +42184,6 @@
 似懂非懂	si dong fei dong
 似是而非	si shi er fei
 似曾	si ceng
-似曾相识	si ceng xiang shi
 似有如无	si you ru wu
 似水如鱼	si shui ru yu
 似水流年	si shui liu nian
@@ -42260,15 +42194,12 @@
 似非而是	si fei er shi
 伽利略	jia li lve
 伽蓝	qie lan
-住一宿	zhu yi xiu
-何其相似乃尔	he qi xiang si nai er
 何曾	he zeng
 余勇可贾	yu yong ke gu
 佛事	fo shi
 佛会	fo hui
 佛像	fo xiang
 佛光	fo guang
-佛光寺	fo guang si
 佛典	fo dian
 佛口蛇心	fo kou she xin
 佛号	fo hao
@@ -42281,14 +42212,10 @@
 佛家	fo jia
 佛寺	fo si
 佛山	fo shan
-佛山市	fo shan shi
 佛心蛇口	fo xin she kou
 佛性	fo xing
-佛性禅心	fo xing chan xin
 佛手	fo shou
-佛手柑	fo shou gan
 佛教	fo jiao
-佛教徒	fo jiao tu
 佛殿	fo dian
 佛法	fo fa
 佛爷	fo ye
@@ -42302,18 +42229,13 @@
 佛经	fo jing
 佛罗伦萨	fo luo lun sa
 佛门	fo men
-佛门弟子	fo men di zi
 佛陀	fo tuo
 佛龛	fo kan
-佳人薄命	jia ren bo ming
 佹形僪状	gui xing yu zhuang
 佻薄	tiao bo
-使出浑身解数	shi chu hun shen xie shu
-例行差事	li xing chai shi
 侔色揣称	mou se chuai chen
 供佛	gong fo
 供给	gong ji
-供给制	gong ji zhi
 依丱附木	yi kuang fu mu
 依阿取容	yi e qu rong
 侧歪	zhai wai
@@ -42323,7 +42245,9 @@
 便佞	pian ning
 便嬖	pian bi
 便宜	pian yi
-便宜货	pian yi huo
+便宜从事	bian yi cong shi
+便宜施行	bian yi shi xing
+便宜行事	bian yi xing shi
 便溺	bian niao
 便血	bian xie
 俟河之清	si he zhi qing
@@ -42332,43 +42256,36 @@
 倒嚼	dao jiao
 倒圈	dao juan
 倒打一耙	dao da yi pa
+倒持太阿	dao chi tai a
 倒持泰阿	dao chi tai e
 倒裳索领	dao chang suo ling
 倔头强脑	jue tou jiang nao
 倔強	jue jiang
 倔强	jue jiang
-倔强倨傲	jue jiang ju ao
 倘佯	chang yang
-借尸还阳	jie shi huan yang
-借尸还魂	jie shi huan hun
 借花献佛	jie hua xian fo
 倥侗	kong tong
 倦鸟知还	juan niao zhi huan
-债务重组	zhai wu chong zu
+偃武行文	yan wu xing wen
 偏裨	pian pi
 停泊	ting bo
 偿还	chang huan
 傀儡	kui lei
 傍若无人	pang ruo wu ren
-储蓄银行	chu xu yin hang
 像模像样	xiang mu xiang yang
 僬侥	jiao yao
-儿女亲家	er nv qing jia
 儿女情长	er nv qing chang
-儿女成行	er nv cheng hang
 充塞	chong se
 先我着鞭	xian wo zhuo bian
 先自隗始	xian zi wei shi
 光栅	guang shan
 光阴似箭	guang yin si jian
 克什米尔	ke shi mi er
-免不了	mian bu liao
 免麻	wen ma
 兔起鹘落	tu qi hu luo
 党参	dang shen
 入孝出弟	ru xiao chu ti
 入行	ru hang
-全军覆没	quan jun fu mo
 八竿子打不着	ba gan zi da bu zhao
 八行书	ba hang shu
 公了	gong liao
@@ -42377,39 +42294,34 @@
 六安	lu an
 兰若	lan re
 关卡	guan qia
+关情脉脉	guan qing mai mai
 兴如嚼蜡	xing ru jiao la
 兵差	bing chai
 养精畜锐	yang jing xu rui
 兼差	jian chai
 内传	nei zhuan
+内出血	nei chu xue
 内省	nei xing
-内省不疚	nei xing bu jiu
 内行	nei hang
 冒顿	mo du
 冗长	rong chang
 军乐	jun yue
-军乐团	jun yue tuan
-军乐队	jun yue dui
 农行	nong hang
-冠状动脉阻塞	guan zhuang dong mai zu se
 冠盖相属	guan gai xiang zhu
 冥行擿埴	ming xing zhi zhi
 冯河	ping he
+冯河暴虎	feng he bao hu
 冰解的破	bing jie di po
 冲模	chong mu
 冷颤	leng zhan
 几曾	ji zeng
 凤泊鸾漂	feng bo luan piao
 凤泊鸾飘	feng bo luan piao
-凤鸣朝阳	feng ming zhao yang
 凫短鹤长	fu duan he chang
 凭藉	ping jie
-出乖露丑	chu guai lou chou
-出头露面	chu tou lou mian
 出差	chu chai
+出差错	chu cha cuo
 出没	chu mo
-出没不常	chu mo bu chang
-出没无常	chu mo wu chang
 出落	chu la
 出血	chu xie
 击排冒没	ji pai mao mo
@@ -42418,13 +42330,10 @@
 凿坏而遁	zao pi er dun
 刀刀见血	dao dao jian xie
 刀削	dao xiao
-刀削面	dao xiao mian
-刁钻刻薄	diao zuan ke bo
 分星擘两	fen xing bo liang
 分行	fen hang
 切削	qie xiao
-切瑳琢磨	qie cuo zhuo mo
-切磋琢磨	qie cuo zhuo mo
+切近的当	qie jin de dang
 列传	lie zhuan
 刚劲	gang jing
 刚正不阿	gang zheng bu e
@@ -42436,19 +42345,16 @@
 刨床	bao chuang
 刨木板	bao mu ban
 刨花	bao hua
-刨花板	bao hua ban
 利口捷给	li kou jie ji
 利爪	li zhua
 别传	bie zhuan
 别开蹊径	bie kai xi jing
-别无长物	bie wu chang wu
 刮削	gua xiao
 刹时	cha shi
 刹那	cha na
 刻木为鹄	ke mu wei hu
 刻章琢句	ke zhang zhuo ju
 刻薄	ke bo
-刻薄寡思	ke bo gua si
 削球	xiao qiu
 削皮	xiao pi
 削铅笔	xiao qian bi
@@ -42457,19 +42363,18 @@
 剥取	bao qu
 剥壳	bao ke
 剥皮	bao pi
+剥皮抽筋	bo pi chou jin
 剥脱	bao tuo
 剥花生	bao hua sheng
 剥苹果	bao ping guo
 剥除	bao chu
-副行长	fu hang zhang
 剿袭	chao xi
 剿说	chao shuo
-力能扛鼎	li neng gang ding
 劝降	quan xiang
 办差	ban chai
+功成行满	gong cheng xing man
 功薄蝉翼	gong bo chan yi
 加勒比海	jia le bi hai
-动如参商	dong ru shen shang
 动弹	dong tan
 劲兵	jing bing
 劲吹	jing chui
@@ -42492,22 +42397,19 @@
 匀称	yun chen
 包扎	bao za
 北门管钥	bei men guan yue
-北门锁钥	bei men suo yue
 匙子	chi zi
-匪伊朝夕	fei yi zhao xi
 区域网路	qu yu wang luo
 十四行诗	shi si hang shi
 十夫桡椎	shi fu rao zhui
 十夫楺椎	shi fu rou zhui
-十指有长短	shi zhi you chang duan
 十行俱下	shi hang ju xia
 十里堡	shi li pu
-十里长亭	shi li chang ting
 千乘之国	qian sheng zhi guo
 千了百了	qian liao bai liao
 千了百当	qian liao bai dang
 千磨百折	qian mo bai she
 午觉	wu jiao
+半上落下	ban shang luo xia
 半宿	ban xiu
 华达呢	hua da ni
 协调	xie tiao
@@ -42527,17 +42429,12 @@
 卜筮	bu shi
 卜辞	bu ci
 卜骨	bu gu
-占便宜	zhan pian yi
 占卜	zhan bu
 卡具	qia ju
 卡壳	qia ke
 卡子	qia zi
 卡脖子	qia bo zi
 卬首信眉	ang shou shen mei
-危如朝露	wei ru zhao lu
-危机重重	wei ji chong chong
-危若朝露	wei ruo zhao lu
-却老还童	que lao huan tong
 卷土重来	juan tu chong lai
 压蔓	ya wan
 厌恶	yan wu
@@ -42551,12 +42448,8 @@
 厦门	xia men
 参伍错综	cen wu cuo zong
 参商	shen shang
-参商之虞	shen shang zhi yu
 参回斗转	shen hui dou zhuan
 参差	cen ci
-参差不一	cen ci bu yi
-参差不齐	cen ci bu qi
-参差错落	cen ci cuo luo
 参校	can jiao
 参横斗转	shen heng dou zhuan
 参茸	shen rong
@@ -42566,34 +42459,25 @@
 又细又长	you xi you chang
 双足重茧	shuang zu chong jian
 双重	shuang chong
-双重人格	shuang chong ren ge
-双重国籍	shuang chong guo ji
 反弹	fan tan
 反扒	fan pa
 反朴还淳	fan pu huan chun
 反正还淳	fan zheng huan chun
 反省	fan xing
-反老还童	fan lao huan tong
 反诘	fan jie
-反躬自省	fan gong zi xing
-发人深省	fa ren shen xing
 发卡	fa qia
 发嗲	fa dia
-发疟子	fa yao zi
 发短心长	fa duan xin chang
 发还	fa huan
 取给	qu ji
 取长弃短	qu chang qi duan
 取长补短	qu chang bu duan
-受不了	shou bu liao
 受降	shou xiang
 变贪厉薄	bian tan li bo
 叠矩重规	die ju chong gui
 口似悬河	kou si xuan he
-口尚乳臭	kou shang ru xiu
 口角炎	kou jue yan
 口轻舌薄	kou qing she bo
-古典音乐	gu dian yin yue
 古刹	gu cha
 古朴	gu piao
 古调不弹	gu diao bu tan
@@ -42606,8 +42490,6 @@
 叨扰	tao rao
 叨拢	tao long
 叨陪	tao pei
-叨陪末座	tao pei mo zuo
-只争朝夕	zhi zheng zhao xi
 可恶	ke wu
 可曾	ke zeng
 可的松	ke di song
@@ -42618,8 +42500,6 @@
 吁天呼地	yu tian hu di
 吁求	yu qiu
 吁请	yu qing
-吃不了	chi bu liao
-吃不了兜着走	chi bu liao dou zhe zou
 吃着不尽	chi zhuo bu jin
 吃里扒外	chi li pa wai
 各取所长	ge qu suo chang
@@ -42627,13 +42507,10 @@
 各行各业	ge hang ge ye
 合从连衡	he zong lian heng
 合浦珠还	he pu zhu huan
-合浦还珠	he pu huan zhu
-吉凶未卜	ji xiong wei bu
 吉卜赛	ji bu sai
 同恶相助	tong wu xiang zhu
 同恶相恤	tong wu xiang xu
 同行	tong hang
-名不见经传	ming bu jian jing zhuan
 名刹	ming cha
 名角	ming jue
 后爪	hou zhua
@@ -42650,46 +42527,39 @@
 否极阳回	pi ji yang hui
 否终则泰	pi zhong ze tai
 否终复泰	pi zhong fu tai
-含情脉脉	han qing mo mo
 听差	ting chai
 吱扭	zi niu
 吴堡	wu bu
 吸着	xi zhuo
 吹叶嚼蕊	chui ye jiao rui
 吹弹	chui tan
-吹弹得破	chui tan de po
-吹弹歌舞	chui tan ge wu
 吹拉弹唱	chui la tan chang
 吹竹弹丝	chui zhu tan si
 吹花嚼蕊	chui hua jiao rui
 呆似木鸡	dai si mu ji
 告朔饩羊	gu shuo xi yang
-告老还乡	gao lao huan xiang
 告老还家	gao lao huan jia
 呗唱	bai chang
 呜呜咽咽	wu wu ye ye
 呜咽	wu ye
 呢喃	ni nan
-呢喃细语	ni nan xi yu
 呢子	ni zi
 呢绒	ni rong
 周长	zhou chang
 呱呱叫	gua gua jiao
 呱唧	gua ji
 呱嗒	gua da
-呱嗒板儿	gua da ban er
 呲牙	zi ya
 味同嚼蜡	wei tong jiao la
 味如嚼蜡	wei ru jiao la
-味如鸡肋	wei ru ji lei
 呵佛骂祖	he fo ma zu
 呵叻	ke le
 呷醋节帅	xia cu jie shuai
 呼不给吸	hu bu ji xi
 呼吁	hu yu
-呼吁书	hu yu shu
 呼天吁地	hu tian yu di
 命薄	ming bo
+命薄缘悭	ming bao yuan qian
 咋呼	zha hu
 咋舌	ze she
 和了	hu le
@@ -42721,7 +42591,6 @@
 哽咽	geng ye
 哽塞	geng se
 唯邻是卜	wei lin shi bu
-唱主角	chang zhu jue
 啁啾	zhou jiu
 商行	shang hang
 商贾	shang gu
@@ -42738,12 +42607,9 @@
 喉长气短	hou chang qi duan
 喔喔	wo wo
 喙长三尺	hui chang san chi
-喟然长叹	kui ran chang tan
 喷薄	pen bo
-喷薄欲出	pen bo yu chu
 嗒丧	ta sang
 嗒然	ta ran
-嗒然若丧	ta ran ruo sang
 嘁哩喀喳	qi li ka cha
 嘲哳	zhao zha
 嘴快舌长	zui kuai she chang
@@ -42754,25 +42620,19 @@
 嚼穿龈血	jiao chuan yin xue
 嚼腭搥床	jiao e chui chuang
 嚼舌	jiao she
-嚼舌头	jiao she tou
-嚼舌根	jiao she gen
 嚼铁咀金	jiao tie ju jin
 嚼齿穿龈	jiao chi chuan yin
 四不拗六	si bu niu liu
-四重唱	si chong chang
 四马攒蹄	si ma cuan ti
 回弹	hui tan
 回纥	hui he
 回还	hui huan
 囤积	tun ji
-囤积居奇	tun ji ju qi
 囤聚	tun ju
 困觉	kun jiao
-困难重重	kun nan chong chong
 固着	gu zhuo
 国乐	guo yue
 国都	guo du
-国际复兴开发银行	guo ji fu xing kai fa yin hang
 图穷匕见	tu qiong bi xian
 图穷匕首见	tu qiong bi shou xian
 圈牢养物	juan lao yang wu
@@ -42782,11 +42642,9 @@
 圩场	xu chang
 地久天长	di jiu tian chang
 地壳	di qiao
-地壳运动	di qiao yun dong
 地暴十寒	di pu shi han
 地窨子	di yin zi
 地藏	di zang
-地藏寺	di zang si
 坐不重席	zuo bu chong xi
 坤角儿	kun jue er
 坦率	tan shuai
@@ -42811,9 +42669,8 @@
 夏虫朝菌	xia chong zhao jun
 夕惕朝乾	xi ti zhao qian
 外传	wai zhuan
+外出血	wai chu xue
 外行	wai hang
-外行人	wai hang ren
-外行话	wai hang hua
 多咱	duo za
 多普勒效应	duo pu le xiao ying
 多言数穷	duo yan shuo qiong
@@ -42822,29 +42679,21 @@
 夜如何其	ye ru he ji
 夜长梦多	ye chang meng duo
 夜长梦短	ye chang meng duan
-大不了	da bu liao
 大伯子	da bai zi
+大出血	da chu xue
 大埔	da bu
 大堡礁	da pu jiao
-大处着墨	da chu zhuo mo
-大处着眼	da chu zhuo yan
-大换血	da huan xie
-大排行	da pai hang
 大模大样	da mu da yang
-大气磅礴	da qi pang bo
 大率	da shuai
 大璞不完	tai pu bu wan
 大缪不然	da miu bu ran
 大腹便便	da fu pian pian
 大藏	da zang
-大藏经	da zang jing
 大行大市	da hang da shi
 大路椎轮	da lu zhui lun
 大辂椎轮	da lu zhui lun
 大都	da du
-大都会	da du hui
 大黄鱼	dai huang yu
-天地长久	tian di chang jiu
 天姥山	tian mu shan
 天道好还	tian dao hao huan
 天长地久	tian chang di jiu
@@ -42853,8 +42702,6 @@
 太子参	tai zi shen
 太行山	tai hang shan
 太阿	tai e
-太阿倒持	tai e dao chi
-太阿在握	tai e zai wo
 央行	yang hang
 失着	shi zhao
 失调	shi tiao
@@ -42871,13 +42718,13 @@
 奉还	feng huan
 奏乐	zou yue
 奠都	dian du
-女主角	nv zhu jue
 女红	nv gong
 女角	nv jue
 好似	hao si
 好佚恶劳	hao yi wu lao
 好善恶恶	hao shan wu e
 好恶	hao wu
+好恶不同	hao e bu tong
 好景不长	hao jing bu chang
 好梦不长	hao meng bu chang
 好语似珠	hao yu si zhu
@@ -42894,7 +42741,7 @@
 如饥似渴	ru ji si ke
 如鱼似水	ru yu si shui
 如龙似虎	ru long si hu
-妄自菲薄	wang zi fei bo
+妍蚩好恶	yan chi hao e
 妙着	miao zhao
 姑射神人	gu ye shen ren
 姓仇	xing qiu
@@ -42902,18 +42749,12 @@
 委肉虎蹊	wei rou hu xi
 委蛇	wei yi
 威吓	wei he
-娉婷婀娜	ping ting e nuo
-娉婷袅娜	ping ting niao nuo
 婀娜	e nuo
-婀娜多姿	e nuo duo zi
 嫌恶	xian wu
 嫌长道短	xian chang dao duan
 字模	zi mu
-字里行间	zi li hang jian
-存亡未卜	cun wang wei bu
 孟什维克	meng shi wei ke
 孤独矜寡	gu du guan gua
-学有专长	xue you zhuan chang
 孱弱	chan ruo
 守正不阿	shou zheng bu e
 官差	guan chai
@@ -42935,30 +42776,24 @@
 家长礼短	jia chang li duan
 家长里短	jia chang li duan
 家雀	jia qiao
-家雀儿	jia qiao er
 宿水飡风	xiu shui can feng
 宿水餐风	xiu shui can feng
 宿雨餐风	xiu yu can feng
 富商大贾	fu shang da gu
-富商巨贾	fu shang ju gu
 富国彊兵	fu guo qiang bing
 富贾	fu gu
 寒伧	han chen
 寒颤	han zhan
-寓意深长	yu yi shen chang
 寡凫单鹄	gua fu dan hu
+寸利必得	cun li bi de
 寸善片长	cun shan pian chang
 寸有所长	cun you suo chang
 寸长尺技	cun chang chi ji
 寸长尺短	cun chang chi duan
 寸长片善	cun chang pian shan
-对牛弹琴	dui niu tan qin
 对称	dui chen
-对称性	dui chen xing
-对称轴	dui chen zhou
 对薄公堂	dui bu gong tang
 寻思	xin si
-寻瑕伺隙	xun xia si xi
 寻行数墨	xun hang shu mo
 封禅	feng shan
 封豕长蛇	feng shi chang she
@@ -42971,13 +42806,9 @@
 尉犁	yu li
 尉迟	yu chi
 小传	xiao zhuan
-小便宜	xiao pian yi
-小时了了	xiao shi liao liao
 小眼薄皮	xiao yan bo pi
-少不了	shao bu liao
 尖削	jian xiao
 尖嘴薄舌	jian zui bo she
-尖酸刻薄	jian suan ke bo
 尸居龙见	shi ju long xian
 尺短寸长	chi duan cun chang
 尽其所长	jin qi suo chang
@@ -42995,10 +42826,6 @@
 屏弃	bing qi
 屏息	bing xi
 屏气	bing qi
-屏气凝神	bing qi ning shen
-屏气吞声	bing qi tun sheng
-屏气慑息	bing qi she xi
-屏气敛息	bing qi lian xi
 屏迹	bing ji
 屏退	bing tui
 屏除	bing chu
@@ -43022,6 +42849,7 @@
 岁聿其莫	sui yu qi mu
 岂弟君子	kai ti jun zi
 峨峨汤汤	e e shang shang
+崭露头脚	zhan lu tou jiao
 工尺	gong che
 工行	gong hang
 左传	zuo zhuan
@@ -43030,7 +42858,6 @@
 巨贾	ju gu
 差事	chai shi
 差人去	chai ren qu
-差人去请医生	chai ren qu qing yi sheng
 差使	chai shi
 差役	chai yi
 差拨	chai bo
@@ -43039,18 +42866,15 @@
 差遣	chai qian
 差饷	chai xiang
 巴勒斯坦	ba le si tan
-巴尔喀什湖	ba er ka shi hu
 巷道	hang dao
-市场调节	shi chang tiao jie
 布尔什维克	bu er shi wei ke
 帝都	di du
 帷薄不修	wei bo bu xiu
+干亲家	gan qin jia
 干哕	gan yue
 干将莫邪	gan jiang mo ye
-干着急	gan zhao ji
 平巷	ping hang
 幽咽	you ye
-广东音乐	guang dong yin yue
 广种薄收	guang zhong bo shou
 应徵	ying zhi
 度人之心	duo ren zhi xin
@@ -43067,6 +42891,7 @@
 弃短就长	qi duan jiu chang
 弃短用长	qi duan yong chang
 弄口	long kou
+弄口鸣舌	nong kou ming she
 弄堂	long tang
 弄管调弦	nong guan tiao xian
 引吭悲歌	yin hang bei ge
@@ -43078,7 +42903,6 @@
 弥勒	mi le
 弥勒佛	mi le fo
 弦乐	xian yue
-弦乐器	xian yue qi
 弹丝品竹	tan si pin zhu
 弹丸脱手	tan wan tuo shou
 弹冠振衣	tan guan zhen yi
@@ -43088,17 +42912,13 @@
 弹剑作歌	tan jian zuo ge
 弹力	tan li
 弹劾	tan he
-弹劾案	tan he an
 弹射	tan she
 弹性	tan xing
-弹性体	tan xing ti
 弹指之间	tan zhi zhi jian
 弹斤估两	tan jin gu liang
 弹琴	tan qin
 弹空说嘴	tan kong shuo zui
 弹簧	tan huang
-弹簧床	tan huang chuang
-弹簧钢	tan huang gang
 弹腿	tan tui
 弹词	tan ci
 弹跳力	tan tiao li
@@ -43107,7 +42927,6 @@
 强劲	qiang jing
 强嘴	jiang zui
 强嘴拗舌	jiang zui niu she
-强嘴硬牙	jiang zui ying ya
 强弓劲弩	qiang gong jing nu
 强聒不舍	qiang guo bu she
 强自取折	qiang zi qu she
@@ -43130,18 +42949,14 @@
 得薄能鲜	de bo neng xian
 得马折足	de ma she zu
 微薄	wei bo
-德州扒鸡	de zhou pa ji
 德薄才疏	de bo cai shu
 德薄能鲜	de bo neng xian
-心事重重	xin shi chong chong
 心宽体胖	xin kuan ti pan
 心广体胖	xin guang ti pan
 心惊胆颤	xin jing dan zhan
 心拙口夯	xin zhuo kou ben
 心痒难挝	xin yang nan zhua
-心肌梗塞	xin ji geng se
 心长力短	xin chang li duan
-心长发短	xin chang fa duan
 心长绠短	xin chang geng duan
 必得	bi dei
 忖度	cun duo
@@ -43150,7 +42965,6 @@
 怔忪	zheng zhong
 急景凋年	ji ying diao nian
 急来报佛脚	ji lai bao fo jiao
-急来抱佛脚	ji lai bao fo jiao
 总得	zong dei
 恐吓	kong he
 恫吓	dong he
@@ -43175,11 +42989,10 @@
 情见势屈	qing xian shi qu
 情见埶竭	qing jian shi jie
 情长纸短	qing chang zhi duan
+情非得已	qing fei de yi
 惩艾	cheng yi
 愁多夜长	chou duo ye chang
 愁长殢酒	chou chang ti jiu
-意义深长	yi yi shen chang
-意味深长	yi wei shen chang
 愚氓	yu meng
 慕古薄今	mu gu bo jin
 慰藉	wei jie
@@ -43191,9 +43004,6 @@
 成宿	cheng xiu
 成行	cheng hang
 成都	cheng du
-成都市	cheng du shi
-成都平原	cheng du ping yuan
-戟指嚼舌	ji zhi jiao she
 截长补短	jie chang bu duan
 扁舟	pian zhou
 手足重茧	shou zu chong jian
@@ -43210,31 +43020,22 @@
 扒草	pa cao
 扒鸡	pa ji
 打击乐	da ji yue
-打击乐器	da ji yue qi
 打的	da di
 打颤	da zhan
-扛长工	kang chang gong
 扛鼎	gang ding
-扛鼎抃牛	gang ding bian niu
-扛鼎拔山	gang ding ba shan
 扞格不入	han ge bu ru
-扣壶长吟	kou hu chang yin
 执拗	zhi niu
 执着	zhi zhuo
 执著	zhi zhuo
 扪参历井	men shen li jing
 扬眉眴目	yang mei shun mu
 扬长	yang chang
-扬长而去	yang chang er qu
-扬长避短	yang chang bi duan
 扬风扢雅	yang feng jie ya
-扯篷拉纤	che peng la qian
 扯纤拉烟	che qian la yan
 批吭捣虚	pi hang dao xu
 批砉导窾	pi hua dao kuan
 扼吭夺食	e hang duo shi
 扼吭拊背	e hang fu bei
-扼腕长叹	e wan chang tan
 找着	zhao zhao
 抄没	chao mo
 抑塞磊落	yi se lei luo
@@ -43248,8 +43049,9 @@
 折耗	she hao
 折腰五斗	she yao wu dou
 折长补短	zhe chang bu duan
+抛头露面	pao tou lu mian
 抟沙嚼蜡	tuan sha jiao la
-报销差旅费	bao xiao chai lv fei
+抠着手掌	kou zhe shou zhang
 抨弹	peng tan
 抱佛脚	bao fo jiao
 抱关执钥	bao guan zhi yue
@@ -43259,7 +43061,6 @@
 抹桌子	ma zhuo zi
 抽咽	chou ye
 抽祕骋妍	chou bi cheng yan
-抽筋剥皮	chou jin bao pi
 拉枯折朽	la ku she xiu
 拉纤	la qian
 拉长	la chang
@@ -43268,7 +43069,6 @@
 拓印	ta yin
 拓本	ta ben
 拓片	ta pian
-拔山扛鼎	ba shan gang ding
 拔本塞原	ba ben se yuan
 拔本塞源	ba ben se yuan
 拖沓	tuo ta
@@ -43277,7 +43077,6 @@
 拙朴	zhuo piao
 招行	zhao hang
 招降	zhao xiang
-招降纳叛	zhao xiang na pan
 拜佛	bai fo
 拣佛烧香	jian fo shao xiang
 拥塞	yong se
@@ -43292,9 +43091,7 @@
 拽耙扶犁	zhuai pa fu li
 拾带重还	shi dai zhong huan
 拾级而上	she ji er shang
-持人长短	chi ren chang duan
 指不胜偻	zhi bu sheng lv
-按章给付	an zhang ji fu
 挑么挑六	tiao yao tiao liu
 挟主行令	jia zhu xing ling
 挨山塞海	ai shan se hai
@@ -43304,18 +43101,15 @@
 捋虎须	luo hu xu
 捋袖子	luo xiu zi
 捋袖揎拳	luo xiu xuan quan
-捡便宜	jian pian yi
 换血	huan xie
 换行	huan hang
 捣虚批吭	dao xu pi hang
 捰袖揎拳	luo xiu xuan quan
 捱风缉缝	ai feng qi feng
-掂梢折本	dian shao she ben
 掌掴	zhang guo
 掎挈伺诈	ji qie si zha
 掎裳连袂	ji chang lian mei
 排行	pai hang
-排行榜	pai hang bang
 推枯折腐	tui ku she fu
 掴手	guo shou
 掺和	chan huo
@@ -43334,11 +43128,9 @@
 搅和	jiao huo
 搅混	jiao gun
 搪塞	tang se
-搪差使	tang chai shi
 摇滚乐	yao gun yue
 摩挲	ma sa
 摸不着	mo bu zhao
-摸不着头脑	mo bu zhao tou nao
 摸不着边	mo bu zhuo bian
 摸头不着	mo tou bu zhao
 摸门不着	mo men bu zhao
@@ -43358,71 +43150,61 @@
 攒射	cuan she
 攒盒	cuan he
 攒眉	cuan mei
-攒眉蹙额	cuan mei cu e
+攒眉苦脸	zan mei ku lian
 攒聚	cuan ju
 攒锋聚镝	cuan feng ju di
 攒集	cuan ji
 攒零合整	cuan ling he zheng
 支差	zhi chai
 支着	zhi zhao
-支着儿	zhi zhao er
 改口沓舌	gai kou ta she
+改玉改行	gai yu gai xing
 改行	gai hang
+改行为善	gai xing wei shan
+改行从善	gai xing cong shan
+改行自新	gai xing zi xin
+改行迁善	gai xing qian shan
 攻心扼吭	gong xin e hang
+放大率	fang da lv
 放血	fang xie
+放辟邪侈	fang pi xie chi
 放还	fang huan
-放长线钓大鱼	fang chang xian diao da yu
-故伎重演	gu ji chong yan
 故态复还	gu tai fu huan
-故技重演	gu ji chong yan
 故都	gu du
 救寒莫如重裘	jiu han mo ru chong qiu
-教音乐	jiao yin yue
-敛声屏息	lian sheng bing xi
-敛声屏气	lian sheng bing qi
-敛容屏气	lian rong bing qi
-敛色屏气	lian se bing qi
 敦朴	dun piao
 敩学相长	xiao xue xiang chang
 数不着	shu bu zhao
 数得着	shu de zhao
 数短论长	shu duan lun chang
 数见不鲜	shuo jian bu xian
-敲榨勒索	qiao zha le suo
-敲诈勒索	qiao zha le suo
 敲骨剥髓	qiao gu bao sui
 整躬率物	zheng gong shuai wu
-敷衍了事	fu yan liao shi
-敷衍塞责	fu yan se ze
-敷衍搪塞	fu yan tang se
 文似其人	wen si qi ren
+文武差事	wen wu cha shi
 文蛤	wen ge
 斗转参横	dou zhuan shen heng
 断还归宗	duan huan gui zong
 断长续短	duan chang xu duan
 断长补短	duan chang bu duan
-新长征	xin chang zheng
 方寸万重	fang cun wan chong
 方正不阿	fang zheng bu e
 於菟	wu tu
 旋干转坤	xuan qian zhuan kun
-无以塞责	wu yi se ze
-无伤无臭	wu shang wu xiu
+无了无休	wu le wu xiu
 无佛处称尊	wu fo chu cheng zun
-无声无臭	wu sheng wu xiu
 无的放矢	wu di fang shi
 无着	wu zhuo
 无臭	wu xiu
-无色无臭	wu se wu xiu
 无適无莫	wu di wu mo
 无间可伺	wu jian ke si
+无颜落色	wu yan luo se
 日不暇给	ri bu xia ji
 日久天长	ri jiu tian chang
 日久岁长	ri jiu sui chang
 日削月朘	ri xue yue juan
 日引月长	ri yin yue chang
 日月参辰	ri yue shen chen
-日月重光	ri yue chong guang
 日朘月减	ri juan yue jian
 日朘月削	ri juan yue xue
 日没	ri mo
@@ -43431,23 +43213,15 @@
 日省月课	ri xing yue ke
 日短心长	ri duan xin chang
 日薄西山	ri bo xi shan
-日近长安远	ri jin chang an yuan
 日长一线	ri chang yi xian
 日长似岁	ri chang si sui
 旦角	dan jue
-旦角儿	dan jue er
-旧事重提	jiu shi chong ti
 旧地重游	jiu di chong you
-旧话重提	jiu hua chong ti
-旧调重弹	jiu diao chong tan
 旧都	jiu du
-旧雨重逢	jiu yu chong feng
 时运不齐	shi yun bu ji
 时长	shi chang
-旷日长久	kuang ri chang jiu
 明了	ming liao
 明珠弹雀	ming zhu tan que
-明白了当	ming bai liao dang
 昏定晨省	hun ding chen xing
 昏迷不省	hun mi bu xing
 昏镜重明	hun jing chong ming
@@ -43455,12 +43229,14 @@
 星宿	xing xiu
 春深似海	chun shen si hai
 昭德塞违	zhao de se wei
+是非得失	shi fei de shi
 昼度夜思	zhou duo ye si
 晏安酖毒	yan an dan du
 晦盲否塞	hui mang pi se
 晨昏定省	chen hun ding xing
 普天率土	pu tian shuai tu
 暖和	nuan huo
+暗中行事	an zhong xing shi
 暮去朝来	mu qu zhao lai
 暮四朝三	mu si zhao san
 暮想朝思	mu xiang zhao si
@@ -43471,26 +43247,24 @@
 暮雨朝云	mu yu zhao yun
 暴晒	pu shai
 暴腮龙门	pu sai long men
-暴虎冯河	bao hu ping he
 暴衣露冠	pu yi lu guan
 暴衣露盖	pu yi lu gai
 暴露文学	bao lou wen xue
 曝光	bao guang
-曝光表	bao guang biao
 更长梦短	geng chang meng duan
 曾不惨然	zeng bu can ran
 曾参杀人	zeng shen sha ren
 曾孙	zeng sun
 曾母投杼	zeng mu tou zhu
 曾祖	zeng zu
-曾祖母	zeng zu mu
-曾祖父	zeng zu fu
+替天行道	ti tian xing dao
 月中折桂	yue zhong she gui
 月夕花朝	yue xi hua zhao
 月夜花朝	yue ye hua zhao
 月氏	yue zhi
 月没参横	yue mo shen heng
 月落参横	yue luo shen heng
+月露风云	yue lu feng yun
 有三有俩	you san you liang
 有中国特色的社会主义	you zhong guo te shai de she hui zhu yi
 有借无还	you jie wu huan
@@ -43498,8 +43272,6 @@
 有朝一日	you zhao yi ri
 有模有样	you mu you yang
 有的放矢	you di fang shi
-服务行业	fu wu hang ye
-服差役	fu chai yi
 朝三暮二	zhao san mu er
 朝三暮四	zhao san mu si
 朝不保夕	zhao bu bao xi
@@ -43519,7 +43291,6 @@
 朝发夕至	zhao fa xi zhi
 朝发暮至	zhao fa mu zhi
 朝夕	zhao xi
-朝夕相处	zhao xi xiang chu
 朝夷暮跖	zhao yi mu zhi
 朝奏夕召	zhao zou xi zhao
 朝奏暮召	zhao zou mu zhao
@@ -43532,6 +43303,7 @@
 朝攀暮折	zhao pan mu she
 朝斯夕斯	zhao si xi si
 朝日	zhao ri
+朝日关系	chao ri guan xi
 朝晖	zhao hui
 朝暮	zhao mu
 朝更暮改	zhao geng mu gai
@@ -43543,7 +43315,6 @@
 朝歌夜弦	zhao ge ye xian
 朝歌暮弦	zhao ge mu xian
 朝气	zhao qi
-朝气蓬勃	zhao qi peng bo
 朝生夕死	zhao sheng xi si
 朝生暮死	zhao sheng mu si
 朝种暮获	zhao zhong mu huo
@@ -43560,10 +43331,11 @@
 朝闻夕死	zhao wen xi si
 朝闻道夕死可矣	zhao wen dao xi si ke yi
 朝阳	zhao yang
-朝阳鸣凤	zhao yang ming feng
+朝阳丹凤	chao yang dan feng
+朝阳区	chao yang qu
+朝阳花	chao yang hua
 朝霞	zhao xia
 朝露	zhao lu
-朝露溘至	zhao lu ke zhi
 朝饔夕飧	zhao yong xi sun
 朝齑夕盐	zhao ji xi yan
 朝齑暮盐	zhao ji mu yan
@@ -43571,9 +43343,7 @@
 木栅	mu shan
 木模	mu mu
 未了	wei liao
-未了公案	wei liao gong an
 未卜	wei bu
-未卜先知	wei bu xian zhi
 末了	mo liao
 本行	ben hang
 朱槃玉敦	zhu pan yu dui
@@ -43581,19 +43351,18 @@
 朴刀	po dao
 朴硝	po xiao
 朵颐大嚼	duo yi da jiao
-杀出重围	sha chu chong wei
 杂沓	za ta
 杉木	sha mu
 李卜克内西	li bu ke nei xi
 材薄质衰	cai bo zhi shuai
 材轻德薄	cai qing de bo
 村生泊长	cun sheng bo chang
+杜门屏迹	du men ping ji
 束缊还妇	shu yun huan fu
 来日方长	lai ri fang chang
 杼柚之空	zhu zhou zhi kong
 杼柚其空	zhu zhou qi kong
 杼柚空虚	zhu zhou kong xu
-枉口嚼舌	wang kou jiao she
 枕席还师	zhen xi huan shi
 枕曲藉糟	zhen qu jie zao
 枕石嗽流	zhen shi shu liu
@@ -43616,20 +43385,18 @@
 柴立不阿	chai li bu e
 栅极	shan ji
 标的	biao di
-标题音乐	biao ti yin yue
 栉风酾雨	zhi feng shi yu
 栋折榱坏	dong she cui huai
 栏栅	lan shan
-树碑立传	shu bei li zhuan
 树行子	shu hang zi
 栓塞	shuan se
 栖栖	xi xi
+栖栖遑遑	qi qi huang huang
 栖风宿雨	qi feng xiu yu
 校准	jiao zhun
 校勘	jiao kan
 校场	jiao chang
 校对	jiao dui
-校对员	jiao dui yuan
 校改	jiao gai
 校本	jiao ben
 校样	jiao yang
@@ -43649,6 +43416,7 @@
 桑土绸缪	sang tu chou miu
 桑户棬枢	sang hu juan shu
 桑葚	sang shen
+桑葚儿	sang ren er
 桔梗	jie geng
 桔槔	jie gao
 梗塞	geng se
@@ -43663,7 +43431,6 @@
 楞伽	leng qie
 榱崩栋折	cui beng dong she
 榱栋崩折	cui dong beng she
-槁项没齿	gao xiang mo chi
 槛花笼鹤	jian hua long he
 槟榔	bing lang
 模具	mu ju
@@ -43674,12 +43441,10 @@
 欺行霸市	qi hang ba shi
 款识	kuan zhi
 歌仔戏	ge zi xi
-歙漆阿胶	she qi e jiao
 正传	zheng zhuan
 正身率下	zheng shen shuai xia
 武行	wu hang
 歪打正着	wai da zheng zhao
-死亡枕藉	si wang zhen jie
 死劲儿	si jing er
 殊功劲节	shu gong jing jie
 殷红	yan hong
@@ -43690,16 +43455,11 @@
 毕剥	bi bao
 毛呢	mao ni
 民乐	min yue
-气势磅礴	qi shi pang bo
-气贯长虹	qi guan chang hong
 水中著盐	shui zhong zhuo yan
 水栅	shui shan
 水浒传	shui hu zhuan
 水远山长	shui yuan shan chang
-求神拜佛	qiu shen bai fo
-求神问卜	qiu shen wen bu
 求降	qiu xiang
-汇丰银行	hui feng yin hang
 江都	jiang du
 汤匙	tang chi
 汩没	gu mo
@@ -43708,7 +43468,6 @@
 沈博绝丽	chen bo jue li
 沉没	chen mo
 沉着	chen zhuo
-沉着痛快	chen zhuo tong kuai
 沉谋重虑	chen mou chong lv
 沓冈复岭	ta gang fu ling
 沓子	ta zi
@@ -43716,34 +43475,24 @@
 沓来麕至	ta lai jun zhi
 沙参	sha shen
 没世	mo shi
-没世不忘	mo shi bu wang
-没世不渝	mo shi bu yu
-没世无称	mo shi wu cheng
-没世无闻	mo shi wu wen
-没世穷年	mo shi qiong nian
-没世难忘	mo shi nan wang
 没入	mo ru
 没头没尾	mei tou mo wei
 没奈何	mo nai he
 没完没了	mei wan mei liao
 没收	mo shou
+没日没夜	mei ri mei ye
 没没无闻	mo mo wu wen
-没着落	mei zhuo luo
 没药	mo yao
 没落	mo luo
 没衷一是	mo zhong yi shi
 没过	mo guo
 没金饮羽	mo jin yin yu
 没齿	mo chi
-没齿不忘	mo chi bu wang
-没齿无怨	mo chi wu yuan
-没齿难忘	mo chi nan wang
 沦没	lun mo
 河清难俟	he qing nan si
 沸沸汤汤	fei fei shang shang
 泄沓	xie ta
 泄露	xie lou
-泄露天机	xie lou tian ji
 泊位	bo wei
 泊车	bo che
 泌阳	bi yang
@@ -43763,36 +43512,29 @@
 洋洋纚纚	yang yang sa sa
 洋行	yang hang
 洒狗血	sa gou xie
-洞中肯綮	dong zhong ken qing
 活似	huo si
 活佛	huo fo
 流年似水	liu nian si shui
 流血	liu xie
+流血千里	liu xue qian li
+流血漂卤	liu xue piao lu
 浅薄	qian bo
 浇薄	jiao bo
 浇风薄俗	jiao feng bo su
 测度	ce duo
 浑似	hun si
 浑朴	hun piao
-浑身解数	hun shen xie shu
 浒墅关	xu shu guan
-浩气长存	hao qi chang cun
 浩浩汤汤	hao hao shang shang
-浮云朝露	fu yun zhao lu
-浮名薄利	fu ming bo li
 浮收勒折	fu shou le she
-浮收勒索	fu shou le suo
-浮皮潦草	fu pi liao cao
 浴佛	yu fo
 海参	hai shen
 海参崴	hai shen wei
 浸没	jin mo
 涡河	guo he
 淡泊	dan bo
-淡泊明志	dan bo ming zhi
 淡薄	dan bo
 淤塞	yu se
-深中肯綮	shen zhong ken qing
 深仇宿怨	shen chou xiu yuan
 深厉浅揭	shen li qian qi
 深山长谷	shen shan chang gu
@@ -43808,27 +43550,21 @@
 渊涓蠖濩	yuan juan huo hu
 渔阳鞞鼓	yu yang pi gu
 温凊定省	wen qing ding xing
-温情脉脉	wen qing mo mo
 游说	you shui
 湮没	yan mo
-湮没无闻	yan mo wu wen
 湾泊	wan bo
 溃脓	hui nong
 源远流长	yuan yuan liu chang
-溘先朝露	ke xian zhao lu
 溘然长往	ke ran chang wang
-溘然长逝	ke ran chang shi
 溢美溢恶	yi mei yi wu
 溥天率土	pu tian shuai tu
 漂泊	piao bo
-漂泊无定	piao bo wu ding
 漢藏	han zang
 漫长	man chang
 漯河	ta he
 潦倒	liao dao
 潦草	liao cao
 澄沙	deng sha
-澄沙汰砾	deng sha tai li
 澄结	deng jie
 澹台	tan tai
 澹泊寡欲	dan bo gua yu
@@ -43842,8 +43578,6 @@
 点着	dian zhao
 热和	re huo
 烹调	peng tiao
-煤核儿	mei hu er
-熊爪子	xiong zhua zi
 熏着	xun zhao
 熨帖	yu tie
 熬姜呷醋	ao jiang xia cu
@@ -43856,13 +43590,11 @@
 爪尖儿	zhua jian er
 爱生恶死	ai sheng wu si
 爵士乐	jue shi yue
-爵士音乐	jue shi yin yue
 父债子还	fu zhai zi huan
 片甲不还	pian jia bu huan
 片长末技	pian chang mo ji
 片长薄技	pian chang bo ji
 牙龈	ya yin
-牛听弹琴	niu ting tan qin
 牛圈	niu juan
 牛头刨	niu tou bao
 牟平	mu ping
@@ -43870,7 +43602,6 @@
 牧畜	mu xu
 特徵	te zhi
 特长	te chang
-特长生	te chang sheng
 犍为	qian wei
 犯不着	fan bu zhao
 犯得上	fan dei shang
@@ -43883,7 +43614,6 @@
 狭长	xia chang
 猜度	cai duo
 猜着	cai zhao
-猫爪子	mao zhua zi
 献血	xian xie
 率以为常	shuai yi wei chang
 率先	shuai xian
@@ -43893,8 +43623,6 @@
 率土宅心	shuai tu zhai xin
 率土归心	shuai tu gui xin
 率尔	shuai er
-率尔成章	shuai er cheng zhang
-率尔操觚	shuai er cao gu
 率性	shuai xing
 率然	shuai ran
 率由旧则	shuai you jiu ze
@@ -43909,26 +43637,18 @@
 珠还合浦	zhu huan he pu
 琢磨	zhuo mo
 琴瑟不调	qin se bu tiao
-琴瑟失调	qin se shi tiao
-琴瑟调和	qin se tiao he
 瑜伽	yu jia
 瑟弄琴调	se nong qin tiao
 瑟调琴弄	se tiao qin nong
 璧还	bi huan
 瓜蔓	gua wan
 瓦窑堡	wa yao bu
-生死未卜	sheng si wei bu
 生角	sheng jue
 生还	sheng huan
-生还者	sheng huan zhe
+生长期	sheng zhang qi
 用其所长	yong qi suo chang
-用水和面	yong shui huo mian
 甲壳	jia qiao
-电光朝露	dian guang zhao lu
 电刨	dian bao
-电声乐队	dian sheng yue dui
-电子乐器	dian zi yue qi
-电子音乐	dian zi yin yue
 男儿有泪不轻弹	nan er you lei bu qing tan
 画荻和丸	hua di huo wan
 画蛇著足	hua she zhuo zu
@@ -43937,19 +43657,13 @@
 畜圈	chu juan
 畜妻养子	xu qi yang zi
 畜牧	xu mu
-畜牧业	xu mu ye
-畜牧场	xu mu chang
 番禺	pan yu
 番茄	fan qie
 疏勒	shu le
 疑似	yi si
-疑似之间	yi si zhi jian
 疟子	yao zi
 疲沓	pi ta
 疲疲沓沓	pi pi ta ta
-疾风劲草	ji feng jing cao
-疾风彰劲草	ji feng zhang jing cao
-疾风知劲草	ji feng zhi jing cao
 病革	bing ji
 痛恶	tong wu
 痛深恶绝	tong shen wu jue
@@ -43968,7 +43682,6 @@
 的士	di shi
 的当	di dang
 的确	di que
-的确良	di que liang
 盛器	cheng qi
 盛水不漏	cheng shui bu lou
 盛菜	cheng cai
@@ -43976,14 +43689,7 @@
 目下十行	mu xia shi hang
 目不暇给	mu bu xia ji
 目的	mu di
-目的地	mu di di
-目的性	mu di xing
-目的论	mu di lun
-直截了当	zhi jie liao dang
-直捷了当	zhi jie liao dang
-直接了当	zhi jie liao dang
 直率	zhi shuai
-直言贾祸	zhi yan gu huo
 相似	xiang si
 相率	xiang shuai
 相称	xiang chen
@@ -43993,7 +43699,6 @@
 省察	xing cha
 省悟	xing wu
 省视	xing shi
-真人不露相	zhen ren bu lou xiang
 真率	zhen shuai
 眠花藉柳	mian hua jie liu
 着三不着两	zhao san bu zhao liang
@@ -44002,7 +43707,6 @@
 着人办理	zhuo ren ban li
 着凉	zhao liang
 着力	zhuo li
-着力于	zhuo li yu
 着墨	zhuo mo
 着忙	zhao mang
 着急	zhao ji
@@ -44010,13 +43714,10 @@
 着意	zhuo yi
 着慌	zhao huang
 着手	zhuo shou
-着手成春	zhuo shou cheng chun
 着数	zhao shu
 着法	zhao fa
 着火	zhao huo
 着眼	zhuo yan
-着眼于	zhuo yan yu
-着眼点	zhuo yan dian
 着笔	zhuo bi
 着色	zhuo se
 着落	zhuo luo
@@ -44024,34 +43725,25 @@
 着边	zhuo bian
 着迷	zhao mi
 着重	zhuo zhong
-着重号	zhuo zhong hao
-着重点	zhuo zhong dian
 着陆	zhuo lu
 着风	zhao feng
 着魔	zhao mo
-睡懒觉	shui lan jiao
 睡着	shui zhao
 睡觉	shui jiao
 督率	du shuai
-瞪眼咋舌	deng yan ze she
-瞰瑕伺隙	kan xia si xi
+瞎琢磨	xia zuo mo
 瞿然	ju ran
 知了	zhi liao
 知疼着热	zhi teng zhao re
 知疼着痒	zhi teng zhao yang
-短不了	duan bu liao
 短中取长	duan zhong qu chang
 短叹长吁	duan tan chang xu
 短见薄识	duan jian bo shi
 短长	duan chang
 石室金匮	shi shi jin gui
 石室金鐀	shi shi jin gui
-砥砺琢磨	di li zhuo mo
 破觚为圜	po gu wei yuan
-破镜重合	po jing chong he
-破镜重圆	po jing chong yuan
 硕望宿德	shuo wang xiu de
-硬着陆	ying zhuo lu
 碇泊	ding bo
 碌碡	liu zhou
 碑拓	bei ta
@@ -44077,9 +43769,6 @@
 称家有无	chen jia you wu
 称德度功	cheng de duo gong
 称心	chen xin
-称心如意	chen xin ru yi
-称心快意	chen xin kuai yi
-称心满意	chen xin man yi
 称愿	chen yuan
 称手	chen shou
 称职	chen zhi
@@ -44091,30 +43780,18 @@
 稚齿婑媠	zhi chi wo tuo
 稽首	qi shou
 究诘	jiu jie
-穷困潦倒	qiong kun liao dao
-穷愁潦倒	qiong chou liao dao
-穷途潦倒	qiong tu liao dao
 空腹便便	kong fu pian pian
 空调	kong tiao
-空调病	kong tiao bing
 穿着打扮	chuan zhuo da ban
 穿红着绿	chuan hong zhuo lv
-窗口行业	chuang kou hang ye
 窥伺	kui si
 窥度	kui duo
-窥间伺隙	kui jian si xi
 立传	li zhuan
 立地成佛	li di cheng fo
 竞短争长	jing duan zheng chang
 笼鸟槛猿	long niao jian yuan
-简切了当	jian qie liao dang
-简截了当	jian jie liao dang
-简捷了当	jian jie liao dang
 简朴	jian piao
 管乐	guan yue
-管乐器	guan yue qi
-管乐队	guan yue dui
-管弦乐	guan xian yue
 箪食壶浆	dan si hu jiang
 箪食壶酒	dan si hu jiu
 箪食瓢饮	dan si piao yin
@@ -44126,7 +43803,6 @@
 粉妆玉琢	fen zhuang yu zhuo
 粉装玉琢	fen zhuang yu zhuo
 粉雕玉琢	fen diao yu zhuo
-粗花呢	cu hua ni
 粘合剂	nian he ji
 粘土	nian tu
 粘液	nian ye
@@ -44139,16 +43815,13 @@
 系泊	ji bo
 系紧	ji jin
 系绳	ji sheng
-系绳子	ji sheng zi
 系鞋带	ji xie dai
 素朴	su piao
 索还	suo huan
 累屋重架	lei wu chong jia
 繁花似锦	fan hua si jin
 红参	hong shen
-红模子	hong mu zi
 红绳系足	hong sheng ji zu
-红颜薄命	hong yan bo ming
 纤夫	qian fu
 纤手	qian shou
 纤绳	qian sheng
@@ -44158,13 +43831,10 @@
 纰缪	pi miu
 纳降	na xiang
 纶巾	guan jin
-纶巾羽扇	guan jin yu shan
 纶音佛语	lun yin fo yu
-纷纭杂沓	fen yun za ta
 纷至沓来	fen zhi ta lai
 纸短情长	zhi duan qing chang
 细嚼慢咽	xi jiao man yan
-细水长流	xi shui chang liu
 细长	xi chang
 终了	zhong liao
 经传	jing zhuan
@@ -44175,11 +43845,6 @@
 给体	ji ti
 给养	ji yang
 给水	ji shui
-给水器	ji shui qi
-给水工程	ji shui gong cheng
-给水站	ji shui zhan
-给水管	ji shui guan
-给水箱	ji shui xiang
 络子	lao zi
 绝着	jue zhao
 绝长继短	jue chang ji duan
@@ -44189,43 +43854,33 @@
 绳愆纠缪	sheng qian jiu miu
 绵力薄材	mian li bo cai
 绵里薄材	mian li bo cai
+绿女红男	lv nv hong nan
 绿林	lu lin
-绿林好汉	lu lin hao han
-绿林强盗	lu lin qiang dao
-绿林豪士	lu lin hao shi
-绿林豪客	lu lin hao ke
-绿林豪杰	lu lin hao jie
+绿林大盗	lv lin da dao
 编校	bian jiao
-缠绵蕴藉	chan mian yun jie
 缩砂	su sha
-缩砂密	su sha mi
 缪种流传	miu zhong liu chuan
 罗刹	luo cha
 罗勒	luo le
 罚没	fa mo
-罚没款	fa mo kuan
 羊圈	yang juan
 美差	mei chai
 羞恶	xiu wu
 群氓	qun meng
 群雌粥粥	qun ci yu yu
 羹匙	geng chi
-羽扇纶巾	yu shan guan jin
-老佛爷	lao fo ye
 老师宿儒	lao shi xiu ru
-老本行	lao ben hang
-老调重弹	lao diao chong tan
 老调重谈	lao diao chong tan
 耙子	pa zi
-聊以塞责	liao yi se ze
+耳目闭塞	er mu bi sai
 聱牙诘屈	ao ya jie qu
 聱牙诘曲	ao ya jie qu
 肉薄骨并	rou bo gu bing
 肋木	lei mu
 肋条	lei tiao
 肋骨	lei gu
-肤皮潦草	fu pi liao cao
 肯綮	ken qing
+背着手	bei zhe shou
 胜似	sheng si
 胳臂	ge bei
 胶柱调瑟	jiao zhu tiao se
@@ -44233,12 +43888,9 @@
 胸椎	xiong zhui
 能不称官	neng bu chen guan
 脉脉	mo mo
-脉脉含情	mo mo han qing
+脉脉相通	mai mai xiang tong
 脊椎	ji zhui
-脊椎动物	ji zhui dong wu
-脊椎骨	ji zhui gu
 脖颈	bo geng
-脖颈子	bo geng zi
 脾气很拗	pi qi hen niu
 腌臜	a za
 腌臢	a za
@@ -44248,14 +43900,10 @@
 膻中	dan zhong
 臆度	yi duo
 臧否	zang pi
-臧否人物	zang pi ren wu
 自传	zi zhuan
-自坏长城	zi huai chang cheng
 自怨自艾	zi yuan zi yi
 自省	zi xing
-自筹给养	zi chou ji yang
 自给	zi ji
-自给自足	zi ji zi zu
 臭味相投	xiu wei xiang tou
 舍短取长	she duan qu chang
 舍车保帅	she ju bao shuai
@@ -44282,7 +43930,6 @@
 苣荬菜	qu mai cai
 苦参	ku shen
 苦差	ku chai
-苦差事	ku chai shi
 英雄传	ying xiong zhuan
 茄子	qie zi
 茅塞顿开	mao se dun kai
@@ -44291,19 +43938,14 @@
 茶铛	cha cheng
 荆棘塞途	jing ji se tu
 草率	cao shuai
-草率从事	cao shuai cong shi
-草率收兵	cao shuai shou bing
-草草了事	cao cao liao shi
+草率将事	cao lv jiang shi
 荤粥	xun zhou
 荸荠	bi qi
 莎草	suo cao
 莘庄	xin zhuang
 莞尔	wan er
-莞尔一笑	wan er yi xiao
-莞尔而笑	wan er er xiao
 莞莞	wan wan
 莨绸	liang chou
-莫可究诘	mo ke jiu jie
 莲花落	lian hua lao
 获隽公车	huo jun gong che
 菲薄	fei bo
@@ -44318,6 +43960,7 @@
 落色	lao shai
 蒙古大夫	meng gu dai fu
 蒙着	meng zhao
+蒙着锅儿	meng zhe guo er
 蔚县	yu xian
 蔽塞	bi se
 蔽明塞聪	bi ming se cong
@@ -44326,31 +43969,24 @@
 蕴藉	yun jie
 薄产	bo chan
 薄利	bo li
-薄利多销	bo li duo xiao
 薄命	bo ming
-薄命佳人	bo ming jia ren
 薄寒中人	bo han zhong ren
 薄幸	bo xing
 薄弱	bo ruo
 薄待	bo dai
 薄情	bo qing
-薄情无义	bo qing wu yi
 薄技	bo ji
-薄技在身	bo ji zai shen
 薄晓	bo xiao
 薄暮	bo mu
-薄暮冥冥	bo mu ming ming
 薄物细故	bo wu xi gu
 薄田	bo tian
 薄荷	bo he
-薄荷脑	bo he nao
 薄葬	bo zang
 薄酒	bo jiu
 薄酬	bo chou
 薄雾	bo wu
 薄面	bo mian
 薯莨	shu liang
-薯莨绸	shu liang chou
 藉以	jie yi
 藉口	jie kou
 藉草枕块	jie cao zhen kuai
@@ -44366,13 +44002,11 @@
 藏青	zang qing
 藏香	zang xiang
 藤蔓	teng wan
-虚与委蛇	xu yu wei yi
 虾蟆	ha ma
 蚁拥蜂攒	yi yong feng cuan
 蚁聚蜂攒	yi ju feng cuan
 蚁集蜂攒	yi ji feng cuan
 蚌埠	beng bu
-蚌埠市	beng bu shi
 蛇心佛口	she xin fo kou
 蛤粉	ge fen
 蛤蚌	ge bang
@@ -44387,7 +44021,6 @@
 蝍蛆	ji qu
 蝎蝎螫螫	xie xie zhe zhe
 血晕	xie yun
-血栓栓塞	xue shuan shuan se
 血淋淋	xie lin lin
 血糊糊	xie hu hu
 血豆腐	xie dou fu
@@ -44397,14 +44030,15 @@
 行伍	hang wu
 行会	hang hui
 行列	hang lie
-行列式	hang lie shi
 行号	hang hao
+行号卧泣	xing hao wo qi
+行号巷哭	xing hao xiang ku
 行家	hang jia
-行家里手	hang jia li shou
 行市	hang shi
 行帮	hang bang
 行当	hang dang
 行情	hang qing
+行成于思	xing cheng yu si
 行栈	hang zhan
 行款	hang kuan
 行行出状元	hang hang chu zhuang yuan
@@ -44416,20 +44050,18 @@
 行距	hang ju
 行辈	hang bei
 行道	hang dao
+行道树	xing dao shu
 行都	xing du
 行长	hang zhang
 行间	hang jian
-行间字里	hang jian zi li
 衒玉贾石	xuan yu gu shi
 衡短论长	heng duan lun chang
+衣冠礼乐	yi guan li le
 衣单食薄	yi dan shi bo
 衣着	yi zhuo
-衣锦还乡	yi jin huan xiang
 补给	bu ji
-补给线	bu ji xian
 表率	biao shuai
 袅娜	niao nuo
-袅娜娉婷	niao nuo ping ting
 袅袅娜娜	niao niao nuo nuo
 袒裼裸裎	tan xi luo cheng
 被发左衽	pi fa zuo ren
@@ -44459,7 +44091,6 @@
 西乐	xi yue
 西洋参	xi yang shen
 西藏	xi zang
-要价还价	yao jia huan jia
 覆没	fu mo
 见性成佛	jian xing cheng fo
 见素抱朴	xian su bao pu
@@ -44476,16 +44107,13 @@
 解法	xie fa
 解衣槃磅	jie yi pan pang
 解衣盘磅	jie yi pan pang
-解衣磅礴	jie yi pang bo
 解调	jie tiao
 触类而长	chu lei er chang
-言归正传	yan gui zheng zhuan
+言重九鼎	yan zhong jiu ding
 謷牙诘屈	ao ya jie qu
 计日以俟	ji ri yi si
 计日而俟	ji ri er si
 讥弹	ji tan
-讨价还价	tao jia huan jia
-讨便宜	tao pian yi
 讨还	tao huan
 论短道长	lun duan dao chang
 论长说短	lun chang shuo duan
@@ -44518,7 +44146,6 @@
 说短论长	shuo duan lun chang
 说短道长	shuo duan dao chang
 说长论短	shuo chang lun duan
-说长话短	shuo chang hua duan
 说长说短	shuo chang shuo duan
 说长道短	shuo chang dao duan
 请自隗始	qing zi wei shi
@@ -44533,7 +44160,6 @@
 调价	tiao jia
 调侃	tiao kan
 调停	tiao ting
-调停两用	tiao ting liang yong
 调光	tiao guang
 调养	tiao yang
 调准	tiao zhun
@@ -44543,10 +44169,7 @@
 调协	tiao xie
 调合	tiao he
 调味	tiao wei
-调味品	tiao wei pin
 调和	tiao he
-调和阴阳	tiao he yin yang
-调和鼎鼐	tiao he ding nai
 调唆	tiao suo
 调唇弄舌	tiao chun nong she
 调嘴学舌	tiao zui xue she
@@ -44573,9 +44196,7 @@
 调温	tiao wen
 调焦	tiao jiao
 调理	tiao li
-调理阴阳	tiao li yin yang
 调皮	tiao pi
-调皮鬼	tiao pi gui
 调神畅情	tiao shen chang qing
 调笑	tiao xiao
 调级	tiao ji
@@ -44585,9 +44206,7 @@
 调舌弄唇	tiao she nong chun
 调良稳泛	tiao liang wen fan
 调色	tiao se
-调色板	tiao se ban
 调节	tiao jie
-调节税	tiao jie shui
 调解	tiao jie
 调词架讼	tiao ci jia song
 调试	tiao shi
@@ -44601,26 +44220,22 @@
 调风变俗	tiao feng bian su
 调风弄月	tiao feng nong yue
 豁拳	hua quan
-豁然省悟	huo ran xing wu
 豆角儿	dou jue er
 豆豉	dou chi
 豆重榆瞑	dou chong yu ming
-豪商巨贾	hao shang ju gu
 貌似	mao si
-貌似强大	mao si qiang da
 贝勒	bei le
 贞松劲柏	zhen song jing bai
 贡禹弹冠	gong yu tan guan
+财不露白	cai bu lu bai
 财会	cai kuai
 财殚力痡	cai dan li pu
 质朴	zhi piao
 质的	zhi di
-贪便宜	tan pian yi
 贪多嚼不烂	tan duo jiao bu lan
 贪惏无餍	tan lin wu yan
 贪生恶死	tan sheng wu si
 贫嘴薄舌	pin zui bo she
-贫困潦倒	pin kun liao dao
 贲临	bi lin
 贾人	gu ren
 贾用	gu yong
@@ -44637,52 +44252,46 @@
 赤绳系足	chi sheng ji zu
 赭衣塞路	zhe yi se lu
 走为上着	zou wei shang zhao
-趁水和泥	chen shui huo ni
 超长	chao chang
 趔趄	lie qie
+跑了和尚跑不了寺	pao le he shang pao bu le si
+跑了和尚跑不了庙	pao le he shang pao bu le miao
 跑马卖解	pao ma mai xie
 跟差	gen chai
-跨行业	kua hang ye
 路卡	lu qia
 跳行	tiao hang
 蹄閒三寻	ti jian san xun
-身先朝露	shen xian zhao lu
 身单力薄	shen dan li bo
-身无长处	shen wu chang chu
-身无长物	shen wu chang wu
 身长	shen chang
-躬自菲薄	gong zi fei bo
 躯壳	qu qiao
 车削	che xiao
 车行	che hang
+车行道	che xing dao
 车马炮	ju ma pao
 轧机	zha ji
 轧账	ga zhang
 轧辊	zha gun
 轧钢	zha gang
-轧钢厂	zha gang chang
-轧钢机	zha gang ji
 转文	zhuai wen
 转行	zhuan hang
 转辗反侧	zhuan zhan fan ce
 软和	ruan huo
-软着陆	ruan zhuo lu
 软肋	ruan lei
-轴对称	zhou dui chen
 轸宿	zhen xiu
 轻傜薄赋	qing yao bo fu
 轻口薄舌	qing kou bo she
 轻嘴薄舌	qing zui bo she
 轻率	qing shuai
 轻薄	qing bo
-轻音乐	qing yin yue
+轻薄无知	qing bao wu zhi
+轻薄无礼	qing bao wu li
+轻薄无行	qing bao wu xing
 较德焯勤	jiao de zhuo qin
 较短比长	jiao duan bi chang
 较短絜长	jiao duan xie chang
 较短量长	jiao duan liang chang
 较长絜短	jiao chang xie duan
 辗转	zhan zhuan
-辗转反侧	zhan zhuan fan ce
 辟举	bi ju
 辟书	bi shu
 辟召	bi zhao
@@ -44695,17 +44304,12 @@
 过都历块	guo du li kuai
 过长	guo chang
 近似	jin si
-近似值	jin si zhi
 返本还元	fan ben huan yuan
-返本还原	fan ben huan yuan
 返本还源	fan ben huan yuan
 返朴还淳	fan pu huan chun
 返朴还真	fan pu huan zhen
-返老还童	fan lao huan tong
 返还	fan huan
 还乡	huan xiang
-还乡团	huan xiang tuan
-还乡昼锦	huan xiang zhou jin
 还书	huan shu
 还价	huan jia
 还俗	huan su
@@ -44713,8 +44317,6 @@
 还元返本	huan yuan fan ben
 还击	huan ji
 还原	huan yuan
-还原反本	huan yuan fan ben
-还原染料	huan yuan ran liao
 还口	huan kou
 还君明珠	huan jun ming zhu
 还嘴	huan zui
@@ -44735,9 +44337,6 @@
 还淳返朴	huan chun fan pu
 还清	huan qing
 还珠	huan zhu
-还珠买椟	huan zhu mai du
-还珠合浦	huan zhu he pu
-还珠返璧	huan zhu fan bi
 还礼	huan li
 还童	huan tong
 还给	huan gei
@@ -44748,14 +44347,8 @@
 还阳	huan yang
 还魂	huan hun
 进给	jin ji
-进给量	jin ji liang
 进退消长	jin tui xiao chang
-远水救不了近火	yuan shui jiu bu liao jin huo
-远水解不了近渴	yuan shui jie bu liao jin ke
-远涉重洋	yuan she chong yang
 迫击	pai ji
-迫击炮	pai ji pao
-迫击炮弹	pai ji pao dan
 迭矩重规	die ju chong gui
 追趋逐耆	zhui qu zhu shi
 追还	zhui huan
@@ -44764,6 +44357,7 @@
 送还	song huan
 适情率意	shi qing shuai yi
 逐物不还	zhu wu bu huan
+通邑大都	tong yi da dou
 通都大邑	tong du da yi
 遁世长往	dun shi chang wang
 遒劲	qiu jing
@@ -44784,7 +44378,6 @@
 都察院	du cha yuan
 都尉	du wei
 都市	du shi
-都柏林	dou bo lin
 都江堰	du jiang yan
 都督	du du
 都统	du tong
@@ -44792,7 +44385,6 @@
 配乐	pei yue
 配称	pei chen
 配给	pei ji
-配给制	pei ji zhi
 配角	pei jue
 酒铛	jiu cheng
 酷似	ku si
@@ -44803,12 +44395,9 @@
 重三叠四	chong san die si
 重三迭四	chong san die si
 重九	chong jiu
-重九登高	chong jiu deng gao
 重作冯妇	chong zuo feng fu
 重修	chong xiu
-重修旧好	chong xiu jiu hao
 重光	chong guang
-重光累洽	chong guang lei qia
 重关击柝	chong guan ji tuo
 重兴旗鼓	chong xing qi gu
 重出	chong chu
@@ -44824,10 +44413,10 @@
 重垣迭锁	chong yuan die suo
 重复	chong fu
 重头	chong tou
+重头戏	zhong tou xi
 重奏	chong zou
 重婚	chong hun
 重孙	chong sun
-重孙女	chong sun nv
 重审	chong shen
 重山复岭	chong shan fu ling
 重山复水	chong shan fu shui
@@ -44862,8 +44451,6 @@
 重沓	chong ta
 重洋	chong yang
 重温	chong wen
-重温旧业	chong wen jiu ye
-重温旧梦	chong wen jiu meng
 重演	chong yan
 重熙累叶	chong xi lei ye
 重熙累洽	chong xi lei qia
@@ -44876,8 +44463,6 @@
 重珪迭组	chong gui die zu
 重理旧业	chong li jiu ye
 重生	chong sheng
-重生父母	chong sheng fu mu
-重生爷娘	chong sheng ye niang
 重申	chong shen
 重睹天日	chong du tian ri
 重纰貤缪	chong pi yi miu
@@ -44924,7 +44509,6 @@
 钉耙	ding pa
 钜人长德	ju ren chang de
 钦差	qin chai
-钦差大臣	qin chai da chen
 钧天广乐	jun tian guang yue
 铁绰铜琶	tie chao tong pa
 铁耙	tie pa
@@ -44932,26 +44516,22 @@
 铜模	tong mu
 铜筋铁肋	tong jin tie lei
 铜臭	tong xiu
+铜臭熏天	tong chou xun tian
 铢两悉称	zhu liang xi chen
-铢两相称	zhu liang xiang chen
 铢量寸度	zhu liang cun duo
 铤而走险	ting er zou xian
 银行	yin hang
 银行行员	yin hang hang yuan
 锁匙	suo chi
 锁钥	suo yue
-锅炉给水	guo lu ji shui
 锚泊	mao bo
 锦囊还矢	jin nang huan shi
-键盘乐器	jian pan yue qi
 锻模	duan mu
 镌脾琢肾	juan pi zhuo shen
 镐京	hao jing
 长七短八	chang qi duan ba
 长久	chang jiu
-长久之计	chang jiu zhi ji
 长乐	chang le
-长乐未央	chang le wei yang
 长于	chang yu
 长亭	chang ting
 长假	chang jia
@@ -44966,9 +44546,6 @@
 长吁短气	chang xu duan qi
 长吟	chang yin
 长命	chang ming
-长命富贵	chang ming fu gui
-长命百岁	chang ming bai sui
-长命锁	chang ming suo
 长啸	chang xiao
 长嘘短叹	chang xu duan tan
 长圆	chang yuan
@@ -44977,21 +44554,16 @@
 长处	chang chu
 长夏	chang xia
 长夜	chang ye
-长夜漫漫	chang ye man man
-长夜难明	chang ye nan ming
 长天	chang tian
 长存	chang cun
 长安	chang an
-长安少年	chang an shao nian
-长安棋局	chang an qi ju
-长安道上	chang an dao shang
 长寿	chang shou
 长局	chang ju
 长崎	chang qi
 长川	chang chuan
 长工	chang gong
 长年	chang nian
-长年累月	chang nian lei yue
+长年三老	zhang nian san lao
 长庚	chang geng
 长度	chang du
 长廊	chang lang
@@ -45007,17 +44579,11 @@
 长才短驭	chang cai duan yu
 长拳	chang quan
 长揖	chang yi
-长揖不拜	chang yi bu bai
 长斋	chang zhai
 长斋绣佛	chang zhai xiu fo
 长方	chang fang
-长方体	chang fang ti
-长方形	chang fang xing
-长方脸	chang fang lian
 长明灯	chang ming deng
 长春	chang chun
-长春不老	chang chun bu lao
-长春市	chang chun shi
 长期	chang qi
 长机	chang ji
 长材小试	chang cai xiao shi
@@ -45031,16 +44597,9 @@
 长歌当哭	chang ge dang ku
 长此以往	chang ci yi wang
 长毛	chang mao
-长毛兔	chang mao tu
-长毛绒	chang mao rong
 长汀	chang ting
 长江	chang jiang
-长江三峡	chang jiang san xia
-长江三角洲	chang jiang san jiao zhou
-长江后浪推前浪	chang jiang hou lang tui qian lang
-长江天堑	chang jiang tian qian
 长沙	chang sha
-长沙市	chang sha shi
 长河	chang he
 长治久安	chang zhi jiu an
 长法	chang fa
@@ -45049,17 +44608,11 @@
 长流	chang liu
 长物	chang wu
 长生	chang sheng
-长生不死	chang sheng bu si
-长生不老	chang sheng bu lao
-长生久视	chang sheng jiu shi
-长生果	chang sheng guo
 长白山	chang bai shan
 长目飞耳	chang mu fei er
 长眠	chang mian
-长眠不起	chang mian bu qi
 长矛	chang mao
 长短	chang duan
-长短句	chang duan ju
 长石	chang shi
 长程	chang cheng
 长空	chang kong
@@ -45067,23 +44620,15 @@
 长策	chang ce
 长算远略	chang suan yuan lve
 长篇	chang pian
-长篇大套	chang pian da tao
-长篇大论	chang pian da lun
-长篇小说	chang pian xiao shuo
-长篇累牍	chang pian lei du
 长线	chang xian
-长线产品	chang xian chan pin
 长绒棉	chang rong mian
 长统	chang tong
-长统靴	chang tong xue
 长绳系日	chang sheng ji ri
 长绳系景	chang sheng xi jing
 长编	chang bian
 长缨	chang ying
 长臂猿	chang bi yuan
 长舌	chang she
-长舌之妇	chang she zhi fu
-长舌妇	chang she fu
 长虑却顾	chang lv que gu
 长虑后顾	chang lv hou gu
 长虑顾后	chang lv gu hou
@@ -45092,22 +44637,18 @@
 长蛇封豕	chang she feng shi
 长蛇阵	chang she zhen
 长街	chang jie
-长街短巷	chang jie duan xiang
 长衣	chang yi
 长衫	chang shan
 长袍	chang pao
 长袖	chang xiu
-长袖善舞	chang xiu shan wu
 长袜	chang wa
 长裤	chang ku
 长褂	chang gua
 长计远虑	chang ji yuan lv
 长诗	chang shi
 长话	chang hua
-长话短说	chang hua duan shuo
 长调	chang diao
 长谈	chang tan
-长谈阔论	chang tan kuo lun
 长足	chang zu
 长跑	chang pao
 长跪	chang gui
@@ -45116,12 +44657,9 @@
 长辞	chang ci
 长远	chang yuan
 长途	chang tu
-长途电话	chang tu dian hua
-长途跋涉	chang tu ba she
 长逝	chang shi
 长镜头	chang jing tou
 长长	chang chang
-长长短短	chang chang duan duan
 长门	chang men
 长队	chang dui
 长随	chang sui
@@ -45132,17 +44670,12 @@
 长颈鹿	chang jing lu
 长风破浪	chang feng po lang
 长驱	chang qu
-长驱深入	chang qu shen ru
-长驱直入	chang qu zhi ru
-长驱直进	chang qu zhi jin
 长驾远驭	chang jia yuan yu
 长鸣	chang ming
-长鸣都尉	chang ming du wei
 长鼓	chang gu
 长龙	chang long
 门单户薄	men dan hu bo
 闭塞	bi se
-闭塞眼睛捉麻雀	bi se yan jing zhuo ma que
 闭明塞聪	bi ming se cong
 闭目塞听	bi mu se ting
 闭目塞耳	bi mu se er
@@ -45168,15 +44701,10 @@
 阿的平	a di ping
 阿胶	e jiao
 阿谀	e yu
-阿谀取容	e yu qu rong
-阿谀奉承	e yu feng cheng
-阿谀谄媚	e yu chan mei
-阿谀逢迎	e yu feng ying
 阿附	e fu
 陂艿	bei reng
 陂陀	po tuo
 附着	fu zhuo
-附着力	fu zhuo li
 附识	fu zhi
 陆万	liu wan
 陆佰	liu bai
@@ -45187,15 +44715,13 @@
 降服	xiang fu
 降顺	xiang shun
 降龙	xiang long
-降龙伏虎	xiang long fu hu
-陟罚臧否	zhi fa zang pi
 陪都	pei du
 陵劲淬砺	ling jing cui li
+隆重庆祝	long zhong qing zhu
 隋珠弹雀	sui zhu tan que
 随珠弹雀	sui zhu tan que
 随行就市	sui hang jiu shi
 隔行	ge hang
-隔行如隔山	ge hang ru ge shan
 雀子	qiao zi
 雁泊人户	yan bo ren hu
 雁行	yan hang
@@ -45206,6 +44732,7 @@
 雕章琢句	diao zhang zhuo ju
 雕肝琢肾	diao gan zhuo shen
 雕肝琢膂	diao gan zhuo lv
+雕虫薄技	diao chong bao ji
 雕蚶镂蛤	diao han lou ge
 雨顺风调	yu shun feng tiao
 霓裳	ni chang
@@ -45214,6 +44741,7 @@
 露丑	lou chou
 露刃	lou ren
 露头	lou tou
+露头角	lu tou jiao
 露富	lou fu
 露底	lou di
 露怯	lou qie
@@ -45222,9 +44750,9 @@
 露脸	lou lian
 露苗	lou miao
 露面	lou mian
+露面抛头	lu mian pao tou
 露风	lou feng
 露馅	lou xian
-露馅儿	lou xian er
 露马脚	lou ma jiao
 青灯古佛	qing deng gu fo
 青紫被体	qing zi pi ti
@@ -45238,26 +44766,16 @@
 面似靴皮	mian si xue pi
 面折庭争	mian she ting zheng
 面折廷诤	mian she ting zheng
-鞠躬屏气	ju gong bing qi
 鞭辟向里	bian bi xiang li
 鞭辟着里	bian bi zhuo li
 鞭长不及	bian chang bu ji
-鞭长不及马腹	bian chang bu ji ma fu
 鞭长莫及	bian chang mo ji
 鞭长驾远	bian chang jia yuan
 鞭鞘	bian shao
 韬光俟奋	tao guang si fen
 音乐	yin yue
-音乐剧	yin yue ju
-音乐喷泉	yin yue pen quan
-音乐片	yin yue pian
-音乐界	yin yue jie
-音乐老师	yin yue lao shi
-音乐茶座	yin yue cha zuo
-音乐频道	yin yue pin dao
 顶呱呱	ding gua gua
 顾景惭形	gu ying can xing
-顾虑重重	gu lv chong chong
 顿开茅塞	dun kai mao se
 顿足椎胸	dun zu zhui xiong
 颀长	qi chang
@@ -45267,13 +44785,10 @@
 颠倒衣裳	dian dao yi chang
 颠衣到裳	dian yi dao chang
 颤栗	zhan li
-风流蕴藉	feng liu yun jie
 风调雨顺	feng tiao yu shun
 风镐	feng hao
 飘泊	piao bo
-飘泊无定	piao bo wu ding
 飞将数奇	fei jiang shu ji
-飞流短长	fei liu duan chang
 飞短流长	fei duan liu chang
 食不重味	shi bu chong wei
 食不重肉	shi bu chong rou
@@ -45283,10 +44798,10 @@
 餔糟啜醨	bu zao chuo li
 饔飧不给	yong sun bu ji
 饮水啜菽	yin shui chuo shu
-饮马长江	yin ma chang jiang
 饱和点	bao huo dian
 饶舌调唇	rao she tiao chun
 饼铛	bing cheng
+饿殍枕藉	e piao zhen ji
 饿莩载道	e piao zai dao
 饿莩遍野	e piao bian ye
 首都	shou du
@@ -45294,7 +44809,9 @@
 马勒	ma le
 马圈	ma juan
 马尾	ma yi
-马尾巴	ma yi ba
+马尾松	ma wei song
+马尾藻	ma wei zao
+马尾辫	ma wei bian
 马瘦毛长	ma shou mao chang
 骄儿騃女	jiao er si nv
 骠勇	piao yong
@@ -45303,27 +44820,25 @@
 骶椎	di zhui
 高丽参	gao li shen
 高义薄云	gao yi bo yun
+高义薄云天	gao yi bao yun tian
 高句骊	gao gou li
 高着	gao zhao
 高风劲节	gao feng jing jie
 鬼使神差	gui shi shen chai
-鬼蜮伎俩	gui yu ji liang
-鬼魅伎俩	gui mei ji liang
 魂不着体	hun bu zhuo ti
 魂不著体	hun bu zhuo ti
+鱼尾雁行	yu wei yan xing
 鱼游燋釜	yu you zhuo fu
+鱼贯雁行	yu guan yan xing
 鸟闹	diao nao
-鸡爪子	ji zhua zi
 鸡肋	ji lei
 鸡血石	ji xie shi
 鸢肩鹄颈	yuan jian hu jing
-鸣凤朝阳	ming feng zhao yang
 鸭绿江	ya lu jiang
 鸾停鹄峙	luan ting hu zhi
 鸾漂凤泊	luan piao feng bo
 鸾飘凤泊	luan piao feng bo
 鸾鹄停峙	luan hu ting zhi
-鸿商富贾	hong shang fu gu
 鸿衣羽裳	hong yi yu chang
 鸿鹄将至	hong hu jiang zhi
 鹄峙鸾停	hu zhi luan ting
@@ -45331,8 +44846,6 @@
 鹄的	gu di
 鹤短凫长	he duan fu chang
 鹤长凫短	he chang fu duan
-鹰击长空	ying ji chang kong
-鹰爪子	ying zhua zi
 鹰觑鹘望	ying qu hu wang
 鹿死谁手	lu si shei shou
 麇至沓来	qun zhi ta lai
@@ -45347,10 +44860,8 @@
 鼎折餗覆	ding she su fu
 鼎铛有耳	ding cheng you er
 鼎铛玉石	ding cheng yu shi
-鼎鼐调和	ding nai tiao he
 鼓乐	gu yue
-鼓乐喧天	gu yue xuan tian
-鼓乐齐鸣	gu yue qi ming
+鼓唇咋舌	gu chun za she
 鼻塞	bi se
 齿龈	chi yin
 龈齿弹舌	yin chi dan she

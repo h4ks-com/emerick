@@ -1,1 +1,2 @@
 *.patch -text
+src/vocal/data/* -text

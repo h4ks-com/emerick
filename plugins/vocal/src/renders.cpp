@@ -88,6 +88,7 @@ const Renders::VoiceSinger& Renders::singerFor(const app::Voice& voice) {
             }
             made.version = made.singer->version() + "\n" + folderStamp(folders);
             made.choices = {.languages = made.singer->languages(),
+                            .defaultLanguage = made.singer->defaultLanguage(),
                             .speakers = made.singer->speakers(),
                             .expressionFields = made.singer->expressionFields()};
         } catch (const SingError& failed) {

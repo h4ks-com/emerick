@@ -26,7 +26,11 @@ CATEGORY_FIELDS = 4
 KATAKANA = range(ord("ァ"), ord("ヶ") + 1)
 KATAKANA_TO_HIRAGANA = ord("ァ") - ord("ぁ")
 # Songs sing these words in one of their readings, so we keep only that one.
-SUNG_READINGS = {"明日": "あした"}
+SUNG_READINGS = {"明日": "あした", "弾ける": "はじける", "私": "わたし"}
+# UniDic reads these as words that sound wrong together, so we add each whole at a cost that always wins, with the
+# context of its last word so it joins the words after it as that word does.
+WHOLE_WORDS = {"何も": "なにも"}
+WHOLE_WORD_COST = -20000
 
 
 def unidic() -> Path:
@@ -90,6 +94,13 @@ def japanese(folder: Path) -> bytes:
         for line in matrix:
             previous, following, cost = line.split()
             costs[int(previous) + size * int(following)] = int(cost)
+
+    for whole, reading in WHOLE_WORDS.items():
+        last = min(
+            (word for word in words if word[0] != whole and whole.endswith(word[0]) and reading.endswith(word[3])),
+            key=lambda word: word[2],
+        )
+        words.append((whole, last[1], WHOLE_WORD_COST, reading))
 
     unknown: dict[str, list[tuple[int, int]]] = {}
     for line in (folder / "unk.def").read_text(encoding="utf-8").splitlines():

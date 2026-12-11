@@ -32,6 +32,15 @@ TEST_CASE("japanese compounds read as one word") {
     CHECK(japaneseReading("光を失くして") == "ひかりおなくして");
 }
 
+TEST_CASE("japanese words read as songs sing them") {
+    CHECK(japaneseReading("明日へ") == "あしたえ");
+    CHECK(japaneseReading("弾ける笑顔") == "はじけるえがお");
+    CHECK(japaneseReading("私の歌") == "わたしのうた");
+    CHECK(japaneseReading("何も言えない") == "なにもいえない");
+    CHECK(japaneseReading("何度も") == "なんども");
+    CHECK(japaneseReading("何で泣くの") == "なんでなくの");
+}
+
 TEST_CASE("katakana reads as hiragana and a long vowel mark as the vowel it holds") {
     CHECK(japaneseReading("メロディーが聞こえる") == "めろでぃいがきこえる");
     CHECK(japaneseReading("ラブソング") == "らぶそんぐ");

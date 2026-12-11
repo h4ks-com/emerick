@@ -29,7 +29,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
@@ -69,12 +69,20 @@ jobs:
           aqtversion: "==3.3.0"
           cache: true
 
+      # Runners on different image versions build with a different compiler and Homebrew Qt, so we keep a cache for each.
+      - name: Name the compiler cache
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then qt=$(brew list --versions qtbase | cut -d' ' -f2); else qt=$QT_VERSION; fi
+          echo "COMPILER_CACHE_KEY=ccache-${{ matrix.os }}-${ImageVersion}-qt${qt}-" >> "$GITHUB_ENV"
+
       - name: Restore ccache
         uses: actions/cache/restore@v5
         with:
           path: .ccache
-          key: ccache-${{ matrix.os }}-${{ github.sha }}
-          restore-keys: ccache-${{ matrix.os }}-
+          key: ${{ env.COMPILER_CACHE_KEY }}${{ github.sha }}
+          restore-keys: |
+            ${{ env.COMPILER_CACHE_KEY }}
+            ccache-${{ matrix.os }}-
 
       - name: Restore fetched dependencies
         uses: actions/cache@v5
@@ -108,7 +116,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: .ccache
-          key: ccache-${{ matrix.os }}-${{ github.sha }}
+          key: ${{ env.COMPILER_CACHE_KEY }}${{ github.sha }}
 
       - name: Save the test cache
         if: always()

@@ -70,6 +70,37 @@ TEST_CASE("lyrics split at spaces, and a hyphenated word sings whole on its firs
     CHECK(vocal::lyricsOf(" -- ").empty());
 }
 
+TEST_CASE("chinese words sing a character per note, and japanese words a mora per note") {
+    CHECK(vocal::lyricsOf("我爱你 月亮", "zh") == std::vector<std::string>{"我", "爱", "你", "月", "亮"});
+    CHECK(vocal::lyricsOf("今日は 夜", "ja") == std::vector<std::string>{"今日は", "+", "+", "夜", "+"});
+    CHECK(vocal::lyricsOf("かぜ か") == std::vector<std::string>{"かぜ", "+", "か"});
+    CHECK(vocal::lyricsOf("今-日", "ja") == std::vector<std::string>{"今日", "+"});
+    CHECK(vocal::lyricsOf("今日 月亮") == std::vector<std::string>{"今日", "月亮"});
+}
+
+TEST_CASE("っ sings on the note before, and punctuation takes no note") {
+    CHECK(vocal::lyricsOf("ちょっと") == std::vector<std::string>{"ちょっと", "+"});
+    CHECK(vocal::lyricsOf("今日は。", "ja") == std::vector<std::string>{"今日は。", "+", "+"});
+    CHECK(vocal::lyricsOf("月亮。", "zh") == std::vector<std::string>{"月", "亮"});
+}
+
+TEST_CASE("type lyrics spreads chinese characters over the notes of a track that sings zh") {
+    EditorRig rig;
+    rig.addNotes({{0, 60, ""}, {kBeat, 62, ""}, {2 * kBeat, 64, ""}});
+    rig.controller->project().editTrack(model::TrackId{rig.added.at("track").get<std::string>()}, "sing zh",
+                                        [](model::Track& track) { track.data["language"] = "zh"; });
+    rig.run("vocal.setLyrics", {{"clip", rig.added.at("clip")}, {"text", "月亮 我"}});
+    CHECK(rig.lyrics() == std::vector<std::string>{"月", "亮", "我"});
+}
+
+TEST_CASE("spell lyrics reads text in a language as the singer does") {
+    EditorRig rig;
+    CHECK(rig.run("vocal.spell", {{"text", "我爱你 月亮"}, {"language", "zh"}}).at("text") == "wo ai ni yue liang");
+    CHECK(rig.run("vocal.spell", {{"text", "[chorus]\n今日は 夜の向こう 続き"}, {"language", "ja"}}).at("text") ==
+          "[chorus]\nきょうわ よるのむこう つづき");
+    CHECK(rig.run("vocal.spell", {{"text", "hold me"}, {"language", "en"}}).at("text") == "hold me");
+}
+
 TEST_CASE("a bracketed group of phonemes stays one lyric, hyphens and spaces included") {
     CHECK(vocal::lyricsOf("la [hh ow l d] hel-lo [en/aa-n]") ==
           std::vector<std::string>{"la", "[hh ow l d]", "hello", "+", "[en/aa-n]"});

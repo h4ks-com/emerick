@@ -84,6 +84,18 @@ TEST_CASE("a dictionary keeps the kinds of its symbols and drops phonemes it doe
     CHECK_THROWS_AS(parseDictionary("symbols: [a, b"), SingError);
 }
 
+TEST_CASE("a dictionary that repeats its entries reads every block") {
+    const PhonemeDictionary dictionary = parseDictionary(R"(symbols:
+- {symbol: a, type: vowel}
+entries:
+- {grapheme: SP, phonemes: [SP]}
+entries:
+- {grapheme: a, phonemes: [a]}
+)");
+    CHECK(dictionary.words.contains("SP"));
+    CHECK(dictionary.words.at("a") == std::vector<std::string>{"a"});
+}
+
 TEST_CASE("a word reads its phonemes from the dictionary, in lower case when it must") {
     const Voice voice;
     CHECK(wordPhonemes(note(0, 60, "HELLO"), voice.lexicon) ==
@@ -381,6 +393,118 @@ TEST_CASE("spelled phonemes win over a guess, and a lyric with no letters still 
     CHECK(sung.phonemes == Phonemes{"s", "t"});
     CHECK(sung.notice.empty());
     CHECK_THROWS_WITH(voice.sing("..."), ContainsSubstring("is not in"));
+}
+
+namespace {
+
+const std::string kJapaneseDictionary = R"(symbols:
+- {symbol: ja/ky, type: stop}
+- {symbol: ja/t, type: stop}
+- {symbol: ja/w, type: semivowel}
+- {symbol: ja/o, type: vowel}
+- {symbol: ja/u, type: vowel}
+- {symbol: ja/a, type: vowel}
+- {symbol: ja/cl, type: stop}
+entries:
+- {grapheme: kyo, phonemes: [ja/ky, ja/o]}
+- {grapheme: u, phonemes: [ja/u]}
+- {grapheme: wa, phonemes: [ja/w, ja/a]}
+- {grapheme: to, phonemes: [ja/t, ja/o]}
+- {grapheme: cl, phonemes: [ja/cl]}
+)";
+
+const std::string kChineseDictionary = R"(symbols:
+- {symbol: zh/y, type: semivowel}
+- {symbol: zh/in, type: vowel}
+- {symbol: zh/h, type: fricative}
+- {symbol: zh/ang, type: vowel}
+- {symbol: zh/x, type: fricative}
+- {symbol: zh/ing, type: vowel}
+- {symbol: zh/uo, type: vowel}
+entries:
+- {grapheme: yin, phonemes: [zh/y, zh/in]}
+- {grapheme: hang, phonemes: [zh/h, zh/ang]}
+- {grapheme: xing, phonemes: [zh/x, zh/ing]}
+- {grapheme: wo, phonemes: [zh/uo]}
+)";
+
+struct ScriptVoice {
+    explicit ScriptVoice(const std::string& text, std::string language) : dictionary(parseDictionary(text)) {
+        for (const auto& [word, phonemes] : dictionary.words) {
+            for (const std::string& phoneme : phonemes) {
+                tokens.emplace(phoneme, static_cast<std::int64_t>(tokens.size()));
+            }
+        }
+        lexicon = {.dictionary = &dictionary, .tokens = &tokens, .language = std::move(language), .cmudict = nullptr};
+    }
+
+    PhonemeDictionary dictionary;
+    PhonemeTokens tokens{{"SP", 0}};
+    Lexicon lexicon;
+};
+
+}  // namespace
+
+TEST_CASE("a lyric in kanji sings the morae of its reading and says how it was read") {
+    for (const std::string language : {"ja", ""}) {
+        const ScriptVoice voice(kJapaneseDictionary, language);
+        const SungWord sung = sungWord(note(0, 60, "今日は"), voice.lexicon);
+        CHECK(sung.phonemes == Phonemes{"ja/ky", "ja/o", "ja/u", "ja/w", "ja/a"});
+        CHECK(sung.notice == "今日は read as きょうわ");
+    }
+    const ScriptVoice voice(kJapaneseDictionary, "ja");
+    CHECK(sungWord(note(0, 60, "キョウ"), voice.lexicon).notice.empty());
+    CHECK(sungWord(note(0, 60, "とっと"), voice.lexicon).phonemes == Phonemes{"ja/t", "ja/o", "ja/cl", "ja/t", "ja/o"});
+    CHECK_THROWS_WITH(sungWord(note(0, 60, "空"), voice.lexicon), ContainsSubstring("\"そ\""));
+}
+
+TEST_CASE("a lyric reads without its punctuation") {
+    const ScriptVoice voice(kJapaneseDictionary, "ja");
+    CHECK(sungWord(note(0, 60, "今日は。"), voice.lexicon).phonemes ==
+          Phonemes{"ja/ky", "ja/o", "ja/u", "ja/w", "ja/a"});
+}
+
+TEST_CASE("a lone kanji reads as Japanese on a voice with no language that spells Japanese") {
+    const std::string dictionary = R"(symbols:
+- {symbol: m, type: nasal}
+- {symbol: e, type: vowel}
+- {symbol: u, type: vowel}
+- {symbol: t, type: stop}
+entries:
+- {grapheme: me, phonemes: [m, e]}
+- {grapheme: mu, phonemes: [m, u]}
+)";
+    CHECK(sungWord(note(0, 60, "目"), ScriptVoice(dictionary, "").lexicon).phonemes == Phonemes{"m", "u"});
+    const ScriptVoice japanese(dictionary + "- {grapheme: tsu, phonemes: [t, u]}\n", "");
+    CHECK(sungWord(note(0, 60, "目"), japanese.lexicon).phonemes == Phonemes{"m", "e"});
+}
+
+TEST_CASE("a kanji word over several notes spreads its morae across them") {
+    const ScriptVoice voice(kJapaneseDictionary, "ja");
+    const std::vector<Sentence> sentences =
+        sentencesOf({note(0.0, 60, "今日"), note(0.5, 62, "+"), note(1.0, 64, "は")}, voice.lexicon);
+    REQUIRE(sentences.size() == 1);
+    CHECK(sentences[0] == Sentence{{.start = -0.5, .pitch = 60, .phonemes = {"SP", "ja/ky"}},
+                                   {.start = 0.0, .pitch = 60, .phonemes = {"ja/o"}},
+                                   {.start = 0.5, .pitch = 62, .phonemes = {"ja/u", "ja/w"}},
+                                   {.start = 1.0, .pitch = 64, .phonemes = {"ja/a"}},
+                                   {.start = 1.5, .pitch = 64, .phonemes = {}}});
+}
+
+TEST_CASE("chinese characters on their own notes read as pinyin with the phrase they form") {
+    for (const std::string language : {"zh", ""}) {
+        const ScriptVoice voice(kChineseDictionary, language);
+        std::vector<std::string> notices;
+        const std::vector<Sentence> sentences =
+            sentencesOf({note(0.0, 60, "我"), note(0.5, 60, "银"), note(1.0, 60, "行")}, voice.lexicon, &notices);
+        REQUIRE(sentences.size() == 1);
+        CHECK(sentences[0][2].phonemes == Phonemes{"zh/in", "zh/h"});
+        CHECK(sentences[0][3].phonemes == Phonemes{"zh/ang"});
+        CHECK(notices == std::vector<std::string>{"行 read as hang"});
+        notices.clear();
+        CHECK(sentencesOf({note(0.0, 60, "行")}, voice.lexicon, &notices)[0][1].phonemes == Phonemes{"zh/ing"});
+        CHECK(notices.empty());
+    }
 }
 
 TEST_CASE("sentences collect a notice for each guessed word") {

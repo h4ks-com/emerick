@@ -37,8 +37,14 @@ PhonemeDictionary dictionaryOf(std::string& yaml, std::string_view source) {
     }
     dictionary.symbols["SP"] = PhonemeKind::Vowel;
     dictionary.symbols["AP"] = PhonemeKind::Vowel;
-    const ryml::ConstNodeRef entries = childAt(root, "entries");
-    if (entries.readable() && entries.is_seq()) {
+    if (!root.is_map()) {
+        return dictionary;
+    }
+    // Some banks repeat the entries key, so we read every block of it.
+    for (const ryml::ConstNodeRef entries : root.children()) {
+        if (entries.key() != "entries" || !entries.is_seq()) {
+            continue;
+        }
         for (const ryml::ConstNodeRef entry : entries.children()) {
             const std::optional<std::string> grapheme = scalarAt(entry, "grapheme");
             if (!grapheme) {

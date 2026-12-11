@@ -373,8 +373,8 @@ std::vector<Sentence> sentencesOf(const std::vector<SungNote>& notes, const Lexi
                        return first.phonemes.empty() ? first.lyric : std::string{};
                    }) | std::ranges::to<std::vector>(),
                    lexicon);
-    for (std::size_t index = 0; index < words.size(); ++index) {
-        const std::vector<std::size_t>& word = words[index];
+    for (std::size_t wordIndex = 0; wordIndex < words.size(); ++wordIndex) {
+        const std::vector<std::size_t>& word = words[wordIndex];
         const SungNote& first = notes[word.front()];
         if (sentences.empty() || std::abs(first.start - lastEnd) > kTouching) {
             if (!sentences.empty()) {
@@ -387,7 +387,7 @@ std::vector<Sentence> sentencesOf(const std::vector<SungNote>& notes, const Lexi
                               return index == word.front() || !holdsVowel(notes[index].lyric);
                           }) |
                           std::ranges::to<std::vector>();
-        SungWord spoken = sungWordAs(first, lexicon, readings[index]);
+        SungWord spoken = sungWordAs(first, lexicon, readings[wordIndex]);
         if (notices != nullptr && !spoken.notice.empty() && !std::ranges::contains(*notices, spoken.notice)) {
             notices->push_back(std::move(spoken.notice));
         }

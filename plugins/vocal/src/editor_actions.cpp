@@ -148,12 +148,17 @@ Json clearPitchOffset(app::ProjectController& controller, const Json& params) {
                            : std::vector<PitchPoint>{});
 }
 
-Json setLyrics(app::ProjectController& controller, const app::Nav& nav, const Json& params) {
+std::string singingLanguage(Renders& renders, const model::Track& track) {
+    const std::string language = settingsOf(track).language;
+    return language.empty() ? renders.status(track).choices.defaultLanguage : language;
+}
+
+Json setLyrics(app::ProjectController& controller, const app::Nav& nav, Renders& renders, const Json& params) {
     const model::ClipId clip = app::targetClip(controller, nav, params);
     const std::vector<model::NoteId> ids = app::targetNotes(controller, nav, clip, params, app::AllWhenNone::yes);
     const std::optional<model::ClipRef> vocal = vocalClipWithId(controller, clip);
-    const std::vector<std::string> lyrics =
-        lyricsOf(app::param<std::string>(params, "text"), vocal ? settingsOf(*vocal->track).language : std::string{});
+    const std::vector<std::string> lyrics = lyricsOf(app::param<std::string>(params, "text"),
+                                                     vocal ? singingLanguage(renders, *vocal->track) : std::string{});
     if (lyrics.empty()) {
         throw AppError("type the lyrics to sing, words parted by spaces and syllables by hyphens");
     }
@@ -301,7 +306,9 @@ void registerEditorActions(app::Registry& registry, app::ProjectController& cont
                      {{"clip", {{"type", "string"}}},
                       {"notes", {{"type", "array"}, {"items", {{"type", "string"}}}}},
                       {"text", {{"type", "string"}}}}}},
-         .run = [&controller, &nav](const Json& params) { return setLyrics(controller, nav, params); }});
+         .run = [&controller, &nav, &renders](const Json& params) {
+             return setLyrics(controller, nav, renders, params);
+         }});
     registry.addAction(
         {.id = "vocal.spell",
          .title = "Spell lyrics",

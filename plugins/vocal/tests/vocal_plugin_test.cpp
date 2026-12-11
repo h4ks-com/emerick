@@ -89,6 +89,7 @@ public:
     [[nodiscard]] std::vector<std::string> languages() const override {
         return plain_ ? std::vector<std::string>{} : std::vector<std::string>{"en", "ja"};
     }
+    [[nodiscard]] std::string defaultLanguage() const override { return plain_ ? std::string{} : "ja"; }
     [[nodiscard]] std::vector<std::string> speakers() const override { return {"Root", "Nectar"}; }
     [[nodiscard]] std::vector<std::string> expressionFields() const override {
         return plain_ ? std::vector<std::string>{} : std::vector<std::string>{"gender", "velocity", "energy"};
@@ -424,6 +425,18 @@ TEST_CASE("project.waitReady and exports wait for every phrase to render") {
                                         [](model::Track& track) { track.data["voice"] = ""; });
     CHECK_THROWS_WITH(rig.run("export.mix", {{"path", rig.path("mix.wav").string()}}),
                       ContainsSubstring("Choose a voice"));
+}
+
+TEST_CASE("type lyrics spreads kanji by the voice's default language on a track with none") {
+    VocalRig rig;
+    const Json added = rig.run("vocal.add");
+    rig.addNotes(added.at("clip"), {{0, 60, ""}, {1, 62, ""}});
+    const Json written = rig.run("vocal.setLyrics", {{"clip", added.at("clip")}, {"text", "今日 は"}});
+    CHECK(written.at("unused") == Json{"は"});
+
+    rig.run("vocal.setVoice", {{"track", added.at("track")}, {"voice", "zeta"}});
+    const Json plain = rig.run("vocal.setLyrics", {{"clip", added.at("clip")}, {"text", "今日 は"}});
+    CHECK(plain.at("unused").empty());
 }
 
 TEST_CASE("a lyric in brackets sings exactly the phonemes it spells") {

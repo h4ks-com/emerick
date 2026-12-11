@@ -72,6 +72,12 @@ public:
         std::ranges::sort(codes);
         return codes.empty() ? dictionaryLanguages(duration_.folder) : codes;
     }
+    [[nodiscard]] std::string defaultLanguage() const override {
+        const PhonemeTokens ids = readLanguageIds(duration_);
+        return ids.empty()
+                   ? std::string{}
+                   : std::ranges::min_element(ids, {}, [](const auto& language) { return language.second; })->first;
+    }
     [[nodiscard]] std::vector<std::string> speakers() const override {
         std::vector<const ModelConfig*> configs{&root_, &duration_};
         if (pitch_) {
@@ -169,7 +175,7 @@ std::string DiffSinger::languageOf(const Phrase& phrase, const PhonemeTokens& la
         return phrase.language;
     }
     if (phrase.language.empty()) {
-        return std::ranges::min_element(languages, {}, [](const auto& language) { return language.second; })->first;
+        return defaultLanguage();
     }
     if (!languages.contains(phrase.language)) {
         throw SingError(root_.folder.filename().string() + " sings " + core::join(languages | std::views::keys, ", ") +

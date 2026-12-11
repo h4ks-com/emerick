@@ -44,9 +44,10 @@ struct PhraseStatus {
 };
 
 // What a voice takes in a phrase: the language codes it sings, the speaker names it sings as and the names of the
-// Expression fields it uses, each empty when it takes none.
+// Expression fields it uses, each empty when it takes none, and the language a phrase with none sings in.
 struct VoiceChoices {
     std::vector<std::string> languages;
+    std::string defaultLanguage;
     std::vector<std::string> speakers;
     std::vector<std::string> expressionFields;
 };

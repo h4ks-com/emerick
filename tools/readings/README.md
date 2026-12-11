@@ -21,4 +21,4 @@ A word's context id is both its left and right id, as IPADIC keeps them equal. T
 
 ## chinese.txt
 
-One entry per line, a tab between the text and its readings. A single character lists its toneless pinyin readings parted by spaces, the most common first. A phrase of two or more characters lists one syllable per character, and only phrases whose reading differs from their characters' first readings are listed.
+One entry per line, a tab between the text and its readings. A single character lists its toneless pinyin readings parted by spaces, the most common first. A phrase of two or more characters lists one syllable per character. The singer reads each run of characters by the longest phrase that starts it, so the table lists only the phrases that reading would get wrong without them.

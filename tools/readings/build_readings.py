@@ -118,17 +118,32 @@ def toneless(syllables: list[str]) -> list[str]:
     return list(dict.fromkeys(syllables))
 
 
+def read_as_runtime(phrase: str, defaults: dict[str, str], kept: dict[str, list[str]]) -> list[str]:
+    syllables = []
+    at = 0
+    while at < len(phrase):
+        length = next((size for size in range(len(phrase) - at, 1, -1) if phrase[at : at + size] in kept), 1)
+        part = phrase[at : at + length]
+        syllables += kept[part] if length > 1 else [defaults.get(part, part)]
+        at += length
+    return syllables
+
+
 def chinese() -> str:
     lines = []
+    defaults = {}
     for code in sorted(pinyin_dict):
         character = chr(code)
-        default = lazy_pinyin(character, style=Style.NORMAL)[0]
+        defaults[character] = lazy_pinyin(character, style=Style.NORMAL)[0]
         others = pinyin(character, style=Style.NORMAL, heteronym=True)[0]
-        lines.append(f"{character}\t{' '.join(toneless([default, *others]))}")
-    for phrase in sorted(phrases_dict):
+        lines.append(f"{character}\t{' '.join(toneless([defaults[character], *others]))}")
+    # We keep each phrase the runtime would read otherwise, shortest first, as it matches the longest phrase it knows.
+    kept: dict[str, list[str]] = {}
+    for phrase in sorted(phrases_dict, key=lambda text: (len(text), text)):
         whole = lazy_pinyin(phrase, style=Style.NORMAL)
-        if len(whole) == len(phrase) and whole != [lazy_pinyin(c, style=Style.NORMAL)[0] for c in phrase]:
-            lines.append(f"{phrase}\t{' '.join(whole)}")
+        if len(whole) == len(phrase) and whole != read_as_runtime(phrase, defaults, kept):
+            kept[phrase] = whole
+    lines += [f"{phrase}\t{' '.join(kept[phrase])}" for phrase in sorted(kept)]
     return "\n".join(lines) + "\n"
 
 
@@ -137,9 +152,9 @@ def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "japanese.bin").write_bytes(japanese(folder))
     (DATA / "ipadic-COPYING").write_bytes((folder / "COPYING").read_bytes())
-    (DATA / "chinese.txt").write_text(chinese())
+    (DATA / "chinese.txt").write_text(chinese(), encoding="utf-8", newline="\n")
     license_file = next(f for f in importlib.metadata.files("pypinyin") or [] if f.name == "LICENSE.txt")
-    (DATA / "pypinyin-LICENSE").write_text(license_file.read_text())
+    (DATA / "pypinyin-LICENSE").write_text(license_file.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     for path in sorted(DATA.iterdir()):
         print(f"{path.name}: {path.stat().st_size} bytes")
 

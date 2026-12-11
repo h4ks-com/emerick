@@ -26,6 +26,8 @@ constexpr std::uint16_t kFormatVersion = 1;
 constexpr std::string_view kJapaneseMagic = "EMJA";
 constexpr std::u32string_view kKanjiNumerals = U"〇一二三四五六七八九十百千万億兆";
 constexpr char16_t kLongVowel = u'ー';
+// MeCab's default max-grouping-size: a longer run of one category forms no single unknown word.
+constexpr std::size_t kMaxGroupedLetters = 24;
 constexpr unsigned kContinuationMask = 0xC0U;
 constexpr unsigned kContinuationBits = 0x80U;
 constexpr unsigned kPayloadBits = 6;
@@ -219,6 +221,15 @@ public:
 
     [[nodiscard]] std::string read(std::string_view text) const {
         const std::vector<std::string_view> letters = letterViews(text);
+        const std::vector<std::string_view> categories =
+            letters | std::views::transform([](std::string_view letter) { return categoryOf(codepointOf(letter)); }) |
+            std::ranges::to<std::vector>();
+        std::vector<std::size_t> runs(letters.size(), 1);
+        for (std::size_t at = letters.size(); at-- > 1;) {
+            if (categories[at - 1] == categories[at]) {
+                runs[at - 1] = runs[at] + 1;
+            }
+        }
         std::vector<Node> nodes{Node{}};
         std::vector<std::vector<std::size_t>> ending(letters.size() + 1);
         ending.front().push_back(0);
@@ -226,7 +237,7 @@ public:
             if (ending[start].empty()) {
                 continue;
             }
-            for (const auto& [length, word] : candidates(text, letters, start)) {
+            for (const auto& [length, word] : candidates(text, letters, start, categories[start], runs[start])) {
                 const std::size_t previous = std::ranges::min(ending[start], {}, [&](std::size_t node) {
                     return nodes[node].total + connection(nodes[node].id, word.id);
                 });
@@ -264,10 +275,12 @@ private:
         return costs_[previous + (static_cast<std::size_t>(size_) * next)];
     }
 
-    // The dictionary words that start at letter start, and the unknown words MeCab adds there for its category.
+    // The dictionary words that start at letter start, and the unknown words MeCab adds there for its category, whose
+    // letters run on for run letters.
     [[nodiscard]] std::vector<std::pair<std::size_t, Word>> candidates(std::string_view text,
                                                                        const std::vector<std::string_view>& letters,
-                                                                       std::size_t start) const {
+                                                                       std::size_t start, std::string_view name,
+                                                                       std::size_t run) const {
         std::vector<std::pair<std::size_t, Word>> found;
         const auto offset = static_cast<std::size_t>(letters[start].data() - text.data());
         for (std::size_t length = 1; length <= std::min(longest_, letters.size() - start); ++length) {
@@ -279,17 +292,12 @@ private:
                 }
             }
         }
-        const std::string_view name = categoryOf(codepointOf(letters[start]));
         const Category& category = categories_.at(name);
         if (!found.empty() && !category.invoke) {
             return found;
         }
-        std::size_t run = 1;
-        while (start + run < letters.size() && categoryOf(codepointOf(letters[start + run])) == name) {
-            ++run;
-        }
         std::vector<std::size_t> lengths;
-        if (category.group) {
+        if (category.group && run <= kMaxGroupedLetters) {
             lengths.push_back(run);
         }
         for (std::size_t length = 1; length <= std::min(category.length, run); ++length) {
@@ -482,7 +490,9 @@ std::string spelledLyrics(std::string_view text, std::string_view language) {
         if (opening != std::string_view::npos && line[opening] == '[') {
             spelled += line;
         } else if (language == "ja") {
-            spelled += spelledWords(line, [](std::string_view word) { return japaneseReading(word); });
+            // The singers sing a word of one kana syllable as written, so we spell it the same way.
+            spelled += spelledWords(
+                line, [](std::string_view word) { return romajiOf(word) ? asHiragana(word) : japaneseReading(word); });
         } else {
             spelled += spelledChineseLine(line);
         }

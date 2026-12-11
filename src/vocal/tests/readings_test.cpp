@@ -61,3 +61,20 @@ TEST_CASE("lyrics spell as the singer reads them, line by line") {
     CHECK(spelledLyrics("  [verse]\n很美丽", "zh") == "  [verse]\nhen mei li");
     CHECK(spelledLyrics("hold me 今日", "en") == "hold me 今日");
 }
+
+TEST_CASE("a word of one kana spells as written, as the singers sing it") {
+    CHECK(spelledLyrics("今日 は ハ", "ja") == "きょう は は");
+}
+
+TEST_CASE("a long phrase keeps its reading over a shorter phrase inside it") {
+    CHECK(pinyinOf("上行") == Syllables{"shang", "hang"});
+    CHECK(pinyinOf("上行下效") == Syllables{"shang", "xing", "xia", "xiao"});
+}
+
+TEST_CASE("a long run of one script reads letter by letter in bounded time") {
+    std::string katakana;
+    for (int letter = 0; letter < 20000; ++letter) {
+        katakana += "カ";
+    }
+    CHECK(japaneseSyllables(katakana).size() == 20000);
+}

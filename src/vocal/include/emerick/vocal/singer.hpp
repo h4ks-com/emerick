@@ -102,6 +102,8 @@ public:
     [[nodiscard]] virtual std::string version() const = 0;
     // The language codes a phrase may ask for, sorted; empty when the voice sings whatever its lyrics spell.
     [[nodiscard]] virtual std::vector<std::string> languages() const { return {}; }
+    // The language a phrase with no language sings in; empty when the voice sings whatever its lyrics spell.
+    [[nodiscard]] virtual std::string defaultLanguage() const { return {}; }
     // The speaker names a phrase may ask for; empty when the voice has one voice.
     [[nodiscard]] virtual std::vector<std::string> speakers() const { return {}; }
     // The names of the Expression fields the voice takes; a phrase's other fields change nothing.

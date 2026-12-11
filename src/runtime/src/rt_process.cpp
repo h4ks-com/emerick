@@ -292,12 +292,22 @@ void schedulePart(RealtimeState& state, Snapshot& snapshot, const PartChange& ch
     }
 }
 
-// A take runs straight on, so we leave the parts alone while recording.
+void publishPartJump(RealtimeState& state) {
+    state.publishedPartJump.store(state.partJump ? state.partJump->at : kNoPartJump, std::memory_order_relaxed);
+    state.publishedPartJumpTarget.store(state.partJump ? state.partJump->part.ticks.start : 0,
+                                        std::memory_order_relaxed);
+}
+
+// A take runs straight on, so we leave the parts alone while recording. The app reads the queued part as soon as the
+// engine counts the change applied, so we publish a change that waits before counting.
 void changePart(RealtimeState& state, Snapshot& snapshot, const PartChange& change, std::int64_t timestampNs) {
-    state.locatesApplied.fetch_add(1, std::memory_order_release);
     if (!state.recordEnabled) {
         schedulePart(state, snapshot, change, timestampNs);
+        if (state.partJump && state.partJump->at > state.frame) {
+            publishPartJump(state);
+        }
     }
+    state.locatesApplied.fetch_add(1, std::memory_order_release);
 }
 
 std::span<const FollowAction> followsOf(const Snapshot& snapshot, const PlayingPart& part) {
@@ -1028,9 +1038,7 @@ void publish(RealtimeState& state, const AudioBlock& block) {
         }
     }
     state.publishedFrame.store(state.frame, std::memory_order_relaxed);
-    state.publishedPartJump.store(state.partJump ? state.partJump->at : kNoPartJump, std::memory_order_relaxed);
-    state.publishedPartJumpTarget.store(state.partJump ? state.partJump->part.ticks.start : 0,
-                                        std::memory_order_relaxed);
+    publishPartJump(state);
     state.publishedPlaying.store(state.transportPlaying || state.countInLeft > 0, std::memory_order_relaxed);
 }
 

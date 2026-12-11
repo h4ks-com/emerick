@@ -13,7 +13,7 @@ Emerick is a digital audio workstation for recording and producing music that pe
 
 ## Install
 
-Download the app for macOS (Apple Silicon or Intel), Linux (x86_64 or arm64 AppImage) or Windows (x86_64 zip) from the [latest release](https://github.com/h4ks-com/emerick/releases/latest).
+Download the app for macOS (Apple Silicon), Linux (x86_64 or arm64 AppImage) or Windows (x86_64 zip) from the [latest release](https://github.com/h4ks-com/emerick/releases/latest).
 
 The macOS app has an ad-hoc signature, so clear the download quarantine before the first launch:
 

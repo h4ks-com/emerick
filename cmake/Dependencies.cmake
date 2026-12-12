@@ -196,22 +196,18 @@ target_compile_definitions(rapidyaml PUBLIC RYML_DEFAULT_CALLBACK_USES_EXCEPTION
 target_compile_options(rapidyaml PRIVATE -w)
 
 # DiffSinger voices run their models on ONNX Runtime. Its GitHub releases are gone, so we take Microsoft's NuGet
-# package, which holds the headers and the shared library of every platform; 1.23.2 is the last with Intel macOS.
-set(onnxruntime_version 1.23.2)
+# package, which holds the headers and the shared library of every platform.
+set(onnxruntime_version 1.32.0)
 FetchContent_Declare(onnxruntime
     URL https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${onnxruntime_version}/microsoft.ml.onnxruntime.${onnxruntime_version}.nupkg
-    URL_HASH SHA256=25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a
+    URL_HASH SHA256=a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db
     DOWNLOAD_NAME onnxruntime-${onnxruntime_version}.zip
     SOURCE_SUBDIR no-cmake)
 FetchContent_MakeAvailable(onnxruntime)
 if(APPLE)
-    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
-        set(onnxruntime_platform osx-arm64)
-    else()
-        set(onnxruntime_platform osx-x64)
-    endif()
+    set(onnxruntime_platform osx-arm64)
     set(onnxruntime_file libonnxruntime.dylib)
-    set(onnxruntime_runtime_name libonnxruntime.${onnxruntime_version}.dylib)
+    set(onnxruntime_runtime_name libonnxruntime.1.dylib)
 elseif(WIN32)
     set(onnxruntime_platform win-x64)
     set(onnxruntime_file onnxruntime.dll)

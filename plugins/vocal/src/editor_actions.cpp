@@ -223,7 +223,12 @@ Json playPhrase(app::ProjectController& controller, const app::Nav& nav, Renders
     return result;
 }
 
-void registerPitchActions(app::Registry& registry, app::ProjectController& controller) {
+Json withSelectedClip(const app::ProjectController& controller, const app::Nav& nav, Json params) {
+    params["clip"] = app::targetClips(controller, nav, params).front().value;
+    return params;
+}
+
+void registerPitchActions(app::Registry& registry, app::ProjectController& controller, const app::Nav& nav) {
     const Json clipSchema{{"type", "string"}};
     const Json tickSchema{{"type", "integer"}};
     registry.addAction(
@@ -256,12 +261,18 @@ void registerPitchActions(app::Registry& registry, app::ProjectController& contr
         {.id = "vocal.clearPitchOffset",
          .title = "Clear vocal pitch offset",
          .description =
-             "Removes the pitch offset curve of a vocal clip, or with from and to, ticks from the clip start, "
-             "only over that range, as one undo step.",
+             "Removes the pitch offset curve of a vocal clip, else of the selected clip, or with from and to, ticks "
+             "from the clip start, only over that range, as one undo step.",
          .category = "Vocal",
-         .schema = {{"required", {"clip"}},
-                    {"properties", {{"clip", clipSchema}, {"from", tickSchema}, {"to", tickSchema}}}},
-         .run = [&controller](const Json& params) { return clearPitchOffset(controller, params); },
+         .appliesTo =
+             [&controller, &nav](const Json& params) {
+                 return vocalClipWithId(controller, app::targetClips(controller, nav, params).front()).has_value();
+             },
+         .schema = {{"properties", {{"clip", clipSchema}, {"from", tickSchema}, {"to", tickSchema}}}},
+         .run =
+             [&controller, &nav](const Json& params) {
+                 return clearPitchOffset(controller, withSelectedClip(controller, nav, params));
+             },
          .menus = {app::kClipContextMenu}});
 }
 
@@ -269,7 +280,7 @@ void registerPitchActions(app::Registry& registry, app::ProjectController& contr
 
 void registerEditorActions(app::Registry& registry, app::ProjectController& controller, app::Nav& nav,
                            Renders& renders) {
-    registerPitchActions(registry, controller);
+    registerPitchActions(registry, controller, nav);
     registry.addSetting({.id = kPitchToolSetting,
                          .title = "Pitch tool",
                          .aliases = {"draw pitch", "pitch curve"},

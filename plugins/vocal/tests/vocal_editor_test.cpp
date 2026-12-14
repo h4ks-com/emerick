@@ -219,6 +219,22 @@ TEST_CASE("set pitch offset with a path merges into the clip's curve, and cleari
     CHECK_THROWS_AS(rig.run("vocal.clearPitchOffset", {{"clip", clip}, {"from", 0}}), app::AppError);
 }
 
+TEST_CASE("the clip menu clears the selected vocal clip's pitch offset and hides it on other clips") {
+    EditorRig rig;
+    rig.addNotes({{0, 60, "la"}});
+    const Json clip = rig.added.at("clip");
+    rig.run("vocal.setPitchOffset", {{"clip", clip}, {"points", {{{"tick", 0}, {"cents", 30}}}}});
+    const std::string keys = rig.run("track.addMidi").at("id");
+    const std::string plain = rig.run("midi.addClip", {{"track", keys}, {"at", 0}, {"length", kBar}}).at("id");
+
+    rig.nav.setSelectedClips({QString::fromStdString(plain)});
+    CHECK_FALSE(rig.registry.appliesTo("vocal.clearPitchOffset", {}));
+    rig.nav.setSelectedClips({QString::fromStdString(clip.get<std::string>())});
+    REQUIRE(rig.registry.appliesTo("vocal.clearPitchOffset", {}));
+    rig.run("vocal.clearPitchOffset");
+    CHECK(vocal::pitchPointsOf(rig.clip()).empty());
+}
+
 TEST_CASE("play phrase plays from the start of the phrase under the playhead, or under the selected notes") {
     EditorRig rig;
     const std::vector<std::string> ids = rig.addNotes({{kBar, 60, "la"}, {3 * kBar, 62, "li"}});

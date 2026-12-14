@@ -263,6 +263,30 @@ TEST_CASE("convert drummer to MIDI takes the track param over a selection, and a
     CHECK(rig.clip(second.at("drummer")).data.is_null());
 }
 
+TEST_CASE("menus show the drummer actions only on drummer regions and drummer tracks") {
+    DrummerRig rig;
+    const Json added = rig.run("drummer.add");
+    const std::string keys = rig.run("track.addMidi").at("id");
+    const std::string plain = rig.run("midi.addClip", {{"track", keys}, {"at", 0}, {"length", kBar}}).at("id");
+    const auto shows = [&](const char* id, const QVariantMap& params = {}) {
+        return rig.registry.appliesTo(id, params);
+    };
+
+    rig.nav.setSelectedClips({QString::fromStdString(plain)});
+    for (const char* id : {"drummer.setRegion", "drummer.regenerate", "drummer.toMidi"}) {
+        CAPTURE(id);
+        CHECK_FALSE(shows(id));
+    }
+    rig.nav.setSelectedClips({QString::fromStdString(rig.clipId(added.at("drummer")))});
+    for (const char* id : {"drummer.setRegion", "drummer.regenerate", "drummer.toMidi"}) {
+        CAPTURE(id);
+        CHECK(shows(id));
+    }
+    CHECK_FALSE(shows("drummer.toMidi", {{"track", QString::fromStdString(keys)}}));
+    CHECK_FALSE(shows("drummer.addRegion", {{"track", QString::fromStdString(keys)}}));
+    CHECK(shows("drummer.addRegion", {{"track", QString::fromStdString(added.at("drummer").get<std::string>())}}));
+}
+
 TEST_CASE("convert drummer to MIDI needs a drummer with regions") {
     DrummerRig rig;
     CHECK_THROWS_AS(rig.run("drummer.toMidi"), app::AppError);

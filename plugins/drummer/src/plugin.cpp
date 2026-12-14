@@ -276,7 +276,18 @@ Json regionSchema() {
               {"level", unit}}}};
 }
 
+// A menu shows a drummer action only on a drummer track, or on selected clips that hold drummer regions.
+bool onDrummer(const app::ProjectController& controller, const app::Nav& nav, const Json& params) {
+    if (params.contains("track")) {
+        return playsDrummer(*controller.project().track(app::targetTrack(controller, nav, params)));
+    }
+    return !regionsIn(controller, nav, params).empty();
+}
+
 void registerRegionActions(app::Registry& registry, app::ProjectController& controller, app::Nav& nav) {
+    const auto appliesToDrummer = [&controller, &nav](const Json& params) {
+        return onDrummer(controller, nav, params);
+    };
     registry.addAction(
         {.id = "drummer.addRegion",
          .title = "Add drummer region",
@@ -285,6 +296,8 @@ void registerRegionActions(app::Registry& registry, app::ProjectController& cont
                         "performance of its own in it.",
          .aliases = {"new drummer region", "drummer region"},
          .category = "Drummer",
+         .appliesTo =
+             [appliesToDrummer](const Json& params) { return !params.contains("track") || appliesToDrummer(params); },
          .schema = {{"properties",
                      {{"track", {{"type", "string"}}},
                       {"at", Json::object()},
@@ -310,6 +323,7 @@ void registerRegionActions(app::Registry& registry, app::ProjectController& cont
                                        "piece a kit piece's on and level, as one undo step.",
                         .aliases = {"drummer settings", "region settings"},
                         .category = "Drummer",
+                        .appliesTo = appliesToDrummer,
                         .schema = regionSchema(),
                         .run =
                             [&controller, &nav](const Json& params) {
@@ -329,6 +343,7 @@ void registerRegionActions(app::Registry& registry, app::ProjectController& cont
                                        "plays them anew.",
                         .aliases = {"new drummer performance", "reroll drums"},
                         .category = "Drummer",
+                        .appliesTo = appliesToDrummer,
                         .schema = {{"properties", {{"clip", {{"type", "string"}}}}}},
                         .run =
                             [&controller, &nav](const Json& params) {
@@ -398,18 +413,19 @@ std::unique_ptr<Drummer> registerWith(app::Registry& registry, app::ProjectContr
                         .category = "Tracks",
                         .run = [&registry, &controller](const Json&) { return addDrummer(registry, controller); },
                         .menus = {app::kTrackMenu}});
-    registry.addAction({.id = "drummer.toMidi",
-                        .title = "Convert drummer to MIDI",
-                        .description =
-                            "Turns every region of the drummer track param, else the selected drummer regions or clip, "
-                            "else every region of the project's drummer, into a MIDI clip in its place that holds the "
-                            "notes it played, as one undo step.",
-                        .aliases = {"drummer to midi", "bounce drummer", "render drums to midi"},
-                        .category = "Drummer",
-                        .schema = {{"properties", {{"track", {{"type", "string"}}}, {"clip", {{"type", "string"}}}}}},
-                        .run = [&played, &controller,
-                                &nav](const Json& params) { return convertToMidi(played, controller, nav, params); },
-                        .menus = {app::kTrackMenu, app::kClipContextMenu}});
+    registry.addAction(
+        {.id = "drummer.toMidi",
+         .title = "Convert drummer to MIDI",
+         .description = "Turns every region of the drummer track param, else the selected drummer regions or clip, "
+                        "else every region of the project's drummer, into a MIDI clip in its place that holds the "
+                        "notes it played, as one undo step.",
+         .aliases = {"drummer to midi", "bounce drummer", "render drums to midi"},
+         .category = "Drummer",
+         .appliesTo = [&controller, &nav](const Json& params) { return onDrummer(controller, nav, params); },
+         .schema = {{"properties", {{"track", {{"type", "string"}}}, {"clip", {{"type", "string"}}}}}},
+         .run = [&played, &controller,
+                 &nav](const Json& params) { return convertToMidi(played, controller, nav, params); },
+         .menus = {app::kTrackMenu, app::kClipContextMenu}});
     registerRegionActions(registry, controller, nav);
     return drummer;
 }

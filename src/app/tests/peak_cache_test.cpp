@@ -130,3 +130,16 @@ TEST_CASE("writing a project's peaks writes one peak file per audio file its cli
     CHECK(writePeaks(document, dir.path().toStdString()) == std::vector{peakFile(file.path).string()});
     CHECK(std::filesystem::exists(peakFile(file.path)));
 }
+
+TEST_CASE("a take's live peaks can come and go while its file is still loading") {
+    const QTemporaryDir dir;
+    const TestFile file = writeTestFile(dir);
+    for (int round = 0; round < 50; ++round) {
+        PeakCache cache;
+        const std::filesystem::path path = dir.filePath(QString::number(round) + ".wav").toStdString();
+        writeWav(path, {file.left, file.right}, kRate);
+        CHECK(cache.levels(path) == nullptr);
+        cache.addLive(path, Peaks{{0.0F}, {1.0F}});
+        cache.forgetLive(path);
+    }
+}

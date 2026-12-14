@@ -123,12 +123,15 @@ const PeakLevels* PeakCache::levels(const std::filesystem::path& file) {
     if (const auto found = files_.find(file); found != files_.end()) {
         return found->second.get();
     }
-    const auto entry = files_.emplace(file, nullptr).first;
-    pool_.start([this, entry] {
-        auto loaded = std::make_unique<PeakLevels>(loadPeaks(entry->first));
+    files_.emplace(file, nullptr);
+    pool_.start([this, file] {
+        auto loaded = std::make_unique<PeakLevels>(loadPeaks(file));
         {
             const std::scoped_lock done{mutex_};
-            entry->second = std::move(loaded);
+            // Live peaks may have replaced the entry or dropped it while we loaded, and then they stand.
+            if (const auto entry = files_.find(file); entry != files_.end() && !entry->second) {
+                entry->second = std::move(loaded);
+            }
         }
         QMetaObject::invokeMethod(this, &PeakCache::loaded, Qt::QueuedConnection);
     });

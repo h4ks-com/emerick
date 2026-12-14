@@ -318,7 +318,7 @@ Item {
         id: takeBadge
         clip: content.clipItem.clip
         z: 1
-        x: content.width - width - Theme.space1
+        x: content.width - width - Theme.clipGrip
         y: Theme.clipInset
     }
 
@@ -375,6 +375,7 @@ Item {
         property real pressStart
         property real target
         property bool dragging: false
+        property bool opensTakes: false
         property int rows: 0
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.ArrowCursor
 
@@ -386,6 +387,7 @@ Item {
 
         onPressed: mouse => {
             const item = content.clipItem
+            opensTakes = false
             if (Theme.isContextClick(mouse)) {
                 if (!item.selected) {
                     item.selectOnPress(Qt.NoModifier)
@@ -393,6 +395,8 @@ Item {
                 item.timeline.openClipMenu()
                 return
             }
+            opensTakes = mouse.button === Qt.LeftButton && takeBadge.visible
+                         && takeBadge.contains(move.mapToItem(takeBadge, mouse.x, mouse.y))
             pressAt = move.mapToItem(null, mouse.x, mouse.y)
             pressStart = item.start
             target = item.start
@@ -404,6 +408,7 @@ Item {
             endDrag()
         }
         onDoubleClicked: {
+            opensTakes = false
             if (!content.clipItem.audio) {
                 Registry.runAction("midi.editClip", {clip: content.clipItem.clipId})
             }
@@ -427,8 +432,7 @@ Item {
         }
         // We move the clip to another track only on release, because that rebuilds both rows and this item with them.
         onReleased: mouse => {
-            if (!dragging && mouse.button === Qt.LeftButton && takeBadge.visible
-                    && takeBadge.contains(move.mapToItem(takeBadge, mouse.x, mouse.y))) {
+            if (!dragging && opensTakes) {
                 takeBadge.openMenu()
             }
             const item = content.clipItem

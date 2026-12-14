@@ -233,6 +233,16 @@ TEST_CASE("the takes badge of stacked takes opens one menu, and picking a take c
     CHECK(main.rig.controller->project().undoName() == "play take");
     main.rig.run("project.undo");
     MainWindow::settle();
+
+    main.rig.nav.setPianoRollOpen(false);
+    QQuickItem* badge = main.item("take.setActive:" + qid(clips[1].value));
+    QTest::mouseDClick(main.window, Qt::LeftButton, Qt::NoModifier,
+                       badge->mapToScene({badge->width() / 2, badge->height() / 2}).toPoint());
+    CHECK(processUntil([&] { return main.rig.nav.pianoRollOpen(); }));
+    MainWindow::settle();
+    CHECK_FALSE(menu->property("visible").toBool());
+    main.rig.nav.setPianoRollOpen(false);
+    MainWindow::settle();
 }
 
 TEST_CASE("the recording preview over a take group shows the title of the take it becomes") {

@@ -144,6 +144,10 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
     connect(this, &ProjectController::projectChanged, this,
             [this] { warpRenders_.sync(project_.document(), folder_, sampleRate()); });
     connect(&warpRenders_, &WarpRenders::rendered, this, &ProjectController::reconvertWarped);
+    connect(&warpRenders_, &WarpRenders::onsetsAnalyzed, this, [this] {
+        ++onsetsRevision_;
+        emit onsetsAnalyzed();
+    });
     autosaveTimer_.setSingleShot(true);
     autosaveTimer_.setInterval(kAutosaveDelay);
     connect(&autosaveTimer_, &QTimer::timeout, this, &ProjectController::autosave);
@@ -1121,18 +1125,17 @@ QVariantList ProjectController::clipOnsets(const QString& clip, const QVariantLi
                                                .tick = entry.value("tick").toLongLong() - audio->start};
                   }) |
                   std::ranges::to<std::vector>();
-    try {
-        const auto analysis = warpRenders_.onsets(clipFile(warped, folder_), kDefaultOnsetSensitivity);
-        return app::clipOnsets(warped, *analysis, project_.document().tempo, sampleRate()) |
-               std::views::transform([](const ClipOnset& onset) {
-                   return QVariant{QVariantMap{{"id", QString::fromStdString(onset.id)},
-                                               {"srcSec", onset.srcSec},
-                                               {"tick", QVariant::fromValue(onset.tick)}}};
-               }) |
-               std::ranges::to<QVariantList>();
-    } catch (const AppError&) {
+    const auto analysis = warpRenders_.analyzedOnsets(clipFile(warped, folder_), kDefaultOnsetSensitivity);
+    if (analysis == nullptr) {
         return {};
     }
+    return app::clipOnsets(warped, *analysis, project_.document().tempo, sampleRate()) |
+           std::views::transform([](const ClipOnset& onset) {
+               return QVariant{QVariantMap{{"id", QString::fromStdString(onset.id)},
+                                           {"srcSec", onset.srcSec},
+                                           {"tick", QVariant::fromValue(onset.tick)}}};
+           }) |
+           std::ranges::to<QVariantList>();
 }
 
 double ProjectController::msBetween(qint64 from, qint64 to) const {

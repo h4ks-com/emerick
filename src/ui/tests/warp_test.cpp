@@ -49,8 +49,13 @@ const model::AudioClip& audioClip(const MainWindow& main, const std::string& id)
 }
 
 QStringList onsetIds(MainWindow& main, const std::string& clip) {
+    QVariantList onsets;
+    processUntil([&] {
+        onsets = main.rig.controller->clipOnsets(qid(clip), {});
+        return !onsets.isEmpty();
+    });
     QStringList ids;
-    for (const QVariant& onset : main.rig.controller->clipOnsets(qid(clip), {})) {
+    for (const QVariant& onset : onsets) {
         ids.append(onset.toMap().value("id").toString());
     }
     return ids;

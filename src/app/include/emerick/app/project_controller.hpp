@@ -88,6 +88,8 @@ class ProjectController : public QObject {
     Q_PROPERTY(int trackColorCount READ trackColorCount CONSTANT)
     Q_PROPERTY(QString name READ name NOTIFY fileChanged)
     Q_PROPERTY(bool edited READ edited NOTIFY fileChanged)
+    // Counts finished onset analyses, so a binding that reads it asks clipOnsets again once one lands.
+    Q_PROPERTY(int onsetsRevision READ onsetsRevision NOTIFY onsetsAnalyzed)
 
 public:
     // New projects go to projectsFolder, by default Emerick in the platform's music folder. When the app quits we
@@ -112,6 +114,7 @@ public:
     [[nodiscard]] QString name() const;
     // Edited means project.json lags the document; autosave writes it about 2 s after the last edit.
     [[nodiscard]] bool edited() const { return edited_; }
+    [[nodiscard]] int onsetsRevision() const { return onsetsRevision_; }
     [[nodiscard]] double sampleRate() const { return options_.sampleRate; }
     [[nodiscard]] const std::string& sessionError() const { return sessionError_; }
     // A damaged take still becomes a clip when the engine kept any of it. Its error stays listed while an audible clip
@@ -247,7 +250,7 @@ public:
     Q_INVOKABLE static QVariantList fadeCurve(const QString& shape, double curve);
     Q_INVOKABLE static double curveThroughMidpoint(const QString& shape, double gain);
     // The onsets of the audio clip's file where they play through markers, each {id, srcSec, tick}; none when the
-    // file cannot be read.
+    // file cannot be read, or while its analysis runs on another thread.
     Q_INVOKABLE QVariantList clipOnsets(const QString& clip, const QVariantList& markers);
     Q_INVOKABLE double msBetween(qint64 from, qint64 to) const;
     // Each instrument track's live CLAP instrument; a save writes their current states into the project.
@@ -272,6 +275,7 @@ signals:
     void partsChanged();
     // A game parameter or its live value changed.
     void gameParamsChanged();
+    void onsetsAnalyzed();
     void projectReplaced();
     void devicesChanged();
     void trackErrorsChanged();
@@ -383,6 +387,7 @@ private:
     bool microphoneAsked_ = false;
     bool microphoneBlockedShown_ = false;
     std::uint64_t revision_ = 0;
+    int onsetsRevision_ = 0;
     core::Ticks stopTicks_ = 0;
     core::Ticks lastTicks_ = -1;
     bool lastPlaying_ = false;

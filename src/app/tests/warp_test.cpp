@@ -73,6 +73,15 @@ TEST_CASE("audio onsets lists each note with a stable id, its tick and its offse
           onsets.at(1).at("id"));
 }
 
+TEST_CASE("the warp view's onsets return at once and arrive once a thread of their own analyzes the file") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    const QString clip = QString::fromStdString(warp.clip);
+    const int revision = warp.rig.controller->onsetsRevision();
+    CHECK(warp.rig.controller->clipOnsets(clip, {}).isEmpty());
+    CHECK(processUntil([&] { return warp.rig.controller->onsetsRevision() > revision; }));
+    CHECK(warp.rig.controller->clipOnsets(clip, {}).size() == 3);
+}
+
 TEST_CASE("audio quantize moves the onsets toward the grid as one undo step and dry run changes nothing") {
     WarpRig warp({0.52, 0.99, 1.5});
     const Json plan = warp.rig.run("audio.quantize",

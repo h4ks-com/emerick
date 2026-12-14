@@ -31,6 +31,10 @@ std::string fileStamp(const std::filesystem::path& file) {
     return failed ? std::string{} : std::format("{}:{}", size, written.time_since_epoch().count());
 }
 
+std::string onsetsKey(const std::filesystem::path& file, double sensitivity) {
+    return std::format("{}\n{}\n{:.3f}", file.string(), fileStamp(file), sensitivity);
+}
+
 std::string sha256(const std::string& text) {
     return QCryptographicHash::hash(QByteArray::fromStdString(text), QCryptographicHash::Sha256).toHex().toStdString();
 }
@@ -111,7 +115,9 @@ double timelineSeconds(const model::AudioClip& clip, const core::TempoMap& tempo
 }
 
 WarpRenders::WarpRenders(QObject* parent)
-    : QObject(parent), worker_([this](const std::stop_token& stop) { work(stop); }) {}
+    : QObject(parent),
+      worker_([this](const std::stop_token& stop) { work(stop); }),
+      analyzer_([this](const std::stop_token& stop) { analyze(stop); }) {}
 
 WarpRenders::~WarpRenders() {
     worker_.request_stop();
@@ -200,8 +206,45 @@ std::string WarpRenders::error(const model::AudioClip& clip, const core::TempoMa
     return found == failed_.end() ? std::string{} : found->second;
 }
 
+std::shared_ptr<const AudioOnsets> WarpRenders::analyzedOnsets(const std::filesystem::path& file, double sensitivity) {
+    const std::string key = onsetsKey(file, sensitivity);
+    {
+        const std::scoped_lock lock(onsetsMutex_);
+        if (const auto found = onsets_.find(key); found != onsets_.end()) {
+            return found->second;
+        }
+        if (unreadable_.contains(key)) {
+            return std::make_shared<const AudioOnsets>();
+        }
+        pending_.try_emplace(key, file, sensitivity);
+    }
+    analyze_.notify_one();
+    return nullptr;
+}
+
+void WarpRenders::analyze(const std::stop_token& stop) {
+    std::unique_lock lock(onsetsMutex_);
+    while (analyze_.wait(lock, stop, [this] { return !pending_.empty(); })) {
+        const std::string key = pending_.begin()->first;
+        const auto [file, sensitivity] = pending_.begin()->second;
+        lock.unlock();
+        bool readable = true;
+        try {
+            static_cast<void>(onsets(file, sensitivity));
+        } catch (const AppError&) {
+            readable = false;
+        }
+        lock.lock();
+        pending_.erase(key);
+        if (!readable) {
+            unreadable_.insert(key);
+        }
+        QMetaObject::invokeMethod(this, [this] { emit onsetsAnalyzed(); }, Qt::QueuedConnection);
+    }
+}
+
 std::shared_ptr<const AudioOnsets> WarpRenders::onsets(const std::filesystem::path& file, double sensitivity) {
-    const std::string key = std::format("{}\n{}\n{:.3f}", file.string(), fileStamp(file), sensitivity);
+    const std::string key = onsetsKey(file, sensitivity);
     {
         const std::scoped_lock lock(onsetsMutex_);
         if (const auto found = onsets_.find(key); found != onsets_.end()) {

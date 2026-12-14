@@ -12,6 +12,7 @@
 #include <stop_token>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "emerick/core/time.hpp"
@@ -70,10 +71,14 @@ public:
 
     // Analyzes the file once per sensitivity while it stays the same. Throws AppError when it cannot be read.
     std::shared_ptr<const AudioOnsets> onsets(const std::filesystem::path& file, double sensitivity);
+    // The file's onsets once analyzed, empty when it cannot be read. Until then it returns nullptr, and a thread of its
+    // own analyzes the file and emits onsetsAnalyzed, so the UI thread never waits on a long file.
+    std::shared_ptr<const AudioOnsets> analyzedOnsets(const std::filesystem::path& file, double sensitivity);
 
 signals:
     // A render landed or failed; the UI thread reconverts the tracks that play warped clips.
     void rendered();
+    void onsetsAnalyzed();
 
 private:
     struct Job {
@@ -91,6 +96,7 @@ private:
     static std::optional<Wanted> wanted(const model::AudioClip& clip, const core::TempoMap& tempo,
                                         const std::filesystem::path& folder, double sampleRate);
     void work(const std::stop_token& stop);
+    void analyze(const std::stop_token& stop);
     void render(const Job& job);
 
     std::mutex mutex_;
@@ -102,8 +108,12 @@ private:
     std::atomic<bool> cancel_{false};
     std::mutex onsetsMutex_;
     std::map<std::string, std::shared_ptr<const AudioOnsets>> onsets_;
-    // Declared last, so the thread stops before the members it reads go away.
+    std::condition_variable_any analyze_;
+    std::map<std::string, std::pair<std::filesystem::path, double>> pending_;
+    std::set<std::string> unreadable_;
+    // Declared last, so the threads stop before the members they read go away.
     std::jthread worker_;
+    std::jthread analyzer_;
 };
 
 }  // namespace emerick::app

@@ -9,7 +9,10 @@ Item {
 
     required property ClipItem clipItem
     readonly property var markers: clipItem.clip.warp ?? []
-    readonly property var onsets: Project.clipOnsets(clipItem.clipId, markers)
+    readonly property var onsets: {
+        Project.onsetsRevision;
+        return Project.clipOnsets(clipItem.clipId, markers);
+    }
     property string dragText: ""
 
     function xOf(tick) {

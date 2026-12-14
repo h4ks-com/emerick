@@ -24,11 +24,13 @@ engine::AudioRoute toEngine(const model::AudioRoute& route) { return {route.devi
 
 engine::MidiRoute toEngine(const model::MidiRoute& route) { return {route.portId, route.channel}; }
 
-engine::AudioClip toEngine(const model::AudioClip& clip, const std::filesystem::path& folder) {
-    return {.path = audioClipPath(clip, folder),
+engine::AudioClip toEngine(const model::AudioClip& clip, const std::filesystem::path& folder,
+                           const RenderedClipFile& rendered) {
+    const std::optional<std::filesystem::path> render = rendered ? rendered(clip) : std::nullopt;
+    return {.path = render.value_or(audioClipPath(clip, folder)),
             .start = clip.start,
             .length = clip.length,
-            .sourceOffset = clip.sourceOffset,
+            .sourceOffset = render ? 0 : clip.sourceOffset,
             .gain = gainFromDb(clip.gainDb),
             .fadeIn = clip.fadeIn,
             .fadeOut = clip.fadeOut,
@@ -125,14 +127,16 @@ engine::PanLaw panLawFromSettings(const Registry& registry) {
     return found == kPanLaws.end() ? engine::PanLaw::compensated : found->law;
 }
 
-engine::Track audioEngineTrack(const model::Track& track, const std::filesystem::path& folder) {
+engine::Track audioEngineTrack(const model::Track& track, const std::filesystem::path& folder,
+                               const RenderedClipFile& rendered) {
     engine::Track result = commonFields(track, engine::TrackKind::audio);
     result.audioIn = toEngine(track.audioIn);
     addBusRoutes(result, track);
     for (const model::Clip& clip : track.clips | std::views::filter(std::not_fn(model::clipMuted))) {
-        std::visit(core::Overloaded{
-                       [&](const model::AudioClip& audio) { result.audioClips.push_back(toEngine(audio, folder)); },
-                       [](const model::MidiClip&) {}},
+        std::visit(core::Overloaded{[&](const model::AudioClip& audio) {
+                                        result.audioClips.push_back(toEngine(audio, folder, rendered));
+                                    },
+                                    [](const model::MidiClip&) {}},
                    clip);
     }
     return result;

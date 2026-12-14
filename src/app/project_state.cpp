@@ -159,7 +159,15 @@ Json clipState(const model::Clip& clip, const core::TempoMap& tempo, bool includ
                                             {"fadeInCurve", audio.fadeInCurve},
                                             {"fadeOutCurve", audio.fadeOutCurve},
                                             {"muted", audio.muted},
-                                            {"name", audio.name}});
+                                            {"name", audio.name},
+                                            {"stretchMode", model::stretchModeId(audio.stretchMode)}});
+                             if (!audio.warp.empty()) {
+                                 result["warpMarkers"] =
+                                     audio.warp | std::views::transform([&](const auto& marker) {
+                                         return Json{{"srcSec", marker.srcSec}, {"tick", audio.start + marker.tick}};
+                                     }) |
+                                     std::ranges::to<Json::array_t>();
+                             }
                              return result;
                          },
                          [&](const model::MidiClip& midi) {

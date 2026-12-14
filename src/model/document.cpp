@@ -2,12 +2,25 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 
+#include "emerick/core/lookup.hpp"
+
 namespace emerick::model {
+
+std::optional<StretchMode> stretchModeFromId(std::string_view id) {
+    const auto* const found = core::findEntry(kStretchModes, id, &StretchModeName::id);
+    return found == nullptr ? std::nullopt : std::optional{found->mode};
+}
+
+std::string_view stretchModeId(StretchMode mode) {
+    return std::ranges::find(kStretchModes, mode, &StretchModeName::mode)->id;
+}
 
 const ClipId& clipId(const Clip& clip) {
     return std::visit([](const auto& value) -> const ClipId& { return value.id; }, clip);

@@ -124,6 +124,9 @@ std::expected<Clip, std::string> trimStart(const Clip& clip, Ticks start, const 
                              audio.sourceOffset = offset;
                              audio.start = start;
                              audio.length = length;
+                             for (WarpMarker& marker : audio.warp) {
+                                 marker.tick -= delta;
+                             }
                              return audio;
                          },
                          [&](MidiClip midi) -> std::expected<Clip, std::string> {

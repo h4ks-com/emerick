@@ -133,6 +133,8 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/video_render.hpp
     include/emerick/app/view_engine.hpp
     include/emerick/app/voice_audition.hpp
+    include/emerick/app/warp_plan.hpp
+    include/emerick/app/warp_renders.hpp
     insert_actions.cpp
     instrument_actions.cpp
     instruments.cpp
@@ -201,6 +203,10 @@ qt_add_library(emerick_app STATIC
     voice_index.cpp
     voicebank.cpp
     voices.cpp
+    warp_actions.cpp
+    warp_compare.cpp
+    warp_plan.cpp
+    warp_renders.cpp
     wheel.cpp
     zip_archive.cpp
 )
@@ -283,6 +289,7 @@ if(EMERICK_BUILD_TESTS)
         tests/unplugged_midi_test.cpp
         tests/voice_audition_test.cpp
         tests/voices_test.cpp
+        tests/warp_test.cpp
         tests/wheel_test.cpp)
     target_link_libraries(emerick_app_tests
         PRIVATE emerick_app emerick_test_clap emerick_test_vst3 emerick_gm_clap emerick_voices_clap emerick_sampler_clap Qt6::Network Qt6::Qml Qt6::QuickControls2 PkgConfig::SNDFILE libremidi miniz)

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -56,6 +58,34 @@ struct MidiRoute {
     bool operator==(const MidiRoute&) const = default;
 };
 
+// A warp marker plays the audio file at srcSec when the timeline reaches tick, counted from the clip start.
+struct WarpMarker {
+    double srcSec = 0.0;
+    Ticks tick = 0;
+
+    bool operator==(const WarpMarker&) const = default;
+};
+
+// How a warped clip stretches between its markers. Automatic picks a mode from the clip's audio.
+enum class StretchMode : std::uint8_t { automatic, poly, mono, slice, speed };
+
+struct StretchModeName {
+    StretchMode mode;
+    std::string_view id;
+    std::string_view title;
+};
+
+inline constexpr std::array kStretchModes{
+    StretchModeName{StretchMode::automatic, "auto", "Automatic"},
+    StretchModeName{StretchMode::poly, "poly", "Polyphonic"},
+    StretchModeName{StretchMode::mono, "mono", "Monophonic"},
+    StretchModeName{StretchMode::slice, "slice", "Slicing"},
+    StretchModeName{StretchMode::speed, "speed", "Speed"},
+};
+
+std::optional<StretchMode> stretchModeFromId(std::string_view id);
+std::string_view stretchModeId(StretchMode mode);
+
 struct AudioClip {
     ClipId id = ClipId::make();
     Ticks start = 0;
@@ -72,6 +102,9 @@ struct AudioClip {
     bool muted = false;
     std::string name;
     TakeGroupId takeGroup;
+    // Sorted and rising in both srcSec and tick. A clip without markers plays its file as it is.
+    std::vector<WarpMarker> warp;
+    StretchMode stretchMode = StretchMode::automatic;
 
     bool operator==(const AudioClip&) const = default;
 };

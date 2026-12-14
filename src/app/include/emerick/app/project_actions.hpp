@@ -79,6 +79,9 @@ void registerClipEditActions(Registry& registry, ProjectController& controller, 
 void registerTakeActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Fade lengths, shapes and curves, and crossfades between overlapping audio clips.
 void registerFadeActions(Registry& registry, ProjectController& controller, Nav& nav);
+// Onsets, warp markers and stretch modes of audio clips, audio quantize and alignment, and the warp renders that
+// offline renders wait for.
+void registerWarpActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Looping MIDI clips from the toggle and from the loop handle's drag.
 void registerClipLoopActions(Registry& registry, ProjectController& controller, Nav& nav);
 // The piano roll and every note action. Without a clip param they act on the piano roll's clip, and without notes on

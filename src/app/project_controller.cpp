@@ -140,6 +140,9 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
     connect(this, &ProjectController::transportChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::gameParamsChanged);
+    connect(this, &ProjectController::projectChanged, this,
+            [this] { warpRenders_.sync(project_.document(), folder_, sampleRate()); });
+    connect(&warpRenders_, &WarpRenders::rendered, this, &ProjectController::reconvertWarped);
     autosaveTimer_.setSingleShot(true);
     autosaveTimer_.setInterval(kAutosaveDelay);
     connect(&autosaveTimer_, &QTimer::timeout, this, &ProjectController::autosave);
@@ -405,6 +408,17 @@ void ProjectController::flush() {
 void ProjectController::reconvert(const model::TrackId& id) {
     engineTracks_.tracks.erase(id.value);
     scheduleFlush();
+}
+
+void ProjectController::reconvertWarped() {
+    for (const model::Track& track : project_.document().tracks) {
+        if (std::ranges::any_of(track.clips, [](const model::Clip& clip) {
+                const auto* audio = std::get_if<model::AudioClip>(&clip);
+                return audio != nullptr && !audio->warp.empty();
+            })) {
+            reconvert(track.id);
+        }
+    }
 }
 
 void ProjectController::refreshDevices() {

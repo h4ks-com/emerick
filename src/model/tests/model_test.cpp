@@ -52,7 +52,9 @@ Document sampleDocument() {
                                        -0.5,
                                        false,
                                        {},
-                                       TakeGroupId{"take-group"}});
+                                       TakeGroupId{"take-group"},
+                                       {{.srcSec = 1.02, .tick = 480}, {.srcSec = 1.5, .tick = 1500}},
+                                       StretchMode::mono});
     track.clips.emplace_back(MidiClip{ClipId::make(),
                                       0,
                                       1920,

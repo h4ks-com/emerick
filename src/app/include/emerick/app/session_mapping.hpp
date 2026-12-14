@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -38,8 +39,12 @@ inline constexpr std::array kPanLaws{
 // A registry without the setting plays the default law.
 engine::PanLaw panLawFromSettings(const Registry& registry);
 
+// The file a warped clip plays in place of its own, once it has one.
+using RenderedClipFile = std::function<std::optional<std::filesystem::path>(const model::AudioClip&)>;
+
 // The building blocks a TrackType's toEngine starts from.
-engine::Track audioEngineTrack(const model::Track& track, const std::filesystem::path& folder);
+engine::Track audioEngineTrack(const model::Track& track, const std::filesystem::path& folder,
+                               const RenderedClipFile& rendered = {});
 engine::Track midiEngineTrack(const model::Track& track);
 engine::Track busEngineTrack(const model::Track& track);
 

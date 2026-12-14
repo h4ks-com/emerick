@@ -1,0 +1,173 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <cmath>
+#include <filesystem>
+#include <numbers>
+#include <string>
+#include <vector>
+
+#include "emerick/app/audio_file.hpp"
+#include "emerick/app/registry.hpp"
+#include "project_rig.hpp"
+
+using Catch::Approx;
+using namespace emerick::app;
+using namespace emerick::app::test;
+
+namespace {
+
+// At the default 120 bpm a quarter note lasts half a second and a sixteenth 240 ticks.
+constexpr double kSecondsPerTick = 0.5 / 960.0;
+constexpr emerick::core::Ticks kSixteenth = 240;
+
+// Decaying 440 Hz plucks starting at each of the seconds.
+std::vector<float> plucks(const std::vector<double>& starts, double seconds) {
+    std::vector<float> samples(static_cast<std::size_t>(seconds * kRate), 0.0F);
+    for (const double start : starts) {
+        const auto first = static_cast<std::size_t>(start * kRate);
+        for (std::size_t frame = first; frame < samples.size(); ++frame) {
+            const double t = static_cast<double>(frame - first) / kRate;
+            samples[frame] +=
+                static_cast<float>(0.5 * std::exp(-t * 12.0) * std::sin(2 * std::numbers::pi * 440.0 * t));
+        }
+    }
+    return samples;
+}
+
+Json markers(double firstSec, emerick::core::Ticks firstTick, double secondSec, emerick::core::Ticks secondTick) {
+    return Json::array(
+        {Json{{"srcSec", firstSec}, {"tick", firstTick}}, Json{{"srcSec", secondSec}, {"tick", secondTick}}});
+}
+
+struct WarpRig {
+    ProjectRig rig;
+    std::string track;
+    std::string clip;
+
+    explicit WarpRig(const std::vector<double>& starts, double seconds = 3.0) {
+        track = rig.run("track.addAudio", {{"name", "Guitar"}}).at("id");
+        writeWav(rig.path("take.wav"), {plucks(starts, seconds)}, kRate);
+        clip = rig.run("clip.import", {{"track", track}, {"path", rig.path("take.wav").string()}, {"at", 0}}).at("id");
+    }
+
+    [[nodiscard]] Json clipState() const { return clipResult(*rig.controller, emerick::model::ClipId{clip}); }
+};
+
+}  // namespace
+
+TEST_CASE("audio onsets lists each note with a stable id, its tick and its offset from the grid") {
+    // Late by 20 ms, early by 10 ms and on the grid, on sixteenths at 0.5, 1.0 and 1.5 seconds.
+    WarpRig warp({0.52, 0.99, 1.5});
+    const Json found = warp.rig.run("audio.onsets", {{"clip", warp.clip}, {"grid", kSixteenth}});
+    const Json& onsets = found.at("onsets");
+    REQUIRE(onsets.size() == 3);
+    CHECK(onsets.at(0).at("offsetMs").get<double>() == Approx(20).margin(3));
+    CHECK(onsets.at(1).at("offsetMs").get<double>() == Approx(-10).margin(3));
+    CHECK(onsets.at(2).at("offsetMs").get<double>() == Approx(0).margin(3));
+    CHECK(onsets.at(0).at("tick").get<double>() * kSecondsPerTick == Approx(0.52).margin(0.003));
+    CHECK(onsets.at(0).at("note") == "A4");
+    CHECK(found.at("summary").at("maxAbsMs").get<double>() == Approx(20).margin(3));
+    CHECK(found.at("recommendedMode") == "mono");
+    CHECK(warp.rig.run("audio.onsets", {{"clip", warp.clip}, {"grid", kSixteenth}}).at("onsets").at(1).at("id") ==
+          onsets.at(1).at("id"));
+}
+
+TEST_CASE("audio quantize moves the onsets toward the grid as one undo step and dry run changes nothing") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    const Json plan = warp.rig.run("audio.quantize",
+                                   {{"clip", warp.clip}, {"grid", kSixteenth}, {"strength", 1.0}, {"dryRun", true}});
+    CHECK_FALSE(plan.at("applied").get<bool>());
+    CHECK(plan.at("moves").size() == 2);
+    CHECK_FALSE(warp.clipState().contains("warpMarkers"));
+
+    const Json applied = warp.rig.run("audio.quantize", {{"clip", warp.clip}, {"grid", kSixteenth}, {"strength", 1.0}});
+    CHECK(applied.at("applied").get<bool>());
+    CHECK(applied.at("moves").at(0).at("shiftMs").get<double>() == Approx(-20).margin(3));
+    const Json markers = warp.clipState().at("warpMarkers");
+    REQUIRE(markers.size() == 3);
+    CHECK(markers.at(0).at("tick") == 960);
+    CHECK(markers.at(1).at("tick") == 1920);
+    CHECK(warp.rig.run("audio.onsets", {{"clip", warp.clip}, {"grid", kSixteenth}})
+              .at("summary")
+              .at("maxAbsMs")
+              .get<double>() < 1.5);
+
+    warp.rig.run("project.undo");
+    CHECK_FALSE(warp.clipState().contains("warpMarkers"));
+}
+
+TEST_CASE("audio quantize leaves onsets outside the window where they play and warns about a hard stretch") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    const Json plan = warp.rig.run(
+        "audio.quantize",
+        {{"clip", warp.clip}, {"grid", kSixteenth}, {"strength", 1.0}, {"windowMs", 15}, {"dryRun", true}});
+    CHECK(plan.at("moves").size() == 1);
+
+    WarpRig squeezed({0.5, 0.6, 1.0});
+    const Json hard = squeezed.rig.run("audio.quantize",
+                                       {{"clip", squeezed.clip}, {"grid", 960}, {"strength", 1.0}, {"dryRun", true}});
+    CHECK_FALSE(hard.at("warnings").empty());
+}
+
+TEST_CASE("clip set warp markers, stretch mode and clear warp each make one undo step") {
+    WarpRig warp({0.5, 1.0});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 960, 1.0, 2400)}});
+    CHECK(warp.clipState().at("warpMarkers").at(1).at("tick") == 2400);
+    CHECK_THROWS_WITH(
+        warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 2400, 1.0, 960)}}),
+        Catch::Matchers::ContainsSubstring("later ticks"));
+
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "slice"}});
+    CHECK(warp.clipState().at("stretchMode") == "slice");
+    CHECK_THROWS(warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "granular"}}));
+
+    warp.rig.run("clip.clearWarp", {{"clip", warp.clip}});
+    CHECK_FALSE(warp.clipState().contains("warpMarkers"));
+    warp.rig.run("project.undo");
+    CHECK(warp.clipState().contains("warpMarkers"));
+}
+
+TEST_CASE("audio align to warps a take onto the onsets of the reference take") {
+    WarpRig warp({0.5, 1.0, 1.5});
+    writeWav(warp.rig.path("double.wav"), {plucks({0.53, 0.98, 1.52}, 3.0)}, kRate);
+    const std::string second = warp.rig.run("track.addAudio", {{"name", "Double"}}).at("id");
+    const std::string take =
+        warp.rig.run("clip.import", {{"track", second}, {"path", warp.rig.path("double.wav").string()}, {"at", 0}})
+            .at("id");
+    const Json aligned = warp.rig.run("audio.alignTo", {{"clip", take}, {"reference", warp.clip}});
+    CHECK(aligned.at("moves").size() == 3);
+    CHECK(aligned.at("warpMarkers").at(0).at("tick").get<double>() * kSecondsPerTick == Approx(0.5).margin(0.003));
+}
+
+TEST_CASE("a warped clip renders with its markers landing on time, plays the render and exports it") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    warp.rig.run("audio.quantize", {{"clip", warp.clip}, {"grid", kSixteenth}, {"strength", 1.0}});
+    const Json compared = warp.rig.run("audio.compare", {{"clip", warp.clip}, {"grid", kSixteenth}});
+    CHECK(compared.at("timingErrorBeforeMs").get<double>() > 8.0);
+    CHECK(compared.at("timingErrorAfterMs").get<double>() < 2.0);
+    CHECK(std::abs(compared.at("pitchDriftCents").get<double>()) < 5.0);
+    CHECK(std::abs(compared.at("levelChangeDb").get<double>()) < 1.0);
+
+    const std::filesystem::path mix = warp.rig.path("mix.wav");
+    warp.rig.run("export.mix", {{"path", mix.string()}, {"end", "3.1.0"}});
+    const AudioData exported = readAudio(mix);
+    const auto at = [&](double seconds) {
+        return std::abs(exported.channels.front()[static_cast<std::size_t>(seconds * kRate)]);
+    };
+    // The first note moved from 0.52 to 0.5 seconds, so it sounds at 0.505 and the gap before 0.52 holds sound.
+    CHECK(at(0.505) > 0.05F);
+}
+
+TEST_CASE("a project keeps its warp markers and stretch modes through save and load") {
+    WarpRig warp({0.5, 1.0});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("project.saveAs", {{"path", warp.rig.path("Warped").string()}});
+    warp.rig.run("project.new");
+    warp.rig.run("project.open", {{"path", warp.rig.path("Warped.erk").string()}});
+    const Json clip = warp.clipState();
+    CHECK(clip.at("stretchMode") == "poly");
+    CHECK(clip.at("warpMarkers").at(0).at("tick") == 1000);
+    CHECK(clip.at("warpMarkers").at(1).at("srcSec").get<double>() == Approx(1.0));
+}

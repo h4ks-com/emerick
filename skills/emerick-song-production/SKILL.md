@@ -44,6 +44,7 @@ When several agents share a song, only one of them edits `song.lua` at a time. T
 - Export with `export.mix {path, targetLufs = -14, ceilingDbtp = -1}`; it reports the loudness the file ends at. Pick the format with the path suffix or `format`: wav, flac, ogg, opus (needs a 48000 Hz project) or mp3.
 - `video.render {path, width?, height?, fps?, from?, to?, layoutHeight?, hideMuted?}` writes an MP4 of the tracks area scrolling under the playhead with the mix as its sound, 1920x1080 at 30 fps by default, for posting the song. The default view fits every track in the frame, `hideMuted` leaves the muted tracks out, and a taller `layoutHeight` shows more bars and thinner rows.
 - Review with numbers and with notes. `mix.inspect` lists whines, beeps, clipping, DC and imbalance by track and bar, and `tracks.analyze` measures every track. Numbers cannot tell a broken instrument from a good one, so also check each instrument on its own (see the mix skill).
+- Tighten recorded audio with `audio.onsets {clip, grid}`, which lists each note's offset from the grid in ms, then `audio.quantize {clip, grid, strength, dryRun}` and `audio.compare {clip}` for the timing, pitch and level after. `audio.alignTo {clip, reference}` lines a double take up with the first, and `clip.setStretchMode` picks poly, mono, slice or speed when auto picks badly.
 - After changing the script, confirm you are reviewing the new render (its modification time, or a value the run printed) before saying a problem is fixed. It is easy to listen to a stale file.
 
 ## Running on the Emerick service

@@ -316,18 +316,22 @@ Action addTrackAction(const std::string& actionId, const std::string& label, con
 }
 
 void registerAudioKind(Registry& registry, ProjectController& controller, Nav& nav) {
-    registry.addTrackType(
-        {.kind = "audio",
-         .title = "Audio",
-         .icon = "waveform",
-         .routes = kAudioRoutes,
-         .toEngine = [](const model::Track& track,
-                        const PlaybackContext& context) { return audioEngineTrack(track, context.folder); },
-         .fromTake =
-             [](model::Track& track, const engine::RecordedTake& take, const TakeContext& context) {
-                 track.clips.emplace_back(
-                     clipFromFile(take.audioFile, context.folder, take.startTick, context.tempo, context.sampleRate));
-             }});
+    registry.addTrackType({.kind = "audio",
+                           .title = "Audio",
+                           .icon = "waveform",
+                           .routes = kAudioRoutes,
+                           .toEngine =
+                               [&controller](const model::Track& track, const PlaybackContext& context) {
+                                   return audioEngineTrack(track, context.folder, [&](const model::AudioClip& clip) {
+                                       return controller.warpRenders().renderedFile(clip, context.tempo, context.folder,
+                                                                                    controller.sampleRate());
+                                   });
+                               },
+                           .fromTake =
+                               [](model::Track& track, const engine::RecordedTake& take, const TakeContext& context) {
+                                   track.clips.emplace_back(clipFromFile(take.audioFile, context.folder, take.startTick,
+                                                                         context.tempo, context.sampleRate));
+                               }});
     Action add = addTrackAction("track.addAudio", "audio", "audio", "Ctrl+Alt+N");
     add.run = [&registry, &controller, &nav](const Json& params) {
         model::Track track;

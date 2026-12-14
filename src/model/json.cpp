@@ -183,6 +183,38 @@ core::FadeShape fadeShapeFromJson(const nlohmann::json& json, const char* key) {
     return *shape;
 }
 
+std::vector<WarpMarker> warpFromJson(const nlohmann::json& json) {
+    const auto warp = json.find("warp");
+    if (warp == json.end()) {
+        return {};
+    }
+    return *warp | std::views::transform([](const nlohmann::json& marker) {
+        return WarpMarker{marker.at("srcSec"), marker.at("tick")};
+    }) | std::ranges::to<std::vector>();
+}
+
+StretchMode stretchModeFromJson(const nlohmann::json& json) {
+    const std::string id = json.value("stretchMode", std::string{stretchModeId(StretchMode::automatic)});
+    const auto mode = stretchModeFromId(id);
+    if (!mode) {
+        throw std::runtime_error("unknown stretch mode: " + id);
+    }
+    return *mode;
+}
+
+// A clip that plays its file as it is writes no warp fields, so it saves as projects before warping did.
+void addWarp(nlohmann::json& json, const AudioClip& audio) {
+    if (!audio.warp.empty()) {
+        json["warp"] = audio.warp | std::views::transform([](const WarpMarker& marker) {
+                           return nlohmann::json{{"srcSec", marker.srcSec}, {"tick", marker.tick}};
+                       }) |
+                       std::ranges::to<nlohmann::json::array_t>();
+    }
+    if (audio.stretchMode != StretchMode::automatic) {
+        json["stretchMode"] = stretchModeId(audio.stretchMode);
+    }
+}
+
 nlohmann::json noteToJson(const Note& note) {
     nlohmann::json json{{"id", note.id.value}, {"pitch", note.pitch},   {"velocity", note.velocity},
                         {"start", note.start}, {"length", note.length}, {"channel", note.channel}};
@@ -241,7 +273,9 @@ constexpr std::array kClipTypes{
                                   json.value("fadeOutCurve", 0.0),
                                   json.value("muted", false),
                                   json.value("name", std::string{}),
-                                  TakeGroupId{json.value("takeGroup", std::string{})}};
+                                  TakeGroupId{json.value("takeGroup", std::string{})},
+                                  warpFromJson(json),
+                                  stretchModeFromJson(json)};
              }},
     ClipType{"midi", [](const nlohmann::json& json) -> Clip { return midiClipFromJson(json); }},
 };
@@ -250,19 +284,21 @@ static_assert(kClipTypes.size() == std::variant_size_v<Clip>);
 nlohmann::json clipToJson(const Clip& clip) {
     nlohmann::json json = std::visit(
         core::Overloaded{[](const AudioClip& audio) -> nlohmann::json {
-                             return {{"id", audio.id.value},
-                                     {"start", audio.start},
-                                     {"length", audio.length},
-                                     {"sourceOffset", audio.sourceOffset},
-                                     {"file", audio.file},
-                                     {"gainDb", audio.gainDb},
-                                     {"fadeIn", audio.fadeIn},
-                                     {"fadeOut", audio.fadeOut},
-                                     {"fadeInShape", core::fadeShapeId(audio.fadeInShape)},
-                                     {"fadeOutShape", core::fadeShapeId(audio.fadeOutShape)},
-                                     {"fadeInCurve", audio.fadeInCurve},
-                                     {"fadeOutCurve", audio.fadeOutCurve},
-                                     {"muted", audio.muted}};
+                             nlohmann::json written{{"id", audio.id.value},
+                                                    {"start", audio.start},
+                                                    {"length", audio.length},
+                                                    {"sourceOffset", audio.sourceOffset},
+                                                    {"file", audio.file},
+                                                    {"gainDb", audio.gainDb},
+                                                    {"fadeIn", audio.fadeIn},
+                                                    {"fadeOut", audio.fadeOut},
+                                                    {"fadeInShape", core::fadeShapeId(audio.fadeInShape)},
+                                                    {"fadeOutShape", core::fadeShapeId(audio.fadeOutShape)},
+                                                    {"fadeInCurve", audio.fadeInCurve},
+                                                    {"fadeOutCurve", audio.fadeOutCurve},
+                                                    {"muted", audio.muted}};
+                             addWarp(written, audio);
+                             return written;
                          },
                          [](const MidiClip& midi) -> nlohmann::json {
                              nlohmann::json written{{"id", midi.id.value},

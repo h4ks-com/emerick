@@ -855,7 +855,7 @@ std::optional<Json> Registry::runFromUi(const std::string& id, const Json& param
         if (found == nullptr) {
             return;
         }
-        if (found->display == ResultDisplay::dialog) {
+        if (found->display == ResultDisplay::dialog && (!text.isEmpty() || !issues.isEmpty())) {
             emit noticeRaised(qs(found->title), text, issues);
         } else if (found->display == ResultDisplay::toast && !text.isEmpty()) {
             emit toastRaised(text);

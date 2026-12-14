@@ -256,7 +256,7 @@ void registerPianoRollActions(Registry& registry, ProjectController& controller,
                                                       ? std::optional{clipParam(controller.project(), params)}
                                                       : firstSelectedMidiClip(controller, nav);
                                 if (!clip) {
-                                    throw AppError("select a MIDI clip first, or pass clip");
+                                    throw AppError("select a MIDI clip first");
                                 }
                                 openClip(controller, nav, *clip);
                                 return pianoRollState(nav);

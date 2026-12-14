@@ -23,7 +23,7 @@ model::ClipId targetClip(const ProjectController& controller, const Nav& nav, co
         return clipParam(controller.project(), params);
     }
     if (nav.pianoRollClip().isEmpty()) {
-        throw AppError("open a MIDI clip in the piano roll first, or pass clip");
+        throw AppError("open a MIDI clip in the piano roll first");
     }
     return clipParam(controller.project(), Json{{"clip", nav.pianoRollClip().toStdString()}});
 }

@@ -36,7 +36,7 @@ std::vector<model::ClipId> targetClips(const ProjectController& controller, cons
     }
     auto selected = selectedClips(controller, nav);
     if (selected.empty()) {
-        throw AppError("select a clip first, or pass clip");
+        throw AppError("select a clip first");
     }
     return selected;
 }

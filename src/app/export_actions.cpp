@@ -192,7 +192,8 @@ Json writeAudioImage(const AudioData& audio, const Json& params, const std::file
     if (!image.save(QString::fromStdString(out.string()), "PNG")) {
         throw AppError("cannot write " + out.string() + " as PNG");
     }
-    return {{"path", out.string()},
+    return {{"message", "Drew " + out.filename().string()},
+            {"path", out.string()},
             {"width", size.width()},
             {"height", size.height()},
             {"seconds", rounded(section.to - section.from, 0.01)},

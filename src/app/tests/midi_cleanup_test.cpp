@@ -69,6 +69,21 @@ TEST_CASE("baking the pedal changes lengths and removes CC 64 as one undo step")
     CHECK(keys.midi().events.size() == 2);
 }
 
+TEST_CASE("baking sustain from the menu shows how many notes changed, and a result without a message shows nothing") {
+    CleanupRig keys;
+    keys.add(60, 0, 200);
+    keys.add(64, 960, 200);
+    QStringList notices;
+    QObject::connect(&keys.rig.registry, &Registry::noticeRaised,
+                     [&](const QString& title, const QString& text) { notices.append(title + ": " + text); });
+
+    keys.rig.registry.activate("midi.bakeSustain", {{"clip", QString::fromStdString(keys.clip)}, {"mode", "legato"}});
+    CHECK(notices == QStringList{"Bake sustain into note lengths: 1 notes changed"});
+
+    keys.rig.registry.activate("gameParam.add", {{"name", "danger"}});
+    CHECK(notices.size() == 1);
+}
+
 TEST_CASE("baking legato rings chords into the next chord and rejects an unknown mode") {
     CleanupRig keys;
     for (const int pitch : {60, 64, 67}) {

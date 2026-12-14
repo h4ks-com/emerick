@@ -263,7 +263,8 @@ TEST_CASE("convert drummer to MIDI takes the track param over a selection, and a
     CHECK(rig.clip(second.at("drummer")).data.is_null());
 }
 
-TEST_CASE("menus show the drummer actions only on drummer regions and drummer tracks") {
+TEST_CASE(
+    "menus show the drummer actions only on drummer regions, and convert with nothing selected on the one drummer") {
     DrummerRig rig;
     const Json added = rig.run("drummer.add");
     const std::string keys = rig.run("track.addMidi").at("id");
@@ -283,8 +284,12 @@ TEST_CASE("menus show the drummer actions only on drummer regions and drummer tr
         CHECK(shows(id));
     }
     CHECK_FALSE(shows("drummer.toMidi", {{"track", QString::fromStdString(keys)}}));
-    CHECK_FALSE(shows("drummer.addRegion", {{"track", QString::fromStdString(keys)}}));
-    CHECK(shows("drummer.addRegion", {{"track", QString::fromStdString(added.at("drummer").get<std::string>())}}));
+
+    rig.nav.setSelectedClips({});
+    CHECK(shows("drummer.toMidi"));
+    rig.run("drummer.add");
+    rig.nav.setSelectedClips({});
+    CHECK_FALSE(shows("drummer.toMidi"));
 }
 
 TEST_CASE("convert drummer to MIDI needs a drummer with regions") {

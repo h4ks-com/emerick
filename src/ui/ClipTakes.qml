@@ -10,7 +10,7 @@ Item {
     required property var clip
     readonly property var takes: clip.takes ?? []
 
-    objectName: "take.pick:" + clip.id
+    objectName: "take.setActive:" + clip.id
     visible: takes.length > 1
     width: row.implicitWidth + 2 * Theme.space1
     height: Theme.clipLabelHeight
@@ -56,13 +56,14 @@ Item {
             model: badge.takes
             delegate: ActionMenuItem {
                 required property var modelData
-                objectName: "take.setActive:" + modelData.id
+                objectName: badge.objectName + ":" + modelData.id
                 actionId: "take.setActive"
-                title: "Take " + modelData.number
+                title: modelData.title
                 marked: modelData.active
                 params: ({group: badge.clip.takeGroup, take: modelData.id})
             }
             onObjectAdded: (index, object) => choices.insertItem(index, object)
+            onObjectRemoved: (index, object) => choices.removeItem(object)
         }
         MenuSeparator {}
         ActionMenuItem {

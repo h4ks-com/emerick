@@ -319,12 +319,7 @@ Json partsState(const ProjectController& controller) {
 }
 
 Json transportState(const ProjectController& controller) {
-    Json takes = Json::array();
-    for (const MadeTake& take : controller.madeTakes()) {
-        takes.push_back({{"track", take.track}, {"clip", take.clip}, {"group", take.group}, {"pass", take.pass}});
-    }
-    return {{"takes", std::move(takes)},
-            {"playing", controller.playing()},
+    return {{"playing", controller.playing()},
             {"recording", controller.recording()},
             {"position", positionState(controller.positionTicks(), controller.project().document().tempo)},
             {"streamError", controller.streamError().toStdString()},

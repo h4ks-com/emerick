@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <functional>
 #include <span>
+#include <string>
+#include <vector>
 
 #include "emerick/app/track_params.hpp"
 #include "emerick/core/time.hpp"
@@ -25,6 +27,14 @@ struct RowContext {
 // The clip and note maps the tracks view reads from a track row. We shift each note by from, which places a take
 // chunk's notes within the take.
 QVariantList noteList(const model::MidiClip& clip, core::Ticks from = 0);
+// A take of a group as the clip menu and take.list show it. The title is the clip's name, or Take and its place on the
+// track as the clip header reads it.
+struct TakeEntry {
+    const model::Clip* clip = nullptr;
+    std::string title;
+    bool active = false;
+};
+std::vector<TakeEntry> takeEntries(const model::Track& track, const model::TakeGroupId& group);
 QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& context);
 QVariantList clipList(const model::Track& track, const RowContext& context);
 QVariantList laneList(const model::Track& track);

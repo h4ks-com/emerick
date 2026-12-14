@@ -10,19 +10,12 @@
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
+#include "emerick/app/track_rows.hpp"
 #include "emerick/model/clip_edit.hpp"
 
 namespace emerick::app {
 
 namespace {
-
-model::ClipRef clipRefOf(const ProjectController& controller, const model::ClipId& id) {
-    const std::optional<model::ClipRef> found = controller.project().findClip(id);
-    if (!found) {
-        throw AppError("no clip " + id.value + ", read the project state for clip ids");
-    }
-    return *found;
-}
 
 struct TakeTarget {
     const model::Track* track = nullptr;
@@ -36,23 +29,33 @@ const model::Track* trackOfGroup(const model::Document& document, const model::T
     return found == document.tracks.end() ? nullptr : &*found;
 }
 
-Json takeState(const model::Track& track, const model::TakeGroupId& group, const core::TempoMap& tempo) {
-    const std::vector<const model::Clip*> takes = model::takesOf(track, group);
-    const model::Clip* active = model::activeTake(track, group);
-    Json entries = Json::array();
-    std::size_t number = 0;
-    for (const model::Clip* clip : takes) {
-        Json entry = clipState(*clip, tempo);
-        entry["take"] = model::clipId(*clip).value;
-        entry["number"] = ++number;
-        entry["active"] = clip == active;
-        entries.push_back(std::move(entry));
+std::optional<TakeTarget> takeOfClip(const ProjectController& controller, const model::ClipId& id) {
+    const std::optional<model::ClipRef> found = controller.project().findClip(id);
+    if (!found || model::clipTakeGroup(*found->clip).empty()) {
+        return std::nullopt;
     }
-    return {{"group", group.value},
-            {"track", track.id.value},
-            {"start", takes.empty() ? 0 : model::clipStart(*takes.front())},
-            {"active", active == nullptr ? Json(nullptr) : Json(model::clipId(*active).value)},
-            {"takes", std::move(entries)}};
+    return TakeTarget{found->track, model::clipTakeGroup(*found->clip), id};
+}
+
+std::optional<TakeTarget> selectedTake(const ProjectController& controller, const Nav& nav) {
+    const auto selected = selectedClips(controller, nav);
+    return selected.size() == 1 ? takeOfClip(controller, selected.front()) : std::nullopt;
+}
+
+Json groupState(const model::Track& track, const model::TakeGroupId& group, const core::TempoMap& tempo) {
+    Json takes = Json::array();
+    Json active;
+    for (const TakeEntry& entry : takeEntries(track, group)) {
+        Json take = clipState(*entry.clip, tempo);
+        take["take"] = model::clipId(*entry.clip).value;
+        take["title"] = entry.title;
+        take["active"] = entry.active;
+        if (entry.active) {
+            active = take["take"];
+        }
+        takes.push_back(std::move(take));
+    }
+    return {{"group", group.value}, {"track", track.id.value}, {"active", active}, {"takes", std::move(takes)}};
 }
 
 std::vector<model::TakeGroupId> groupsOf(const model::Track& track) {
@@ -71,9 +74,11 @@ Json listTakes(const ProjectController& controller, const Json& params) {
     std::vector<const model::Track*> tracks;
     std::optional<model::TakeGroupId> only;
     if (params.contains("clip")) {
-        const model::ClipRef found = clipRefOf(controller, clipParam(controller.project(), params));
-        only = model::clipTakeGroup(*found.clip);
-        tracks.push_back(found.track);
+        const std::optional<TakeTarget> target = takeOfClip(controller, clipParam(controller.project(), params));
+        if (target) {
+            only = target->group;
+            tracks.push_back(target->track);
+        }
     } else if (params.contains("track")) {
         tracks.push_back(controller.project().track(trackParam(controller.project(), params)));
     } else {
@@ -84,29 +89,25 @@ Json listTakes(const ProjectController& controller, const Json& params) {
     for (const model::Track* track : tracks) {
         for (const model::TakeGroupId& group : groupsOf(*track)) {
             if (!only || *only == group) {
-                groups.push_back(takeState(*track, group, document.tempo));
+                groups.push_back(groupState(*track, group, document.tempo));
             }
         }
     }
     return {{"groups", std::move(groups)}};
 }
 
-// The group param names a take group, and the take param one of its takes, which is the take that plays by default.
-// Without a group the clip param, or the selected clip, names the take.
 TakeTarget resolveTake(const ProjectController& controller, const Nav& nav, const Json& params,
                        bool takeDefaultsToActive) {
-    const model::Project& project = controller.project();
     if (!params.contains("group")) {
         const model::ClipId id = targetClips(controller, nav, params).front();
-        const model::ClipRef found = clipRefOf(controller, id);
-        const model::TakeGroupId& group = model::clipTakeGroup(*found.clip);
-        if (group.empty()) {
+        const std::optional<TakeTarget> target = takeOfClip(controller, id);
+        if (!target) {
             throw AppError("clip " + id.value + " is no take, run take.list for the takes of the project");
         }
-        return {found.track, group, id};
+        return *target;
     }
     const model::TakeGroupId group{param<std::string>(params, "group")};
-    const model::Track* track = trackOfGroup(project.document(), group);
+    const model::Track* track = trackOfGroup(controller.project().document(), group);
     if (track == nullptr) {
         throw AppError("no take group " + group.value + ", run take.list for group ids");
     }
@@ -132,44 +133,32 @@ void requireMember(const TakeTarget& target) {
 
 using TakeEdit = std::expected<void, std::string> (*)(model::Track&, const model::TakeGroupId&, const model::ClipId&);
 
-Json editTake(ProjectController& controller, const TakeTarget& target, const std::string& name, TakeEdit edit,
-              bool groupSurvives) {
+Json editTake(ProjectController& controller, const TakeTarget& target, const std::string& name, TakeEdit edit) {
     requireMember(target);
     const model::TrackId trackId = target.track->id;
     controller.project().editTrack(trackId, name,
                                    [&](model::Track& track) { edit(track, target.group, target.take).value(); });
     const model::Track& track = *controller.project().track(trackId);
-    if (groupSurvives && !model::takesOf(track, target.group).empty()) {
-        return takeState(track, target.group, controller.project().document().tempo);
-    }
-    return {{"group", target.group.value}, {"track", trackId.value}, {"takes", Json::array()}};
+    return groupState(track, target.group, controller.project().document().tempo);
 }
 
 std::vector<MenuChoice> takeChoices(const ProjectController& controller, const Nav& nav) {
-    const auto selected = selectedClips(controller, nav);
-    if (selected.empty()) {
+    const std::optional<TakeTarget> target = selectedTake(controller, nav);
+    if (!target) {
         return {};
     }
-    const model::ClipRef found = clipRefOf(controller, selected.front());
-    const model::TakeGroupId& group = model::clipTakeGroup(*found.clip);
     std::vector<MenuChoice> choices;
-    for (const model::Clip* clip : model::takesOf(*found.track, group)) {
-        const std::string id = model::clipId(*clip).value;
-        choices.push_back({.id = id,
-                           .title = "Take " + std::to_string(choices.size() + 1),
-                           .params = {{"group", group.value}, {"take", id}}});
+    for (const TakeEntry& entry : takeEntries(*target->track, target->group)) {
+        const std::string id = model::clipId(*entry.clip).value;
+        choices.push_back({.id = id, .title = entry.title, .params = {{"group", target->group.value}, {"take", id}}});
     }
     return choices;
-}
-
-bool selectionIsTake(const ProjectController& controller, const Nav& nav) {
-    const auto selected = selectedClips(controller, nav);
-    return selected.size() == 1 && !model::clipTakeGroup(*clipRefOf(controller, selected.front()).clip).empty();
 }
 
 }  // namespace
 
 void registerTakeActions(Registry& registry, ProjectController& controller, Nav& nav) {
+    const auto selectionIsTake = [&controller, &nav](const Json&) { return selectedTake(controller, nav).has_value(); };
     registry.addAction(
         {.id = "take.list",
          .title = "List takes",
@@ -184,23 +173,19 @@ void registerTakeActions(Registry& registry, ProjectController& controller, Nav&
          .description = "Plays one take of a group and mutes the others. Without group the selected clip is the take.",
          .aliases = {"choose take", "switch take", "comp take"},
          .category = "Takes",
-         .appliesTo = [&controller, &nav](const Json&) { return selectionIsTake(controller, nav); },
+         .appliesTo = selectionIsTake,
          .schema = {{"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
          .run =
              [&controller, &nav](const Json& params) {
                  return editTake(controller, resolveTake(controller, nav, params, false), "play take",
-                                 model::activateTake, true);
+                                 model::activateTake);
              },
          .menus = {kClipContextMenu},
          .submenu = [&controller, &nav] { return takeChoices(controller, nav); },
          .current =
              [&controller, &nav](const Json&) {
-                 const auto selected = selectedClips(controller, nav);
-                 if (selected.empty()) {
-                     return std::string{};
-                 }
-                 const model::ClipRef found = clipRefOf(controller, selected.front());
-                 const model::Clip* active = model::activeTake(*found.track, model::clipTakeGroup(*found.clip));
+                 const std::optional<TakeTarget> target = selectedTake(controller, nav);
+                 const model::Clip* active = target ? model::activeTake(*target->track, target->group) : nullptr;
                  return active == nullptr ? std::string{} : model::clipId(*active).value;
              }});
     registry.addAction(
@@ -211,12 +196,11 @@ void registerTakeActions(Registry& registry, ProjectController& controller, Nav&
              "the kept take as a plain clip. Without group the selected clip is the take to keep.",
          .aliases = {"keep take", "delete other takes"},
          .category = "Takes",
-         .appliesTo = [&controller, &nav](const Json&) { return selectionIsTake(controller, nav); },
+         .appliesTo = selectionIsTake,
          .schema = {{"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
          .run =
              [&controller, &nav](const Json& params) {
-                 return editTake(controller, resolveTake(controller, nav, params, true), "keep take", model::keepTake,
-                                 false);
+                 return editTake(controller, resolveTake(controller, nav, params, true), "keep take", model::keepTake);
              },
          .menus = {kClipContextMenu}});
     registry.addAction(
@@ -228,8 +212,7 @@ void registerTakeActions(Registry& registry, ProjectController& controller, Nav&
          .schema = {{"required", {"group", "take"}},
                     {"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
          .run = [&controller, &nav](const Json& params) {
-             return editTake(controller, resolveTake(controller, nav, params, false), "delete take", model::deleteTake,
-                             true);
+             return editTake(controller, resolveTake(controller, nav, params, false), "delete take", model::deleteTake);
          }});
 }
 

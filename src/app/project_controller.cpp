@@ -576,7 +576,6 @@ void ProjectController::record() {
             pendingAudioTakes_.insert(track.id.value);
         }
     }
-    madeTakes_.clear();
     recordingGroups_.clear();
     const model::Cycle& cycle = project_.document().cycle;
     recordingCycle_ = cycle.active();
@@ -944,7 +943,6 @@ void ProjectController::addTake(const engine::RecordedTake& take) {
     });
 }
 
-// A take of a cycle recording joins the group of its recording. It plays at once unless the recording still runs.
 void ProjectController::joinTakeGroup(model::Track& track, const engine::RecordedTake& take) {
     model::TakeGroupId& group = recordingGroups_[take.trackId];
     if (take.pass == 0 || group.empty()) {
@@ -956,8 +954,6 @@ void ProjectController::joinTakeGroup(model::Track& track, const engine::Recorde
     if (!recording_) {
         model::activateTake(track, group, model::clipId(clip)).value();
     }
-    madeTakes_.push_back(
-        {.track = take.trackId, .clip = model::clipId(clip).value, .group = group.value, .pass = take.pass});
 }
 
 void ProjectController::setDisplayPosition(std::optional<core::Ticks> ticks) {

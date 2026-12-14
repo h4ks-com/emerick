@@ -88,16 +88,26 @@ QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& conte
     return entry;
 }
 
+std::vector<TakeEntry> takeEntries(const model::Track& track, const model::TakeGroupId& group) {
+    const model::Clip* active = model::activeTake(track, group);
+    std::vector<TakeEntry> entries;
+    for (const model::Clip* clip : model::takesOf(track, group)) {
+        const std::string& name = model::clipName(*clip);
+        const auto place = std::ranges::find_if(track.clips, [&](const model::Clip& each) { return &each == clip; });
+        entries.push_back({.clip = clip,
+                           .title = name.empty() ? "Take " + std::to_string(place - track.clips.begin() + 1) : name,
+                           .active = clip == active});
+    }
+    return entries;
+}
+
 // A take of a group lists its group's takes, so the clip can show how many there are and pick another.
 QVariantMap takeEntry(const model::Track& track, const model::Clip& clip) {
     const model::TakeGroupId& group = model::clipTakeGroup(clip);
-    const std::vector<const model::Clip*> takes = model::takesOf(track, group);
-    const model::Clip* active = model::activeTake(track, group);
     QVariantList list;
-    for (const model::Clip* each : takes) {
-        list.append(QVariantMap{{"id", qs(model::clipId(*each).value)},
-                                {"number", static_cast<int>(list.size()) + 1},
-                                {"active", each == active}});
+    for (const TakeEntry& entry : takeEntries(track, group)) {
+        list.append(QVariantMap{
+            {"id", qs(model::clipId(*entry.clip).value)}, {"title", qs(entry.title)}, {"active", entry.active}});
     }
     return {{"takeGroup", qs(group.value)}, {"takes", list}};
 }

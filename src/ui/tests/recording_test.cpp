@@ -123,13 +123,13 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     });
     MainWindow::settle();
 
-    QQuickItem* badge = main.item("take.pick:" + qid(clips[0].value));
-    QObject* menu = badge->findChild<QObject*>("take.pick:" + qid(clips[0].value) + ":menu");
+    QQuickItem* badge = main.item("take.setActive:" + qid(clips[0].value));
+    QObject* menu = badge->findChild<QObject*>("take.setActive:" + qid(clips[0].value) + ":menu");
     REQUIRE(menu != nullptr);
     QQuickItem* first = nullptr;
     QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
     REQUIRE(first != nullptr);
-    CHECK(first->objectName() == "take.setActive:" + qid(clips[0].value));
+    CHECK(first->objectName() == "take.setActive:" + qid(clips[0].value) + ":" + qid(clips[0].value));
     CHECK_FALSE(first->property("marked").toBool());
 
     QMetaObject::invokeMethod(first->property("action").value<QObject*>(), "trigger");

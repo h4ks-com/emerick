@@ -15,7 +15,6 @@ constexpr core::Frames kPass = 48000;
 struct CycleRecording {
     ProjectRig rig;
     std::string track;
-    Json stopped;
 
     CycleRecording() {
         track = rig.run("track.addMidi", {{"name", "Keys"}}).at("id");
@@ -28,7 +27,6 @@ struct CycleRecording {
         rig.midi->inject(kMidiPort, bytes, rig.audio->hostTimeAt(rig.audio->processedFrames()));
     }
 
-    // Plays one note in each of three passes, one of them held across a wrap, and stops inside the third.
     void recordThreePasses() {
         rig.run("transport.record");
         rig.audio->process(kBlock);
@@ -38,7 +36,7 @@ struct CycleRecording {
         playAt(start + 60000, {0x90, 62, 90});
         playAt(start + 2 * kPass + 2000, {0x80, 62, 0});
         rig.audio->process(kBlock);
-        stopped = rig.run("transport.stop");
+        rig.run("transport.stop");
     }
 
     [[nodiscard]] Json groups() const { return rig.run("take.list", {{"track", track}}).at("groups"); }
@@ -63,14 +61,6 @@ TEST_CASE("recording with the cycle on makes one group of takes and plays the ne
     }
     CHECK(takes[0].at("length") == 1920);
     CHECK(takes[1].at("length") == 1920);
-
-    const Json& made = recording.stopped.at("takes");
-    REQUIRE(made.size() == 3);
-    for (std::size_t pass = 0; pass < made.size(); ++pass) {
-        CHECK(made[pass].at("pass") == pass);
-        CHECK(made[pass].at("group") == groups[0].at("group"));
-        CHECK(made[pass].at("clip") == takes[pass].at("take"));
-    }
 }
 
 TEST_CASE("a note held across a wrap sounds at the end of one take and the start of the next") {

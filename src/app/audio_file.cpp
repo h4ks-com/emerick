@@ -8,8 +8,12 @@
 #include <cstddef>
 #include <format>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "emerick/app/action_params.hpp"
@@ -208,6 +212,43 @@ model::AudioClip clipFromFile(const std::filesystem::path& source, const std::fi
 std::filesystem::path audioClipPath(const model::AudioClip& clip, const std::filesystem::path& folder) {
     const std::filesystem::path file{clip.file};
     return file.is_absolute() ? file : folder / file;
+}
+
+std::vector<std::vector<float>> sourceSpan(const AudioData& audio, core::Frames offset, core::Frames frames) {
+    return audio.channels | std::views::transform([&](const std::vector<float>& channel) {
+               std::vector<float> span(static_cast<std::size_t>(frames), 0.0F);
+               for (core::Frames i = 0; i < frames; ++i) {
+                   const core::Frames at = offset + i;
+                   if (at >= 0 && std::cmp_less(at, channel.size())) {
+                       span[static_cast<std::size_t>(i)] = channel[static_cast<std::size_t>(at)];
+                   }
+               }
+               return span;
+           }) |
+           std::ranges::to<std::vector>();
+}
+
+TrackAudioClips targetAudioClips(const model::Project& project, const Json& params, std::string_view midiAction) {
+    if (params.contains("clip")) {
+        if (const std::optional<model::ClipRef> found = project.findClip(clipParam(project, params))) {
+            if (const auto* audio = std::get_if<model::AudioClip>(found->clip)) {
+                return {.track = found->track->id, .clips = {audio}};
+            }
+        }
+        throw AppError(std::format("pass an audio clip, or use {} for MIDI", midiAction));
+    }
+    if (!params.contains("track")) {
+        throw AppError("pass path, clip or track");
+    }
+    const model::TrackId track = trackParam(project, params);
+    return {.track = track,
+            .clips = model::findTrack(project.document(), track)->clips |
+                     std::views::filter([](const model::Clip& clip) {
+                         const auto* audio = std::get_if<model::AudioClip>(&clip);
+                         return audio != nullptr && !audio->muted;
+                     }) |
+                     std::views::transform([](const model::Clip& clip) { return &std::get<model::AudioClip>(clip); }) |
+                     std::ranges::to<std::vector<const model::AudioClip*>>()};
 }
 
 AudioSection audioSection(const AudioData& audio, const Json& params) {

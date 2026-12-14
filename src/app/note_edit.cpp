@@ -51,6 +51,14 @@ std::vector<const model::MidiClip*> unmutedMidiClips(const model::Project& proje
     return clips;
 }
 
+std::vector<const model::MidiClip*> targetMidiClips(const ProjectController& controller, const Nav& nav,
+                                                    const Json& params) {
+    if (params.contains("track")) {
+        return unmutedMidiClips(controller.project(), params);
+    }
+    return {&midiClipOf(controller, targetClip(controller, nav, params))};
+}
+
 std::vector<model::NoteId> targetNotes(const ProjectController& controller, const Nav& nav, const model::ClipId& clip,
                                        const Json& params, AllWhenNone all) {
     const model::MidiClip& midi = midiClipOf(controller, clip);

@@ -4,7 +4,6 @@
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "emerick/app/nav.hpp"
@@ -127,10 +126,6 @@ void registerVideoActions(Registry& registry, ProjectController& controller, Nav
 void registerSummaryActions(Registry& registry, ProjectController& controller);
 // audio.detectKey and midi.detectKey.
 void registerKeyActions(Registry& registry, ProjectController& controller, Nav& nav);
-// The audio clip the clip param names, or else the unmuted audio clips of the track the track param names. Throws
-// AppError for a MIDI clip, pointing to midiAction, and when params name neither.
-std::vector<const model::AudioClip*> targetAudioClips(const model::Project& project, const Json& params,
-                                                      std::string_view midiAction);
 // audio.detectTempo and midi.detectTempo.
 void registerTempoActions(Registry& registry, ProjectController& controller, Nav& nav);
 // The Metronome settings section, the metronome actions and the "metronome" state provider. Every change to a

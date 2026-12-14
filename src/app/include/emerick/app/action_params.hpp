@@ -61,6 +61,7 @@ double effectParamValue(const engine::EffectParam& described, const Json& value)
 std::optional<core::AutomationCurve> curveParam(const Json& params);
 
 inline double rounded(double value, double step) { return std::round(value / step) * step; }
+inline constexpr double kConfidenceStep = 0.001;
 // A level in dB to a tenth, or null for silence.
 inline Json levelDb(double value) { return std::isfinite(value) ? Json(rounded(value, 0.1)) : Json(nullptr); }
 

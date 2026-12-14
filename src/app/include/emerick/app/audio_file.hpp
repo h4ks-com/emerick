@@ -15,6 +15,7 @@
 #include "emerick/app/params.hpp"
 #include "emerick/core/time.hpp"
 #include "emerick/model/document.hpp"
+#include "emerick/model/project.hpp"
 
 namespace emerick::app {
 
@@ -36,6 +37,18 @@ AudioData readAudio(const std::filesystem::path& path);
 
 // The path of the clip's file, which the project folder holds unless the clip names an absolute path.
 std::filesystem::path audioClipPath(const model::AudioClip& clip, const std::filesystem::path& folder);
+
+// The frames of each channel from offset on, silent where they run past either end of the audio.
+std::vector<std::vector<float>> sourceSpan(const AudioData& audio, core::Frames offset, core::Frames frames);
+
+struct TrackAudioClips {
+    model::TrackId track;
+    std::vector<const model::AudioClip*> clips;
+};
+
+// The audio clip the clip param names, or else the unmuted audio clips of the track the track param names. Throws
+// AppError for a MIDI clip, pointing to midiAction, and when params name neither.
+TrackAudioClips targetAudioClips(const model::Project& project, const Json& params, std::string_view midiAction);
 
 struct AudioSection {
     AudioData audio;

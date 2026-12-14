@@ -39,6 +39,9 @@ const model::MidiClip& midiClipOf(const ProjectController& controller, const mod
 
 // The track params names, which holds the MIDI clips that play.
 std::vector<const model::MidiClip*> unmutedMidiClips(const model::Project& project, const Json& params);
+// The unmuted MIDI clips of the track params names, or else the clip targetClip finds.
+std::vector<const model::MidiClip*> targetMidiClips(const ProjectController& controller, const Nav& nav,
+                                                    const Json& params);
 
 enum class AllWhenNone : std::uint8_t { no, yes };
 // The notes params names, or else the selected notes; with AllWhenNone::yes, every note when none is selected.

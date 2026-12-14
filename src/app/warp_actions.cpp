@@ -318,20 +318,6 @@ void waitForRenders(ProjectController& controller, const ClipScope& scope) {
     }
 }
 
-engine::Channels sourceSpan(const AudioData& audio, core::Frames offset, core::Frames frames) {
-    return audio.channels | std::views::transform([&](const std::vector<float>& channel) {
-               std::vector<float> span(static_cast<std::size_t>(frames), 0.0F);
-               for (core::Frames i = 0; i < frames; ++i) {
-                   const core::Frames at = offset + i;
-                   if (at >= 0 && std::cmp_less(at, channel.size())) {
-                       span[static_cast<std::size_t>(i)] = channel[static_cast<std::size_t>(at)];
-                   }
-               }
-               return span;
-           }) |
-           std::ranges::to<std::vector>();
-}
-
 Json compareAudio(ProjectController& controller, const Registry& registry, const Json& params) {
     const ClipAt at = audioClipAt(controller, clipParam(controller.project(), params));
     if (at.clip.warp.empty()) {

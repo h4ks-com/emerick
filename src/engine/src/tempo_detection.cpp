@@ -17,13 +17,15 @@ namespace emerick::engine {
 namespace {
 
 constexpr double kSecondsPerMinute = 60;
-constexpr double kPriorBpm = 120;
 constexpr double kPriorOctaves = 1;
 constexpr double kStepBpm = 0.05;
 constexpr int kMultiples = 4;
 constexpr double kBaselineSeconds = 1;
 constexpr double kSameTempo = 0.03;
 constexpr double kStrongOnset = 0.3;
+constexpr double kHitStrengthRate = 200;
+constexpr double kHitWidthSeconds = 0.025;
+constexpr double kHitReachWidths = 3;
 
 struct ScoredTempo {
     double bpm = 0;
@@ -49,7 +51,6 @@ std::vector<double> pulses(std::span<const double> strength, double rate) {
     return above;
 }
 
-// Each lag's mean product over the value at lag 0, empty for a signal that never changes.
 std::vector<double> autocorrelation(std::span<const double> signal, std::size_t maxLag) {
     std::vector<double> result(maxLag + 1, 0.0);
     for (std::size_t lag = 0; lag <= maxLag; ++lag) {
@@ -76,7 +77,6 @@ double interpolated(const std::vector<double>& values, double at) {
     return (values[below] * (1 - fraction)) + (values[below + 1] * fraction);
 }
 
-// The mean autocorrelation at the beat period and its next multiples, as far as the signal reaches.
 double periodicity(const std::vector<double>& correlation, double rate, double bpm) {
     const double period = kSecondsPerMinute * rate / bpm;
     const auto longest = static_cast<double>(correlation.size() - 1);
@@ -90,7 +90,7 @@ double periodicity(const std::vector<double>& correlation, double rate, double b
 }
 
 double prior(double bpm) {
-    const double octaves = std::log2(bpm / kPriorBpm) / kPriorOctaves;
+    const double octaves = std::log2(bpm / kTempoPriorBpm) / kPriorOctaves;
     return std::exp(-0.5 * octaves * octaves);
 }
 
@@ -133,7 +133,6 @@ TempoRelation relationOf(double bpm, double best) {
     return TempoRelation::other;
 }
 
-// The beat nearest the first strong onset on the grid of beats that lines up best with the pulses.
 std::optional<double> firstBeat(std::span<const double> strength, const std::vector<double>& centered, double rate,
                                 double bpm) {
     const double strongest = std::ranges::max(strength);
@@ -163,7 +162,9 @@ std::optional<double> firstBeat(std::span<const double> strength, const std::vec
 
 }  // namespace
 
-TempoEstimate estimateTempo(std::span<const double> strength, double rate, std::size_t count) {
+TempoEstimate estimateTempo(const OnsetStrength& onsetStrength, std::size_t count) {
+    const std::span<const double> strength = onsetStrength.values;
+    const double rate = onsetStrength.valuesPerSecond;
     if (strength.size() < 2 || rate <= 0 || count == 0) {
         return {};
     }
@@ -188,9 +189,12 @@ TempoEstimate estimateTempo(std::span<const double> strength, double rate, std::
     }
     const double best = chosen.front().bpm;
     for (const double relative : std::array{best / 2, best * 2}) {
-        if (relative >= kMinDetectedBpm && relative <= kMaxDetectedBpm &&
-            std::ranges::none_of(chosen, [&](const ScoredTempo& tempo) { return sameTempo(tempo.bpm, relative); })) {
-            chosen.push_back(bestNear(grid, relative));
+        if (relative < kMinDetectedBpm || relative > kMaxDetectedBpm ||
+            std::ranges::any_of(chosen, [&](const ScoredTempo& tempo) { return sameTempo(tempo.bpm, relative); })) {
+            continue;
+        }
+        if (const ScoredTempo near = bestNear(grid, relative); near.score > 0) {
+            chosen.push_back(near);
         }
     }
     std::ranges::sort(chosen | std::views::drop(1), std::greater{}, &ScoredTempo::score);
@@ -202,7 +206,32 @@ TempoEstimate estimateTempo(std::span<const double> strength, double rate, std::
         }) |
         std::ranges::to<std::vector>();
     candidates.front().relation = TempoRelation::best;
-    return {.candidates = std::move(candidates), .firstBeatSeconds = firstBeat(strength, centered, rate, best)};
+    return {.candidates = std::move(candidates),
+            .firstBeatSeconds = firstBeat(strength, centered, rate, best).transform([&](double seconds) {
+                return onsetStrength.startSeconds + seconds;
+            })};
+}
+
+OnsetStrength strengthFromHits(std::span<const Hit> hits) {
+    if (hits.empty()) {
+        return {};
+    }
+    const double width = kHitWidthSeconds * kHitStrengthRate;
+    const double reach = kHitReachWidths * width;
+    const double start = std::ranges::min(hits, {}, &Hit::seconds).seconds - (reach / kHitStrengthRate);
+    const double end = std::ranges::max(hits, {}, &Hit::seconds).seconds;
+    std::vector<double> values(static_cast<std::size_t>(std::ceil(((end - start) * kHitStrengthRate) + reach)) + 1,
+                               0.0);
+    for (const Hit& hit : hits) {
+        const double center = (hit.seconds - start) * kHitStrengthRate;
+        const auto first = static_cast<std::size_t>(std::max(0.0, std::ceil(center - reach)));
+        const auto last = std::min(values.size() - 1, static_cast<std::size_t>(center + reach));
+        for (std::size_t i = first; i <= last; ++i) {
+            const double distance = (static_cast<double>(i) - center) / width;
+            values[i] += hit.weight * std::exp(-0.5 * distance * distance);
+        }
+    }
+    return {.values = std::move(values), .valuesPerSecond = kHitStrengthRate, .startSeconds = start};
 }
 
 }  // namespace emerick::engine

@@ -19,8 +19,7 @@ constexpr double kSeconds = 20.0;
 struct Noise {
     unsigned state = 7;
 
-    // A value from -1 to 1.
-    double next() {
+    double nextUnit() {
         state = (state * 1103515245U) + 12345U;
         return (static_cast<double>((state >> 8U) % 2001) / 1000.0) - 1.0;
     }
@@ -30,7 +29,7 @@ std::vector<float> noise(float level) {
     Noise source;
     std::vector<float> signal(static_cast<std::size_t>(kSeconds * kRate));
     for (float& sample : signal) {
-        sample = level * static_cast<float>(source.next());
+        sample = level * static_cast<float>(source.nextUnit());
     }
     return signal;
 }
@@ -43,10 +42,7 @@ void addClick(std::vector<float>& signal, double atSeconds, double level) {
     }
 }
 
-TempoEstimate tempoOf(const std::vector<float>& signal) {
-    const OnsetStrength strength = onsetStrength({signal}, kRate);
-    return estimateTempo(strength.values, strength.rate);
-}
+TempoEstimate tempoOf(const std::vector<float>& signal) { return estimateTempo(onsetStrength({signal}, kRate)); }
 
 bool readsAs(const TempoEstimate& estimate, double bpm) {
     const double best = estimate.candidates.front().bpm;
@@ -100,8 +96,8 @@ TEST_CASE("a swung, loose and noisy groove still reads at its beat") {
     std::vector<float> signal = noise(0.05F);
     Noise jitter{.state = 3};
     for (double at = 0.1; at < kSeconds - 1; at += kBeat) {
-        addClick(signal, at + (0.01 * jitter.next()), 0.8);
-        addClick(signal, at + (kBeat * 2 / 3) + (0.01 * jitter.next()), 0.4);
+        addClick(signal, at + (0.01 * jitter.nextUnit()), 0.8);
+        addClick(signal, at + (kBeat * 2 / 3) + (0.01 * jitter.nextUnit()), 0.4);
     }
 
     const TempoEstimate estimate = tempoOf(signal);
@@ -109,6 +105,53 @@ TEST_CASE("a swung, loose and noisy groove still reads at its beat") {
     CAPTURE(estimate.candidates.front().bpm);
     REQUIRE_FALSE(estimate.candidates.empty());
     CHECK(readsAs(estimate, kBpm));
+}
+
+TEST_CASE("a strength too short to hold the half tempo's beat leaves the half out") {
+    std::vector<double> strength(190, 0.0);
+    for (std::size_t at = 0; at < strength.size(); at += 50) {
+        strength[at] = 1.0;
+    }
+
+    const TempoEstimate estimate = estimateTempo({.values = strength, .valuesPerSecond = 100});
+
+    REQUIRE_FALSE(estimate.candidates.empty());
+    CHECK(std::abs(estimate.candidates.front().bpm - 120) < 1);
+    CHECK_FALSE(hasRelation(estimate, TempoRelation::half));
+    CHECK(std::ranges::none_of(estimate.candidates,
+                               [](const TempoCandidate& candidate) { return candidate.confidence == 0; }));
+}
+
+TEST_CASE("hits played up to 20 ms off a 90 BPM beat read at 90 with a usable confidence and first beat") {
+    Noise jitter{.state = 5};
+    std::vector<Hit> hits;
+    for (int beat = 0; beat < 24; ++beat) {
+        hits.push_back({.seconds = 1.5 + (beat * 60.0 / 90.0) + (0.02 * jitter.nextUnit()), .weight = 0.8});
+    }
+
+    const TempoEstimate estimate = estimateTempo(strengthFromHits(hits));
+
+    REQUIRE_FALSE(estimate.candidates.empty());
+    CHECK(std::abs(estimate.candidates.front().bpm - 90) < 1);
+    CHECK(estimate.candidates.front().confidence > 0.5);
+    REQUIRE(estimate.firstBeatSeconds.has_value());
+    CHECK(std::abs(*estimate.firstBeatSeconds - hits.front().seconds) < 0.03);
+}
+
+TEST_CASE("the strength of hits starts before the first hit and peaks on each") {
+    const std::vector<Hit> hits{{.seconds = 2.0, .weight = 1.0}, {.seconds = 2.5, .weight = 0.5}};
+
+    const OnsetStrength strength = strengthFromHits(hits);
+
+    REQUIRE(strength.startSeconds < 2.0);
+    const auto peakAt = [&](double seconds) {
+        return strength.values.at(
+            static_cast<std::size_t>(std::lround((seconds - strength.startSeconds) * strength.valuesPerSecond)));
+    };
+    CHECK(peakAt(2.0) > 0.99);
+    CHECK(peakAt(2.5) > 0.49);
+    CHECK(peakAt(2.25) < 0.01);
+    CHECK(strengthFromHits({}).values.empty());
 }
 
 TEST_CASE("silence has no tempo") {

@@ -2,11 +2,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <format>
-#include <optional>
+#include <functional>
 #include <ranges>
 #include <string>
-#include <string_view>
-#include <variant>
 #include <vector>
 
 #include "emerick/app/action_params.hpp"
@@ -16,6 +14,7 @@
 #include "emerick/app/project_actions.hpp"
 #include "emerick/engine/key_detection.hpp"
 #include "emerick/engine/pitch.hpp"
+#include "emerick/model/clip_warp.hpp"
 #include "emerick/model/midi_notes.hpp"
 
 namespace emerick::app {
@@ -23,7 +22,6 @@ namespace emerick::app {
 namespace {
 
 constexpr std::size_t kCandidates = 3;
-constexpr double kConfidenceStep = 0.001;
 constexpr int kDrumChannel = 10;
 
 Json keysJson(const engine::PitchClassWeights& weights) {
@@ -52,16 +50,7 @@ void addWeights(engine::PitchClassWeights& total, const engine::PitchClassWeight
 engine::PitchClassWeights chromaOfClip(const model::AudioClip& clip, const core::TempoMap& tempo,
                                        const std::filesystem::path& folder) {
     const AudioData audio = readAudio(audioClipPath(clip, folder));
-    const auto frameOf = [&](core::Ticks ticks) {
-        return static_cast<std::size_t>(tempo.ticksToFrames(ticks, audio.sampleRate));
-    };
-    const std::size_t length = audio.channels.empty() ? 0 : audio.channels.front().size();
-    const std::size_t first = std::min(static_cast<std::size_t>(clip.sourceOffset), length);
-    const std::size_t last = std::min(first + frameOf(clip.start + clip.length) - frameOf(clip.start), length);
-    return engine::chromagram(audio.channels | std::views::transform([&](const std::vector<float>& channel) {
-                                  return std::vector<float>(channel.begin() + static_cast<std::ptrdiff_t>(first),
-                                                            channel.begin() + static_cast<std::ptrdiff_t>(last));
-                              }) | std::ranges::to<std::vector>(),
+    return engine::chromagram(sourceSpan(audio, clip.sourceOffset, model::clipFrames(clip, tempo, audio.sampleRate)),
                               audio.sampleRate);
 }
 
@@ -73,7 +62,7 @@ Json audioKey(const ProjectController& controller, const Registry& registry, con
         return keysJson(engine::chromagram(audioSection(audio, params).audio.channels, audio.sampleRate));
     }
     engine::PitchClassWeights total{};
-    for (const model::AudioClip* clip : targetAudioClips(project, params, "midi.detectKey")) {
+    for (const model::AudioClip* clip : targetAudioClips(project, params, "midi.detectKey").clips) {
         addWeights(total, chromaOfClip(*clip, tempo, controller.folder()));
     }
     return keysJson(total);
@@ -89,39 +78,13 @@ void addNoteWeights(engine::PitchClassWeights& total, const model::MidiClip& cli
 
 Json midiKey(const ProjectController& controller, const Nav& nav, const Json& params) {
     engine::PitchClassWeights total{};
-    if (params.contains("track")) {
-        for (const model::MidiClip* clip : unmutedMidiClips(controller.project(), params)) {
-            addNoteWeights(total, *clip);
-        }
-    } else {
-        addNoteWeights(total, midiClipOf(controller, targetClip(controller, nav, params)));
+    for (const model::MidiClip* clip : targetMidiClips(controller, nav, params)) {
+        addNoteWeights(total, *clip);
     }
     return keysJson(total);
 }
 
 }  // namespace
-
-std::vector<const model::AudioClip*> targetAudioClips(const model::Project& project, const Json& params,
-                                                      std::string_view midiAction) {
-    if (params.contains("clip")) {
-        const std::optional<model::ClipRef> found = project.findClip(clipParam(project, params));
-        const auto* audio = found ? std::get_if<model::AudioClip>(found->clip) : nullptr;
-        if (audio == nullptr) {
-            throw AppError(std::format("pass an audio clip, or use {} for MIDI", midiAction));
-        }
-        return {audio};
-    }
-    if (!params.contains("track")) {
-        throw AppError("pass path, clip or track");
-    }
-    std::vector<const model::AudioClip*> clips;
-    for (const model::Clip& clip : model::findTrack(project.document(), trackParam(project, params))->clips) {
-        if (const auto* audio = std::get_if<model::AudioClip>(&clip); audio != nullptr && !audio->muted) {
-            clips.push_back(audio);
-        }
-    }
-    return clips;
-}
 
 void registerKeyActions(Registry& registry, ProjectController& controller, Nav& nav) {
     registry.addAction(

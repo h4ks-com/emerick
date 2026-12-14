@@ -1,3 +1,4 @@
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cstddef>
@@ -71,4 +72,40 @@ TEST_CASE("midi detectTempo reads the tempo a part was played at") {
     CHECK(std::abs(byClip.at("bpm").get<double>() - 90) < 1);
     CHECK(std::abs(byClip.at("firstBeatSec").get<double>()) < 0.01);
     CHECK(byTrack.at("bpm") == byClip.at("bpm"));
+}
+
+TEST_CASE("midi detectTempo reads a part played up to 20 ms off the beat with a usable confidence") {
+    constexpr std::array<int, 24> kOffsetTicks{0,  31, -27, 12, -38, 22, -9,  38, -18, 5,  -33, 27,
+                                               -4, 15, -24, 36, -12, 9,  -36, 19, -2,  33, -30, 24};
+    ProjectRig rig;
+    const std::string track = rig.run("track.addMidi", {{"name", "Keys"}}).at("id");
+    const std::string clip = rig.run("midi.addClip", {{"track", track}, {"at", 0}, {"length", 32000}}).at("id");
+    for (std::size_t beat = 0; beat < kOffsetTicks.size(); ++beat) {
+        rig.run("midi.addNote", {{"clip", clip},
+                                 {"pitch", 60},
+                                 {"start", 100 + (1280 * static_cast<int>(beat)) + kOffsetTicks.at(beat)},
+                                 {"length", 240}});
+    }
+
+    const Json result = rig.run("midi.detectTempo", {{"clip", clip}});
+
+    CHECK(std::abs(result.at("bpm").get<double>() - 90) < 1);
+    CHECK(result.at("confidence").get<double>() > 0.5);
+    CHECK(std::abs(result.at("firstBeatSec").get<double>() - (100 * 0.5 / 960)) < 0.03);
+}
+
+TEST_CASE("audio detectTempo reads a warped clip at the tempo its warp plays") {
+    ProjectRig rig;
+    const std::string track = rig.run("track.addAudio", {{"name", "Drums"}}).at("id");
+    writeWav(rig.path("clicks.wav"), {clickTrack(100, 12)}, kRate);
+    const std::string clip =
+        rig.run("clip.import", {{"track", track}, {"path", rig.path("clicks.wav").string()}, {"at", 0}}).at("id");
+    rig.run("clip.setStretchMode", {{"clip", clip}, {"mode", "poly"}});
+    rig.run("clip.setWarpMarkers",
+            {{"clip", clip},
+             {"markers", Json::array({Json{{"srcSec", 0.0}, {"tick", 0}}, Json{{"srcSec", 12.0}, {"tick", 19200}}})}});
+
+    const Json result = rig.run("audio.detectTempo", {{"clip", clip}});
+
+    CHECK(std::abs(result.at("bpm").get<double>() - 120) < 1);
 }

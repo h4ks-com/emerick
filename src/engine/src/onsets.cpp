@@ -200,8 +200,10 @@ std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, con
     return onsets;
 }
 
-OnsetStrength onsetStrength(const Channels& channels, double sampleRate) {
-    return {.values = spectralFlux(monoMix(channels), {}), .rate = sampleRate / static_cast<double>(kHop)};
+OnsetStrength onsetStrength(const Channels& channels, double sampleRate, double startSeconds) {
+    return {.values = spectralFlux(monoMix(channels), {}),
+            .valuesPerSecond = sampleRate / static_cast<double>(kHop),
+            .startSeconds = startSeconds};
 }
 
 StretchMode recommendMode(const std::vector<Onset>& onsets, double seconds) {

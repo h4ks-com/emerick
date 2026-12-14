@@ -3,7 +3,9 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +15,7 @@
 #include "emerick/app/note_edit.hpp"
 #include "emerick/app/path_access.hpp"
 #include "emerick/app/project_actions.hpp"
+#include "emerick/app/warp_renders.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/onsets.hpp"
 #include "emerick/engine/tempo_detection.hpp"
@@ -24,9 +27,7 @@ namespace emerick::app {
 namespace {
 
 constexpr double kBpmStep = 0.1;
-constexpr double kConfidenceStep = 0.001;
 constexpr double kSecondsStep = 0.001;
-constexpr double kMidiStrengthRate = 200;
 constexpr double kMaxVelocity = 127;
 
 std::string relationName(engine::TempoRelation relation) {
@@ -43,7 +44,7 @@ std::string relationName(engine::TempoRelation relation) {
     std::unreachable();
 }
 
-Json tempoJson(const engine::TempoEstimate& estimate, double startSeconds) {
+Json tempoJson(const engine::TempoEstimate& estimate) {
     if (estimate.candidates.empty()) {
         throw AppError("no steady beat to read a tempo from");
     }
@@ -66,7 +67,7 @@ Json tempoJson(const engine::TempoEstimate& estimate, double startSeconds) {
                 {"candidates", candidates},
                 {"message", message}};
     if (estimate.firstBeatSeconds) {
-        result["firstBeatSec"] = rounded(startSeconds + *estimate.firstBeatSeconds, kSecondsStep);
+        result["firstBeatSec"] = rounded(*estimate.firstBeatSeconds, kSecondsStep);
     }
     return result;
 }
@@ -76,34 +77,36 @@ struct TimelineAudio {
     double firstClipSeconds = 0;
 };
 
-// The clips mixed to mono where they play on the timeline, from its start.
-TimelineAudio timelineAudio(const std::vector<const model::AudioClip*>& clips, const core::TempoMap& tempo,
-                            const std::filesystem::path& folder) {
-    if (clips.empty()) {
+TimelineAudio timelineAudio(ProjectController& controller, const TrackAudioClips& target) {
+    if (target.clips.empty()) {
         throw AppError("the track has no unmuted audio clips");
     }
+    for (const RenderWait& wait : controller.registry().renderWaits()) {
+        wait(controller.project().document(), {target.track});
+    }
+    const core::TempoMap& tempo = controller.project().document().tempo;
     std::vector<float> mono;
     double rate = 0;
-    for (const model::AudioClip* clip : clips) {
-        const AudioData file = readAudio(audioClipPath(*clip, folder));
+    for (const model::AudioClip* clip : target.clips) {
+        const std::optional<std::filesystem::path> render =
+            controller.warpRenders().renderedFile(*clip, controller.folder());
+        const AudioData file = readAudio(render.value_or(audioClipPath(*clip, controller.folder())));
         if (rate != 0 && file.sampleRate != rate) {
             throw AppError("the clips' files have different sample rates");
         }
         rate = file.sampleRate;
-        const std::vector<float> source = engine::monoMix(file.channels);
+        const std::vector<float> played =
+            engine::monoMix(sourceSpan(file, render ? 0 : clip->sourceOffset, model::clipFrames(*clip, tempo, rate)));
         const auto at = static_cast<std::size_t>(tempo.ticksToFrames(clip->start, rate));
-        const std::size_t first = std::min(static_cast<std::size_t>(clip->sourceOffset), source.size());
-        const std::size_t last =
-            std::min(first + static_cast<std::size_t>(model::clipFrames(*clip, tempo, rate)), source.size());
-        mono.resize(std::max(mono.size(), at + last - first), 0.0F);
-        const auto into = mono.begin() + static_cast<std::ptrdiff_t>(at);
-        std::transform(source.begin() + static_cast<std::ptrdiff_t>(first),
-                       source.begin() + static_cast<std::ptrdiff_t>(last), into, into, std::plus{});
+        mono.resize(std::max(mono.size(), at + played.size()), 0.0F);
+        const std::span<float> into = std::span(mono).subspan(at);
+        std::ranges::transform(played, into, into.begin(), std::plus{});
     }
-    return {.audio = {.channels = {std::move(mono)}, .sampleRate = rate},
-            .firstClipSeconds = std::ranges::min(clips | std::views::transform([&](const model::AudioClip* clip) {
-                                                     return tempo.ticksToSeconds(clip->start);
-                                                 }))};
+    return {
+        .audio = {.channels = {std::move(mono)}, .sampleRate = rate},
+        .firstClipSeconds = std::ranges::min(target.clips | std::views::transform([&](const model::AudioClip* clip) {
+                                                 return tempo.ticksToSeconds(clip->start);
+                                             }))};
 }
 
 Json audioTempo(ProjectController& controller, const Registry& registry, const Json& params) {
@@ -113,16 +116,15 @@ Json audioTempo(ProjectController& controller, const Registry& registry, const J
     if (params.contains("path")) {
         audio = readAudio(registry.checkedPath(param<std::string>(params, "path"), PathAccess::Read));
     } else {
-        TimelineAudio timeline = timelineAudio(targetAudioClips(project, params, "midi.detectTempo"),
-                                               project.document().tempo, controller.folder());
+        TimelineAudio timeline = timelineAudio(controller, targetAudioClips(project, params, "midi.detectTempo"));
         audio = std::move(timeline.audio);
         if (!params.contains("from")) {
             sectionParams["from"] = timeline.firstClipSeconds;
         }
     }
     const AudioSection section = audioSection(audio, sectionParams);
-    const engine::OnsetStrength strength = engine::onsetStrength(section.audio.channels, section.audio.sampleRate);
-    Json result = tempoJson(engine::estimateTempo(strength.values, strength.rate), section.from);
+    Json result = tempoJson(
+        engine::estimateTempo(engine::onsetStrength(section.audio.channels, section.audio.sampleRate, section.from)));
     if (optionalParam<bool>(params, "apply").value_or(false)) {
         project.setTempo(tempoFromParams({{"bpm", result.at("bpm")}}, project.document().tempo));
         result["message"] = result.at("message").get<std::string>() + ", set as the project tempo";
@@ -131,31 +133,18 @@ Json audioTempo(ProjectController& controller, const Registry& registry, const J
 }
 
 Json midiTempo(const ProjectController& controller, const Nav& nav, const Json& params) {
-    const model::Project& project = controller.project();
-    const std::vector<const model::MidiClip*> clips =
-        params.contains("track") ? unmutedMidiClips(project, params)
-                                 : std::vector{&midiClipOf(controller, targetClip(controller, nav, params))};
-    const core::TempoMap& tempo = project.document().tempo;
-    std::vector<std::pair<double, double>> hits;
-    for (const model::MidiClip* clip : clips) {
+    const core::TempoMap& tempo = controller.project().document().tempo;
+    std::vector<engine::Hit> hits;
+    for (const model::MidiClip* clip : targetMidiClips(controller, nav, params)) {
         for (const model::Note& note : model::unrolled(*clip).notes) {
-            hits.emplace_back(tempo.ticksToSeconds(clip->start + note.start), note.velocity / kMaxVelocity);
+            hits.push_back(
+                {.seconds = tempo.ticksToSeconds(clip->start + note.start), .weight = note.velocity / kMaxVelocity});
         }
     }
     if (hits.empty()) {
         throw AppError("no notes to read a tempo from");
     }
-    const double start = std::ranges::min(hits | std::views::keys);
-    std::vector<double> strength;
-    for (const auto& [seconds, weight] : hits) {
-        const double at = (seconds - start) * kMidiStrengthRate;
-        const auto below = static_cast<std::size_t>(at);
-        const double fraction = at - static_cast<double>(below);
-        strength.resize(std::max(strength.size(), below + 2), 0.0);
-        strength[below] += weight * (1 - fraction);
-        strength[below + 1] += weight * fraction;
-    }
-    return tempoJson(engine::estimateTempo(strength, kMidiStrengthRate), start);
+    return tempoJson(engine::estimateTempo(engine::strengthFromHits(hits)));
 }
 
 }  // namespace
@@ -164,14 +153,16 @@ void registerTempoActions(Registry& registry, ProjectController& controller, Nav
     registry.addAction(
         {.id = "audio.detectTempo",
          .title = "Detect tempo of audio",
-         .description =
-             "Reads the tempo of a WAV or AIFF file, of an audio clip, or of the unmuted audio clips of a track, "
-             "optionally from and to in seconds of the file or the timeline, from the autocorrelation of its onset "
-             "strength from 40 to 240 BPM. Returns bpm, confidence from 0 to 1, firstBeatSec (the beat nearest the "
-             "first strong onset, in seconds of the file or the timeline) and up to five candidates ranked by "
-             "confidence weighted toward 120 BPM, each with a relation to the best: best, half, double or other. "
-             "The best tempo's half and double are always listed when in range, since slow songs read as either. "
-             "With apply true it also sets the project tempo to bpm.",
+         .description = std::format(
+             "Reads the tempo of a WAV or AIFF file, of an audio clip, or of the unmuted audio clips of a track as "
+             "their warp plays them, optionally from and to in seconds of the file or the timeline, from the "
+             "autocorrelation of its onset strength from {:g} to {:g} BPM. Returns bpm, confidence from 0 to 1, "
+             "firstBeatSec (the beat nearest the first strong onset, in seconds of the file or the timeline) and up "
+             "to five candidates ranked by confidence weighted toward {:g} BPM, each with a relation to the best: "
+             "best, half, double or other. The best tempo's half and double are listed whenever the audio is long "
+             "enough to measure them, since slow songs read as either. With apply true it also sets the project "
+             "tempo to bpm.",
+             engine::kMinDetectedBpm, engine::kMaxDetectedBpm, engine::kTempoPriorBpm),
          .aliases = {"find tempo", "what tempo", "bpm finder"},
          .keywords = {"beat", "bpm", "onset"},
          .category = "Analyze",

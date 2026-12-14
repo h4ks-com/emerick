@@ -130,9 +130,9 @@ struct Action {
     // A UI activation asks this question first and runs the action with confirm: true.
     std::string confirm = {};
     std::function<std::vector<MenuChoice>()> submenu = {};
-    // The choices a UI activation without params offers in a picker, each an {id, name, params} entry whose params run
-    // the action. A run without the params those entries set is an error that lists the entries.
-    std::function<Json()> picker = {};
+    // The params the submenu's choices set. An action with these needs one of its choices, so a UI activation without
+    // any of them opens a picker of the choices, and a run without any of them is an error that lists the choices.
+    std::vector<std::string> pickedParams = {};
     // The id of the submenu choice the target of these params has now, which its menu marks.
     std::function<std::string(const Json& params)> current = {};
     // A command that turns something on or off, which its menu marks while it is on.

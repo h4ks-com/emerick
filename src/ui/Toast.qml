@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Emerick.App
 
-// A short message at the bottom of the window that goes away on its own.
 Popup {
     id: toast
     objectName: "toast"

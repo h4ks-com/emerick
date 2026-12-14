@@ -311,3 +311,13 @@ TEST_CASE("setting the output of all tracks needs a device, and moves audio trac
     }
     CHECK(route(rig, keys, &model::Track::audioOut).at("device") == "");
 }
+
+TEST_CASE("a route action run with only its track fails and lists the ports instead of editing the track") {
+    ProjectRig rig;
+    const std::string keys = rig.run("track.addMidi").at("id");
+    const auto undoBefore = rig.controller->project().undoName();
+
+    CHECK_THROWS_WITH(rig.run("track.setMidiOut", {{"track", keys}, {"selection", true}}),
+                      Catch::Matchers::ContainsSubstring(kMidiPort));
+    CHECK(rig.controller->project().undoName() == undoBefore);
+}

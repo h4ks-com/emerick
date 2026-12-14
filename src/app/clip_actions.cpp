@@ -252,8 +252,6 @@ Json moveClips(const Registry& registry, ProjectController& controller, const Na
     return ids.size() == 1 ? clipResult(controller, id) : clipResults(controller, ids);
 }
 
-// Trims the clip as asked; with selection, the other selected clips get the same shift of the left edge and of the
-// content end.
 Json resizeClips(ProjectController& controller, const Nav& nav, const core::TempoMap& tempo, const Json& params) {
     const auto id = clipParam(controller.project(), params);
     const auto start = optionalPosition(params, "start", tempo);

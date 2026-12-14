@@ -2,8 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Emerick.App
 
-// Asks for the value an action needs, with the same search-as-you-type list the settings use, and runs the action with
-// the picked entry's params.
 Popup {
     id: picker
     objectName: "picker"

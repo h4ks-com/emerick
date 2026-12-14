@@ -157,32 +157,31 @@ model::AudioRoute newTrackRoute(const Registry& registry, ProjectController& con
     }
 }
 
-// The tracks that have this direction's audio route: inputs belong to audio tracks, outputs to every track that plays
-// audio.
 bool hasAudioRoute(const Registry& registry, const model::Track& track, Direction direction) {
     const TrackType* type = registry.trackType(track.kind);
     return type != nullptr && (direction == Direction::input ? type->routes.audio : playsAudio(type->routes, track));
 }
 
-std::string deviceName(const Json& choices, const std::string& id) {
-    const auto found =
-        std::ranges::find(choices, id, [](const Json& choice) { return choice.at("id").get<std::string>(); });
-    return found == choices.end() ? id : found->at("name").get<std::string>();
+Json routeEntries(const ProjectController& controller, const char* key) {
+    return routeDevices(devicesState(controller)).at(key);
 }
 
-std::string deviceList(const Json& choices) {
-    return choices | std::views::transform([](const Json& choice) {
-               return choice.at("id").get<std::string>() + " (" + choice.at("name").get<std::string>() + ")";
+std::vector<MenuChoice> routeChoices(const ProjectController& controller, const char* key) {
+    return routeEntries(controller, key) | std::views::transform([](const Json& entry) {
+               return MenuChoice{
+                   .id = entry.at("id"), .title = entry.at("name").get<std::string>(), .params = entry.at("params")};
            }) |
-           std::views::join_with(std::string{", "}) | std::ranges::to<std::string>();
+           std::ranges::to<std::vector>();
+}
+
+std::string deviceName(const std::vector<MenuChoice>& choices, const std::string& id) {
+    const auto found = std::ranges::find(choices, id, &MenuChoice::id);
+    return found == choices.end() ? id : found->title;
 }
 
 void registerAudioDefault(Registry& registry, ProjectController& controller, const AudioDefault& entry) {
     const Direction direction = entry.direction;
     const char* devicesKey = direction == Direction::input ? "audioIn" : "audioOut";
-    const auto deviceChoices = [&controller, devicesKey] {
-        return routeDevices(devicesState(controller)).at(devicesKey);
-    };
     registry.addSetting(
         {.id = entry.setting,
          .title = entry.settingTitle,
@@ -191,7 +190,7 @@ void registerAudioDefault(Registry& registry, ProjectController& controller, con
          .type = SettingType::AudioRoute,
          .hint =
              direction == Direction::input ? "Input new audio tracks record from" : "Output new audio tracks play to",
-         .suggestions = deviceChoices,
+         .suggestions = [&controller, devicesKey] { return routeEntries(controller, devicesKey); },
          .location = "settings.audio",
          .fallback = [&controller, direction] { return routeJson(defaultAudioRoute(controller, direction)); },
          .merge =
@@ -213,10 +212,7 @@ void registerAudioDefault(Registry& registry, ProjectController& controller, con
          .schema = {{"required", {"device"}},
                     {"properties", {{"device", {{"type", "string"}}}, {"channels", {{"type", "array"}}}}}},
          .run =
-             [&registry, &controller, entry, deviceChoices](const Json& params) {
-                 if (!params.contains("device")) {
-                     throw AppError("pass the device to use, one of: " + deviceList(deviceChoices()));
-                 }
+             [&registry, &controller, entry, devicesKey](const Json& params) {
                  const auto route = mergeAudioRoute(controller, {}, params, entry.direction);
                  const auto ids = controller.project().document().tracks |
                                   std::views::filter([&](const model::Track& track) {
@@ -234,11 +230,13 @@ void registerAudioDefault(Registry& registry, ProjectController& controller, con
                      {"tracks", ids | std::views::transform(&model::TrackId::value) | std::ranges::to<std::vector>()},
                      {"message",
                       std::string{entry.direction == Direction::input ? "Input" : "Output"} + " set to " +
-                          (route.deviceId.empty() ? "no device" : deviceName(deviceChoices(), route.deviceId)) +
+                          (route.deviceId.empty() ? "no device"
+                                                  : deviceName(routeChoices(controller, devicesKey), route.deviceId)) +
                           " on " + std::to_string(ids.size()) + (ids.size() == 1 ? " track" : " tracks")}};
              },
          .menus = {kTrackContextMenu, kLaneContextMenu},
-         .picker = deviceChoices,
+         .submenu = [&controller, devicesKey] { return routeChoices(controller, devicesKey); },
+         .pickedParams = {"device"},
          .display = ResultDisplay::toast});
 }
 
@@ -390,9 +388,6 @@ void registerRouteActions(Registry& registry, ProjectController& controller, con
     const auto addAudioRoute = [&](const char* actionId, const char* title, Direction direction,
                                    model::AudioRoute model::Track::* field) {
         const char* devicesKey = direction == Direction::input ? "audioIn" : "audioOut";
-        const auto deviceChoices = [&controller, devicesKey] {
-            return routeDevices(devicesState(controller)).at(devicesKey);
-        };
         registry.addAction(
             {.id = actionId,
              .title = title,
@@ -405,18 +400,15 @@ void registerRouteActions(Registry& registry, ProjectController& controller, con
                           {"channels", {{"type", "array"}}},
                           {"selection", {{"type", "boolean"}}}}}},
              .run =
-                 [&controller, &nav, title, direction, field, deviceChoices](const Json& params) {
-                     if (!params.contains("device") && !params.contains("channels")) {
-                         throw AppError("pass the device or the channels to use, devices: " +
-                                        deviceList(deviceChoices()));
-                     }
+                 [&controller, &nav, title, direction, field](const Json& params) {
                      return editTargets(controller, nav, params, title, [&](const model::TrackId& id) {
                          const auto route =
                              mergeAudioRoute(controller, controller.project().track(id)->*field, params, direction);
                          editTrack(controller, id, title, [&](model::Track& track) { track.*field = route; });
                      });
                  },
-             .picker = deviceChoices});
+             .submenu = [&controller, devicesKey] { return routeChoices(controller, devicesKey); },
+             .pickedParams = {"device", "channels"}});
     };
     addAudioRoute("track.setAudioIn", "Set track audio input", Direction::input, &model::Track::audioIn);
     addAudioRoute("track.setAudioOut", "Set track audio output", Direction::output, &model::Track::audioOut);
@@ -427,40 +419,34 @@ void registerRouteActions(Registry& registry, ProjectController& controller, con
     const auto addMidiRoute = [&](const char* actionId, const char* title, Direction direction,
                                   model::MidiRoute model::Track::* field) {
         const char* portsKey = direction == Direction::input ? "midiIn" : "midiOut";
-        const auto portChoices = [&controller, portsKey] {
-            return routeDevices(devicesState(controller)).at(portsKey);
-        };
-        registry.addAction(
-            {.id = actionId,
-             .title = title,
-             .aliases = {direction == Direction::input ? "midi input" : "midi output"},
-             .category = "Tracks / Routing",
-             .schema = {{"required", {"track"}},
-                        {"properties",
-                         {{"track", {{"type", "string"}}},
-                          {"port", {{"type", "string"}}},
-                          {"sourceTrack", {{"type", "string"}}},
-                          {"channel", {{"type", "integer"}}},
-                          {"thru", {{"type", "boolean"}}},
-                          {"sysex", {{"type", "boolean"}}},
-                          {"selection", {{"type", "boolean"}}}}}},
-             .run =
-                 [&registry, &controller, &nav, title, direction, field, portChoices](const Json& params) {
-                     if (params.size() == (params.contains("track") ? 1U : 0U)) {
-                         throw AppError("pass the port to use, ports: " + deviceList(portChoices()));
-                     }
-                     return editTargets(controller, nav, params, title, [&](const model::TrackId& id) {
-                         const auto route =
-                             mergeMidiRoute(controller, controller.project().track(id)->*field, params, direction, id);
-                         editTrack(controller, id, title, [&](model::Track& track) {
-                             track.*field = route;
-                             if (direction == Direction::input) {
-                                 applyDeviceProfile(registry, track);
-                             }
-                         });
-                     });
-                 },
-             .picker = portChoices});
+        registry.addAction({.id = actionId,
+                            .title = title,
+                            .aliases = {direction == Direction::input ? "midi input" : "midi output"},
+                            .category = "Tracks / Routing",
+                            .schema = {{"required", {"track"}},
+                                       {"properties",
+                                        {{"track", {{"type", "string"}}},
+                                         {"port", {{"type", "string"}}},
+                                         {"sourceTrack", {{"type", "string"}}},
+                                         {"channel", {{"type", "integer"}}},
+                                         {"thru", {{"type", "boolean"}}},
+                                         {"sysex", {{"type", "boolean"}}},
+                                         {"selection", {{"type", "boolean"}}}}}},
+                            .run =
+                                [&registry, &controller, &nav, title, direction, field](const Json& params) {
+                                    return editTargets(controller, nav, params, title, [&](const model::TrackId& id) {
+                                        const auto route = mergeMidiRoute(
+                                            controller, controller.project().track(id)->*field, params, direction, id);
+                                        editTrack(controller, id, title, [&](model::Track& track) {
+                                            track.*field = route;
+                                            if (direction == Direction::input) {
+                                                applyDeviceProfile(registry, track);
+                                            }
+                                        });
+                                    });
+                                },
+                            .submenu = [&controller, portsKey] { return routeChoices(controller, portsKey); },
+                            .pickedParams = {"port", "sourceTrack", "channel", "thru", "sysex"}});
     };
     addMidiRoute("track.setMidiIn", "Set track MIDI input", Direction::input, &model::Track::midiIn);
     addMidiRoute("track.setMidiOut", "Set track MIDI output", Direction::output, &model::Track::midiOut);

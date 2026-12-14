@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "emerick/app/params.hpp"
+#include "emerick/core/join.hpp"
 
 namespace emerick::app {
 
@@ -255,6 +256,10 @@ QVariantList menuChoices(const std::vector<MenuChoice>& choices) {
 
 QVariantList menuChoices(const Action& action) { return menuChoices(action.submenu()); }
 
+bool lacksPickedParam(const Action& action, auto&& has) {
+    return !action.pickedParams.empty() && std::ranges::none_of(action.pickedParams, has);
+}
+
 }  // namespace
 
 Registry::Registry(const QString& settingsPath, QObject* parent)
@@ -409,6 +414,12 @@ Json Registry::run(const std::string& id, const Json& params, ActionSource sourc
         throw AppError("action " + id + " needs a window, and this run is headless");
     }
     const Json given = params.is_null() ? Json::object() : params;
+    if (lacksPickedParam(*found, [&](const std::string& key) { return given.contains(key); })) {
+        const auto titles = found->submenu() | std::views::transform([](const MenuChoice& choice) {
+                                return choice.id + " (" + choice.title + ")";
+                            });
+        throw AppError("pass " + core::join(found->pickedParams, " or ") + ", one of: " + core::join(titles, ", "));
+    }
     checkSecretParams(*found, given);
     const RequestOrigin origin{origin_, source};
     const bool logged = runDepth_ == 0 && !found->quiet;
@@ -726,8 +737,8 @@ QVariantList Registry::palette(const QString& query) const {
     QVariantList result;
     for (const SearchHit& hit : search(query.toStdString())) {
         const Action* entry = action(hit.id);
-        // A submenu action needs one of its choices, which only a menu offers.
-        if (entry != nullptr && (entry->submenu || !isShown(*entry))) {
+        // A submenu action needs one of its choices, which only a menu or its own picker offers.
+        if (entry != nullptr && ((entry->submenu && entry->pickedParams.empty()) || !isShown(*entry))) {
             continue;
         }
         result.append(QVariantMap{{"id", qs(hit.id)},
@@ -813,8 +824,14 @@ void Registry::activate(const QString& id, const QVariantMap& params) {
                                   {"params", params}});
         return;
     }
-    if (found != nullptr && found->picker && params.isEmpty()) {
-        emit pickerRequested({{"id", id}, {"title", qs(found->title)}, {"entries", toVariant(found->picker())}});
+    if (found != nullptr &&
+        lacksPickedParam(*found, [&](const std::string& key) { return params.contains(qs(key)); })) {
+        QVariantList entries;
+        for (const MenuChoice& choice : found->submenu()) {
+            entries.append(
+                QVariantMap{{"id", qs(choice.id)}, {"name", qs(choice.title)}, {"params", toVariant(choice.params)}});
+        }
+        emit pickerRequested({{"id", id}, {"title", qs(found->title)}, {"entries", entries}});
         return;
     }
     if (found != nullptr && !found->confirm.empty() && params.isEmpty()) {

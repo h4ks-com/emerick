@@ -360,13 +360,15 @@ TEST_CASE("the default input picker in Settings sets the default and its button 
     MainWindow::settle();
 }
 
-TEST_CASE("Set output for all tracks from the palette opens a device picker, applies the pick and shows a toast") {
+TEST_CASE(
+    "Set output for all tracks opens a device picker, also from a menu that passes the track, applies the pick and "
+    "shows a toast") {
     MainWindow& main = MainWindow::instance();
     const std::string vox = main.rig.run("track.addAudio").at("id");
     const std::string bus = main.rig.run("track.addBus").at("id");
     main.rig.run("track.setAudioOut", {{"track", vox}, {"device", "interface"}});
 
-    main.rig.registry.activate("track.setAllAudioOut");
+    main.rig.registry.activate("track.setAllAudioOut", {{"track", qid(vox)}, {"selection", true}});
     REQUIRE(processUntil([&] { return main.item("picker.choice:search") != nullptr; }));
     CHECK(trackOf(main, vox).audioOut.deviceId == "interface");
     typeText(main, "motu");

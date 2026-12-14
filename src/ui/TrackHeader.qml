@@ -293,8 +293,7 @@ Rectangle {
                                                 .map(param => ({id: param.id, title: param.title,
                                                                 params: {param: param.id, add: true}}))
                 visible: choices.length > 0
-                text: "+"
-                padding: 0
+                iconName: "plus"
                 implicitWidth: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
                 ToolTip.text: "Add automation lane"

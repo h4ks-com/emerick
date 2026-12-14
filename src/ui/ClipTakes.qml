@@ -71,5 +71,11 @@ Item {
             title: Registry.actionInfo("take.keep").title
             params: ({group: badge.clip.takeGroup, take: badge.clip.id})
         }
+        ActionMenuItem {
+            objectName: "take.delete:" + badge.clip.id
+            actionId: "take.delete"
+            title: Registry.actionInfo("take.delete").title
+            params: ({group: badge.clip.takeGroup, take: badge.clip.id})
+        }
     }
 }

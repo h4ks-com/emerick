@@ -22,6 +22,9 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string>
 
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Emerick records audio from your interfaces and microphones.</string>
+
 	<key>NSHumanReadableCopyright</key>
 	<string>${MACOSX_BUNDLE_COPYRIGHT}</string>
 

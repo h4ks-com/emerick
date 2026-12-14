@@ -17,7 +17,8 @@
             "binaryDir": "${sourceDir}/build/release",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-                "EMERICK_BUILD_TESTS": "OFF"
+                "EMERICK_BUILD_TESTS": "OFF",
+                "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0"
             }
         }
     ],

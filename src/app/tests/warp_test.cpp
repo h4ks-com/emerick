@@ -60,6 +60,12 @@ struct WarpRig {
     }
 
     [[nodiscard]] Json clipState() const { return clipResult(*rig.controller, emerick::model::ClipId{clip}); }
+    [[nodiscard]] std::filesystem::path playedFile() const {
+        const auto& tracks = rig.controller->engineTracks().tracks;
+        const auto found = tracks.find(track);
+        return found == tracks.end() ? std::filesystem::path{} : found->second.converted.audioClips.front().path;
+    }
+    [[nodiscard]] bool playsRender() const { return playedFile().parent_path().filename() == "warp"; }
     [[nodiscard]] const emerick::model::AudioClip& audioClip() const {
         return std::get<emerick::model::AudioClip>(
             *rig.controller->project().findClip(emerick::model::ClipId{clip})->clip);
@@ -224,6 +230,87 @@ TEST_CASE("a failed warp render fails the export naming the clip, shows on its t
     warp.rig.run("track.rename", {{"track", warp.track}, {"name", "Lead"}});
     warp.rig.run("export.mix", {{"path", mix.string()}});
     CHECK_FALSE(projectState(*warp.rig.controller).contains("warpErrors"));
+}
+
+TEST_CASE("a warp render the cache cannot hold fails once and stays failed until the clip changes") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    const std::filesystem::path cache = warp.rig.controller->folder() / "cache" / "warp";
+    std::filesystem::create_directories(cache);
+    std::filesystem::permissions(cache, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    CHECK_THROWS_WITH(warp.rig.run("export.mix", {{"path", warp.rig.path("mix.wav").string()}}),
+                      Catch::Matchers::ContainsSubstring("cannot write"));
+    int rendered = 0;
+    int failed = 0;
+    QObject::connect(&warp.rig.controller->warpRenders(), &WarpRenders::rendered, [&] { ++rendered; });
+    QObject::connect(&warp.rig.controller->warpRenders(), &WarpRenders::failed, [&] { ++failed; });
+    processEventsUntil([] { return false; }, std::chrono::milliseconds{500});
+    CHECK(rendered == 0);
+    CHECK(failed <= 1);
+    CHECK(projectState(*warp.rig.controller).at("warpErrors").size() == 1);
+
+    std::filesystem::permissions(cache, std::filesystem::perms::owner_all);
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1920)}});
+    warp.rig.run("export.mix", {{"path", warp.rig.path("mix.wav").string()}});
+    CHECK_FALSE(projectState(*warp.rig.controller).contains("warpErrors"));
+}
+
+TEST_CASE("a warped clip plays its cached render after a move, an undo and a reopen") {
+    WarpRig warp({0.5, 1.0});
+    const auto waitForRender = [&] { return processEventsUntil([&] { return warp.playsRender(); }, kRenderWait); };
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    REQUIRE(waitForRender());
+    const std::filesystem::path first = warp.playedFile();
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 2000)}});
+    REQUIRE(processEventsUntil([&] { return warp.playsRender() && warp.playedFile() != first; }, kRenderWait));
+
+    warp.rig.run("project.undo");
+    CHECK(processEventsUntil([&] { return warp.playedFile() == first; }, kRenderWait));
+    warp.rig.run("clip.move", {{"clip", warp.clip}, {"start", 1920}});
+    CHECK(processEventsUntil([&] { return warp.playedFile() == first; }, kRenderWait));
+
+    warp.rig.run("project.saveAs", {{"path", warp.rig.path("Cached").string()}});
+    warp.rig.run("project.new");
+    warp.rig.run("project.open", {{"path", warp.rig.path("Cached.erk").string()}});
+    CHECK(waitForRender());
+}
+
+TEST_CASE("an export and a compare wait only for the warped clips they play") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    const std::string broken = warp.rig.run("track.addAudio", {{"name", "Broken"}}).at("id");
+    writeWav(warp.rig.path("broken.wav"), {plucks({0.5, 1.0}, 3.0)}, kRate);
+    const std::string brokenClip =
+        warp.rig.run("clip.import", {{"track", broken}, {"path", warp.rig.path("broken.wav").string()}, {"at", 0}})
+            .at("id");
+    const auto& brokenAudio = std::get<emerick::model::AudioClip>(
+        *warp.rig.controller->project().findClip(emerick::model::ClipId{brokenClip})->clip);
+    std::ofstream(audioClipPath(brokenAudio, warp.rig.controller->folder()), std::ios::trunc) << "not audio";
+    warp.rig.run("clip.setStretchMode", {{"clip", brokenClip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", brokenClip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+
+    CHECK_NOTHROW(warp.rig.run("audio.compare", {{"clip", warp.clip}, {"grid", kSixteenth}}));
+    CHECK_NOTHROW(warp.rig.run("export.stems", {{"folder", warp.rig.path("stems").string()}, {"tracks", {"Guitar"}}}));
+    CHECK_THROWS_WITH(warp.rig.run("export.stems", {{"folder", warp.rig.path("all").string()}}),
+                      Catch::Matchers::ContainsSubstring("cannot warp clip"));
+}
+
+TEST_CASE("a clip file rewritten at the same size renders again") {
+    WarpRig warp({0.5, 1.0});
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    REQUIRE(processEventsUntil([&] { return warp.playsRender(); }, kRenderWait));
+    const std::filesystem::path first = warp.playedFile();
+
+    const std::filesystem::path file = audioClipPath(warp.audioClip(), warp.rig.controller->folder());
+    const auto size = std::filesystem::file_size(file);
+    const auto written = std::filesystem::last_write_time(file);
+    writeWav(file, {plucks({0.25, 1.25}, 3.0)}, kRate);
+    std::filesystem::last_write_time(file, written + std::chrono::seconds{2});
+    REQUIRE(std::filesystem::file_size(file) == size);
+    warp.rig.run("track.rename", {{"track", warp.track}, {"name", "Lead"}});
+    CHECK(processEventsUntil([&] { return warp.playsRender() && warp.playedFile() != first; }, kRenderWait));
 }
 
 TEST_CASE("a moved project keeps its warp renders, and a save deletes the renders no clip plays") {

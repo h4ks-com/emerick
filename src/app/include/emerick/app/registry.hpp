@@ -311,9 +311,9 @@ struct Revealed {
 using DocumentWarnings = std::function<std::vector<engine::SessionError>(const model::Document&)>;
 // The tracks whose instruments still load their sounds, such as Expansion Voices reading its voice packs.
 using LoadingTracks = std::function<std::vector<model::TrackId>(const model::Document&)>;
-// Returns once a track type has what an offline render plays, such as the sung phrases of a vocal track, or throws
-// AppError naming the fix.
-using RenderWait = std::function<void(const model::Document&)>;
+// Returns once a track type has what an offline render of the tracks plays, such as the sung phrases of a vocal
+// track, or throws AppError naming the fix.
+using RenderWait = std::function<void(const model::Document&, const std::vector<model::TrackId>& tracks)>;
 
 class Registry : public QObject {
     Q_OBJECT

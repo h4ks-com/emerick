@@ -141,7 +141,7 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
     connect(this, &ProjectController::transportChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::gameParamsChanged);
-    connect(&warpRenders_, &WarpRenders::rendered, this, &ProjectController::updateTrackErrors);
+    connect(&warpRenders_, &WarpRenders::failed, this, &ProjectController::updateTrackErrors);
     connect(&onsets_, &OnsetCache::analyzed, this, [this] {
         ++onsetsRevision_;
         emit onsetsAnalyzed();
@@ -755,6 +755,7 @@ void ProjectController::setTap(const std::string& owner, std::shared_ptr<engine:
 
 void ProjectController::publish() {
     instruments_.sync(project_.document());
+    warpRenders_.sync(project_.document(), folder_, sampleRate(), onsets_);
     engine::Session session = toSession(project_.document(), registry_, folder_, engineTracks_,
                                         [this](const model::GameParam& param) { return gameValue(param); });
     instruments_.attach(session, project_.document());

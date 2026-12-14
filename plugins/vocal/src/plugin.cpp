@@ -371,7 +371,9 @@ std::unique_ptr<Renders> registerWith(app::Registry& registry, app::ProjectContr
                std::views::filter([&](const model::Track& track) { return isVocal(track) && owned.rendering(track); }) |
                std::views::transform(&model::Track::id) | std::ranges::to<std::vector>();
     });
-    registry.addRenderWait([&owned, &controller](const model::Document&) { waitForRenders(owned, controller); });
+    registry.addRenderWait([&owned, &controller](const model::Document&, const std::vector<model::TrackId>&) {
+        waitForRenders(owned, controller);
+    });
     const Json trackSchema{{"type", "string"}};
     registry.addAction(
         {.id = "vocal.add",

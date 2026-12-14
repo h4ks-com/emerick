@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -28,13 +29,12 @@ std::filesystem::path renderPath(const std::filesystem::path& folder, const std:
     return warpFolder(folder) / (key + ".wav");
 }
 
-// We name a render by the clip's file as the project names it and its size, since a copy of the project changes the
-// folder and on some systems the file times.
+// We name a render by the clip's file as the project names it, so a moved or copied project keeps its renders.
 std::string renderKey(const model::AudioClip& clip, const std::filesystem::path& source, std::size_t frames,
                       engine::StretchMode mode, double sampleRate, const std::vector<core::WarpPoint>& points) {
     const AudioStamp stamp = stampOf(source).value_or(AudioStamp{});
-    std::string text =
-        std::format("{}\n{}\n{}\n{}\n{}", clip.file, stamp.size, frames, engine::stretchModeId(mode), sampleRate);
+    std::string text = std::format("{}\n{}:{}\n{}\n{}\n{}", clip.file, stamp.size, stamp.modified, frames,
+                                   engine::stretchModeId(mode), sampleRate);
     for (const core::WarpPoint& point : points) {
         text += std::format("\n{:.3f} {:.3f}", point.source, point.target);
     }
@@ -101,12 +101,12 @@ void WarpRenders::sync(const model::Document& document, const std::filesystem::p
         plans_ = std::move(plans);
         ready_ = std::move(ready);
         queue_.clear();
-        failed_.clear();
+        std::erase_if(failed_, [&](const auto& failure) { return !jobs.contains(failure.first); });
         if (inFlight_ && !jobs.contains(*inFlight_)) {
             *inFlightCancel_ = true;
         }
         for (auto& [key, job] : jobs) {
-            if (inFlight_ != key || *inFlightCancel_) {
+            if (!failed_.contains(key) && (inFlight_ != key || *inFlightCancel_)) {
                 queue_.insert_or_assign(key, std::move(job));
             }
         }
@@ -124,18 +124,22 @@ std::optional<std::filesystem::path> WarpRenders::renderedFile(const model::Audi
     return renderPath(folder, plan->second.key);
 }
 
-bool WarpRenders::rendering() {
+bool WarpRenders::rendering(const ClipScope& scope) {
     const std::scoped_lock lock(mutex_);
     return std::ranges::any_of(plans_, [&](const auto& entry) {
         const Plan& plan = entry.second;
-        return plan.error.empty() && (plan.key.empty() || (!ready_.contains(plan.key) && !failed_.contains(plan.key)));
+        return (!scope || scope(plan.track, entry.first)) && plan.error.empty() &&
+               (plan.key.empty() || (!ready_.contains(plan.key) && !failed_.contains(plan.key)));
     });
 }
 
-std::vector<engine::SessionError> WarpRenders::errors() {
+std::vector<engine::SessionError> WarpRenders::errors(const ClipScope& scope) {
     const std::scoped_lock lock(mutex_);
     std::vector<engine::SessionError> found;
     for (const auto& [id, plan] : plans_) {
+        if (scope && !scope(plan.track, id)) {
+            continue;
+        }
         const auto failure = failed_.find(plan.key);
         const std::string& error = plan.error.empty() && failure != failed_.end() ? failure->second : plan.error;
         if (!error.empty()) {
@@ -151,6 +155,9 @@ void WarpRenders::prune(const std::filesystem::path& folder) {
     const std::scoped_lock lock(mutex_);
     std::set<std::string> kept;
     for (const auto& [id, plan] : plans_) {
+        if (plan.key.empty() && plan.error.empty()) {
+            return;
+        }
         kept.insert(plan.key);
     }
     if (inFlight_) {
@@ -180,14 +187,17 @@ void WarpRenders::work(const std::stop_token& stop) {
         lock.unlock();
 
         std::optional<std::string> failure;
+        std::filesystem::path part = job.target;
+        part += ".part";
         try {
+            std::filesystem::create_directories(job.target.parent_path());
+            if (!std::ofstream{part}) {
+                throw AppError("cannot write " + part.string());
+            }
             const AudioData audio = readAudio(job.source);
             const engine::Channels rendered =
                 engine::renderWarped(audio.channels, job.points, job.frames, job.mode, job.sampleRate, *job.cancel);
             if (!*job.cancel) {
-                std::filesystem::create_directories(job.target.parent_path());
-                std::filesystem::path part = job.target;
-                part += ".part";
                 writeWav(part, rendered, job.sampleRate);
                 std::filesystem::rename(part, job.target);
             }
@@ -197,15 +207,18 @@ void WarpRenders::work(const std::stop_token& stop) {
             failure = failed.what();
         }
 
+        std::error_code leftover;
+        std::filesystem::remove(part, leftover);
         lock.lock();
         inFlight_.reset();
         inFlightCancel_.reset();
         if (failure) {
             failed_.insert_or_assign(key, *failure);
+            QMetaObject::invokeMethod(this, &WarpRenders::failed, Qt::QueuedConnection);
         } else if (!*job.cancel) {
             ready_.insert(key);
+            QMetaObject::invokeMethod(this, &WarpRenders::rendered, Qt::QueuedConnection);
         }
-        QMetaObject::invokeMethod(this, &WarpRenders::rendered, Qt::QueuedConnection);
     }
 }
 

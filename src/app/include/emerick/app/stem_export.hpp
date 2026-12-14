@@ -26,8 +26,9 @@ namespace emerick::app {
 class ProjectController;
 
 // The project with each instrument's state as it plays now, which a render plays with fresh instances, once every
-// registry render wait returns.
+// registry render wait returns for the tracks the render plays, by default the unmuted ones.
 model::Document liveDocument(ProjectController& controller);
+model::Document liveDocument(ProjectController& controller, const std::vector<model::TrackId>& tracks);
 PlaybackContext playbackContext(ProjectController& controller, const model::Document& document);
 
 // Where exports of the session stop: the project end, or the end of the bar of the last MIDI event a track plays, such

@@ -700,8 +700,14 @@ void SpilledAudio::replay(const engine::ChunkSink& sink) const {
 void SpilledAudio::CloseFile::operator()(std::FILE* file) const { std::fclose(file); }
 
 model::Document liveDocument(ProjectController& controller) {
+    return liveDocument(controller, controller.project().document().tracks |
+                                        std::views::filter([](const model::Track& track) { return !track.mute; }) |
+                                        std::views::transform(&model::Track::id) | std::ranges::to<std::vector>());
+}
+
+model::Document liveDocument(ProjectController& controller, const std::vector<model::TrackId>& tracks) {
     for (const RenderWait& wait : controller.registry().renderWaits()) {
-        wait(controller.project().document());
+        wait(controller.project().document(), tracks);
     }
     return controller.instruments().withStates(controller.project().document());
 }

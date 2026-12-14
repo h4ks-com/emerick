@@ -305,14 +305,14 @@ void reconvertWarpedTracks(ProjectController& controller) {
     }
 }
 
-// Throws AppError naming each warped clip that has no render once every render finished or failed.
-void waitForRenders(ProjectController& controller) {
+// Throws AppError naming each warped clip in scope that has no render once its render finished or failed.
+void waitForRenders(ProjectController& controller, const ClipScope& scope) {
     WarpRenders& renders = controller.warpRenders();
     syncRenders(controller);
-    if (!processEventsUntil([&] { return !renders.rendering(); }, kRenderWait)) {
+    if (!processEventsUntil([&] { return !renders.rendering(scope); }, kRenderWait)) {
         throw AppError("warped audio clips still render, try again in a moment");
     }
-    const std::vector<engine::SessionError> errors = renders.errors();
+    const std::vector<engine::SessionError> errors = renders.errors(scope);
     if (!errors.empty()) {
         throw AppError(core::join(errors | std::views::transform(&engine::SessionError::message), "; "));
     }
@@ -339,7 +339,7 @@ Json compareAudio(ProjectController& controller, const Registry& registry, const
     }
     const core::TempoMap& tempo = controller.project().document().tempo;
     const double rate = controller.sampleRate();
-    waitForRenders(controller);
+    waitForRenders(controller, [&](const model::TrackId&, const model::ClipId& clip) { return clip == at.clip.id; });
     const auto rendered = controller.warpRenders().renderedFile(at.clip, controller.folder());
     if (!rendered) {
         throw AppError("clip " + at.clip.id.value + " has no warp render yet, try again in a moment");
@@ -374,13 +374,14 @@ Json gridSchema() {
 }  // namespace
 
 void registerWarpActions(Registry& registry, ProjectController& controller, Nav& nav) {
-    registry.addRenderWait([&controller](const model::Document&) { waitForRenders(controller); });
-    const auto sync = [&controller] { syncRenders(controller); };
-    QObject::connect(&controller, &ProjectController::projectChanged, &controller.warpRenders(), sync);
-    QObject::connect(&controller, &ProjectController::fileChanged, &controller.warpRenders(), sync);
-    QObject::connect(&controller.onsets(), &OnsetCache::analyzed, &controller.warpRenders(), sync);
-    QObject::connect(&controller.warpRenders(), &WarpRenders::rendered, &controller,
-                     [&controller] { reconvertWarpedTracks(controller); });
+    registry.addRenderWait([&controller](const model::Document&, const std::vector<model::TrackId>& tracks) {
+        waitForRenders(controller, [&](const model::TrackId& track, const model::ClipId&) {
+            return std::ranges::contains(tracks, track);
+        });
+    });
+    const auto reconvert = [&controller] { reconvertWarpedTracks(controller); };
+    QObject::connect(&controller.onsets(), &OnsetCache::analyzed, &controller, reconvert);
+    QObject::connect(&controller.warpRenders(), &WarpRenders::rendered, &controller, reconvert);
     const auto onAudioClips = [&controller, &nav](const Json& params) {
         return targetClipsAre(controller, nav, params, ClipType::audio);
     };

@@ -105,6 +105,8 @@ public:
     [[nodiscard]] engine::Engine& engine() { return engine_; }
     [[nodiscard]] WarpRenders& warpRenders() { return warpRenders_; }
     [[nodiscard]] OnsetCache& onsets() { return onsets_; }
+    // Each track as the engine plays it since the last publish.
+    [[nodiscard]] const EngineTrackCache& engineTracks() const { return engineTracks_; }
     [[nodiscard]] const engine::Engine& engine() const { return engine_; }
     // The project bundle, a folder named "<name>.erk" holding project.json and audio/.
     [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }

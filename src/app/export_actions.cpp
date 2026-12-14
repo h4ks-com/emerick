@@ -33,16 +33,25 @@ namespace emerick::app {
 
 namespace {
 
-// Listed tracks always export, with the tracks that send them MIDI when midiSources is set; without a list, skipMuted
-// leaves the muted ones out.
+// The listed tracks, or else every track, unmuted ones only with skipMuted.
+std::vector<std::string> exportTrackIds(const ProjectController& controller, const Json& params, bool skipMuted) {
+    if (const auto requested = optionalParam<std::vector<std::string>>(params, "tracks")) {
+        return *requested | std::views::transform([&](const std::string& track) {
+            return findTrackByIdOrName(controller.project(), track).value;
+        }) | std::ranges::to<std::vector>();
+    }
+    return controller.project().document().tracks |
+           std::views::filter([&](const model::Track& track) { return !skipMuted || !track.mute; }) |
+           std::views::transform([](const model::Track& track) { return track.id.value; }) |
+           std::ranges::to<std::vector>();
+}
+
+// Listed tracks always export, with the tracks that send them MIDI when midiSources is set.
 engine::Session exportSession(ProjectController& controller, const model::Document& document, const Registry& registry,
                               const Json& params, bool skipMuted, bool midiSources = false) {
     engine::Session session = toSession(document, registry, controller.folder());
-    std::vector<std::string> ids;
-    if (const auto requested = optionalParam<std::vector<std::string>>(params, "tracks")) {
-        ids = *requested | std::views::transform([&](const std::string& track) {
-            return findTrackByIdOrName(controller.project(), track).value;
-        }) | std::ranges::to<std::vector>();
+    std::vector<std::string> ids = exportTrackIds(controller, params, skipMuted);
+    if (params.contains("tracks")) {
         for (std::size_t index = 0; midiSources && index < ids.size(); ++index) {
             const auto track = std::ranges::find(session.tracks, ids[index], &engine::Track::id);
             if (track != session.tracks.end() && !track->midiInTrack.empty() &&
@@ -50,11 +59,6 @@ engine::Session exportSession(ProjectController& controller, const model::Docume
                 ids.push_back(track->midiInTrack);
             }
         }
-    } else {
-        ids = document.tracks |
-              std::views::filter([&](const model::Track& track) { return !skipMuted || !track.mute; }) |
-              std::views::transform([](const model::Track& track) { return track.id.value; }) |
-              std::ranges::to<std::vector>();
     }
     std::erase_if(session.tracks,
                   [&](const engine::Track& track) { return std::ranges::find(ids, track.id) == ids.end(); });
@@ -312,7 +316,10 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                  const AudioEncoding encoding =
                      audioEncoding({}, optionalParam<std::string>(params, "format").value_or("wav"),
                                    optionalParam<double>(params, "quality"));
-                 const model::Document document = liveDocument(controller);
+                 const model::Document document = liveDocument(
+                     controller, exportTrackIds(controller, params, false) |
+                                     std::views::transform([](const std::string& id) { return model::TrackId{id}; }) |
+                                     std::ranges::to<std::vector>());
                  const engine::Session session = exportSession(controller, document, registry, params, false, true);
                  const core::Ticks end = exportEnd(session, document);
                  const std::optional<PositionRange> range = rangeParam(params, document, end);

@@ -4,6 +4,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -21,6 +22,8 @@
 
 namespace emerick::app {
 
+using ClipScope = std::function<bool(const model::TrackId& track, const model::ClipId& clip)>;
+
 // Renders warped audio clips into <project>/cache/warp on a worker thread, one at a time, named by what they hold so a
 // moved or copied project keeps them. A clip whose markers change drops its queued render and stops the one in
 // progress.
@@ -36,22 +39,23 @@ public:
     WarpRenders& operator=(WarpRenders&&) = delete;
 
     // Plans a render for every warped clip of the document, queues those it lacks and drops every other queued
-    // render. It retries the renders that failed. A clip in auto mode waits for its file's onsets, and a sync after
-    // onsets lands plans it.
+    // render. A failed render stays failed while a clip still wants it, so only an edit that changes the render
+    // retries it. A clip in auto mode waits for its file's onsets, and a sync after onsets lands plans it.
     void sync(const model::Document& document, const std::filesystem::path& folder, double sampleRate,
               OnsetCache& onsets);
     // The render the clip plays, or nullopt while it has none or plays its own file.
     std::optional<std::filesystem::path> renderedFile(const model::AudioClip& clip,
                                                       const std::filesystem::path& folder);
-    // Whether a warped clip of the last sync still waits for its render.
-    bool rendering();
-    // The clips of the last sync whose render failed, each on its track with why.
-    std::vector<engine::SessionError> errors();
+    // Whether a warped clip of the last sync in scope, or any when scope is empty, still waits for its render.
+    bool rendering(const ClipScope& scope = {});
+    // The clips of the last sync in scope whose render failed, each on its track with why.
+    std::vector<engine::SessionError> errors(const ClipScope& scope = {});
     // Deletes the renders in the folder's cache that no clip of the last sync plays.
     void prune(const std::filesystem::path& folder);
 
 signals:
     void rendered();
+    void failed();
 
 private:
     struct Job {

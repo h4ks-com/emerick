@@ -149,7 +149,7 @@ Item {
             Text {
                 anchors.fill: parent
                 anchors.leftMargin: label.leftEdge + (mutedIcon.visible ? mutedIcon.width + Theme.space1 : 0)
-                anchors.rightMargin: Theme.space1
+                anchors.rightMargin: Theme.space1 + (takeBadge.visible ? takeBadge.width : 0)
                 verticalAlignment: Text.AlignVCenter
                 objectName: "clip.name:" + content.clipItem.clipId
                 visible: !rename.visible
@@ -280,6 +280,14 @@ Item {
         border.width: Theme.selectionWidth
         border.color: Theme.tape
         visible: content.clipItem.selected
+    }
+
+    ClipTakes {
+        id: takeBadge
+        clip: content.clipItem.clip
+        z: 1
+        x: content.width - width - Theme.space1
+        y: Theme.clipInset
     }
 
     TextField {

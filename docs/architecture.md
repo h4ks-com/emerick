@@ -75,7 +75,13 @@ The tuner and the spectrogram each listen to one signal while their window is op
 
 ## Cycle
 
-The document keeps one cycle region and its on flag, which the ruler's upper half, the transport button and C edit. While the cycle is on and playback crosses its end, the engine jumps to its start inside the block, to the sample: it sends Stop to the clock ports, releases held notes, sends the track types' chase at the start, chases MIDI and sends Start, so a device that ignores Song Position Pointer starts over there. Audio clips play the cycle start from a preload the snapshot builder reads, while their streams read ahead again. Recording plays straight through the end. When an audible track aligns playback, as the Style track does, the cycle starts where that track aligns it, and the transport's start reason says why.
+The document keeps one cycle region and its on flag, which the ruler's upper half, the transport button and C edit. While the cycle is on and playback crosses its end, the engine jumps to its start inside the block, to the sample: it sends Stop to the clock ports, releases held notes, sends the track types' chase at the start, chases MIDI and sends Start, so a device that ignores Song Position Pointer starts over there. Audio clips play the cycle start from a preload the snapshot builder reads, while their streams read ahead again. Recording loops the cycle too, and every pass becomes a take (see Takes). When an audible track aligns playback, as the Style track does, the cycle starts where that track aligns it, and the transport's start reason says why.
+
+## Takes
+
+Recording with the cycle on runs the input on across each wrap, and the take writer cuts it into one take per pass. The audio thread marks each wrap in the record ring to the sample, and the writer cuts the audio stream at the mark moved by the same latency and record delay that shift the first take, holding back the frames a take moved later hands to the next one, so every pass lines up with what the player heard and the passes together hold every input frame. A MIDI event carries its pass, worked out from the wraps the block crosses, and a note still on at a cycle end stops there in one take and starts again at the cycle start in the next. A recording that starts mid-cycle makes a shorter first take, and the app starts a stopped recording at the cycle start when the playhead lies outside the cycle.
+
+The app lands each take as a clip of the track. The takes of one recording share a take group, kept as `takeGroup` on each clip, and only the group's unmuted take plays. Takes land muted while the recording runs, so an earlier pass never plays over the next one, and the newest take plays once it stops. `take.list`, `take.setActive`, `take.keep` and `take.delete` address groups and takes by id, and each edit is one undo step. A clip that is split or duplicated leaves its group.
 
 ## Inserts
 

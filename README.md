@@ -27,7 +27,7 @@ The app opens with an empty project. Press Cmd+K to search every action, from ad
 
 ## What it does
 
-- Records and plays audio and MIDI tracks of clips, with a metronome and count-in.
+- Records and plays audio and MIDI tracks of clips, with a metronome and count-in. Recording over the cycle keeps every pass as a take, and you pick the one to keep.
 - Hosts CLAP and VST3 instruments and effects, each in its own plugin window.
 - Ships a General MIDI instrument with the GeneralUser GS SoundFont, so MIDI plays with no setup.
 - Mixes through buses and sends with eleven built-in effects (EQ, compressor, delay, reverb, limiter, gate, filter, saturation, chorus, utility, guitar amp) and automation on any parameter.

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "emerick/model/clip_edit.hpp"
 #include "main_window.hpp"
 
 using namespace emerick;
@@ -102,5 +103,40 @@ TEST_CASE("a muted clip greys out with a muted icon, and unmuting brings back it
     REQUIRE(processUntil([&] { return !icon->isVisible(); }));
     CHECK(body->property("color").value<QColor>() == color);
     main.rig.run("selection.clear");
+    MainWindow::settle();
+}
+
+TEST_CASE("a clip with takes shows how many there are, and its menu plays another take") {
+    MainWindow& main = MainWindow::instance();
+    const std::string keys = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");
+    const model::TakeGroupId group{"take-group"};
+    std::vector<model::ClipId> clips;
+    main.rig.controller->project().editTrack(model::TrackId{keys}, "add takes", [&](model::Track& track) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = 1920;
+            clip.muted = muted;
+            clip.takeGroup = group;
+            clips.push_back(clip.id);
+            track.clips.emplace_back(std::move(clip));
+        }
+    });
+    MainWindow::settle();
+
+    QQuickItem* badge = main.item("take.pick:" + qid(clips[0].value));
+    QObject* menu = badge->findChild<QObject*>("take.pick:" + qid(clips[0].value) + ":menu");
+    REQUIRE(menu != nullptr);
+    QQuickItem* first = nullptr;
+    QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
+    REQUIRE(first != nullptr);
+    CHECK(first->objectName() == "take.setActive:" + qid(clips[0].value));
+    CHECK_FALSE(first->property("marked").toBool());
+
+    QMetaObject::invokeMethod(first->property("action").value<QObject*>(), "trigger");
+    MainWindow::settle();
+    const model::Track& track = trackOf(main, keys);
+    CHECK(model::activeTake(track, group) == &track.clips.front());
+    CHECK(main.rig.controller->project().undoName() == "play take");
+    main.rig.run("project.undo");
     MainWindow::settle();
 }

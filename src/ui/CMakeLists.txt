@@ -18,6 +18,7 @@ qt_add_qml_module(emerick_ui
         ChromeButton.qml
         ClipBody.qml
         ClipItem.qml
+        ClipTakes.qml
         CommandPalette.qml
         ControlLane.qml
         ControllerLane.qml

@@ -134,6 +134,12 @@ TEST_CASE("clip set warp markers, stretch mode and clear warp each make one undo
     CHECK(warp.clipState().at("stretchMode") == "mono");
     CHECK(warp.rig.registry.currentChoice("clip.setStretchMode", {{"track", QString::fromStdString(warp.track)}}) ==
           "mono");
+    const std::string imported =
+        warp.rig.run("clip.import", {{"track", warp.track}, {"path", warp.rig.path("take.wav").string()}, {"at", 7680}})
+            .at("id");
+    CHECK(clipResult(*warp.rig.controller, emerick::model::ClipId{imported}).at("stretchMode") == "mono");
+    warp.rig.run("clip.setStretchMode", {{"clip", imported}, {"mode", "poly"}});
+    CHECK(warp.clipState().at("stretchMode") == "mono");
 
     warp.rig.run("clip.clearWarp", {{"clip", warp.clip}});
     CHECK_FALSE(warp.clipState().contains("warpMarkers"));
@@ -175,12 +181,15 @@ TEST_CASE("a warped clip renders with its markers landing on time, plays the ren
 TEST_CASE("a project keeps its warp markers and stretch modes through save and load") {
     WarpRig warp({0.5, 1.0});
     warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    warp.rig.run("clip.setStretchMode", {{"track", warp.track}, {"mode", "slice"}});
     warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
     warp.rig.run("project.saveAs", {{"path", warp.rig.path("Warped").string()}});
     warp.rig.run("project.new");
     warp.rig.run("project.open", {{"path", warp.rig.path("Warped.erk").string()}});
     const Json clip = warp.clipState();
     CHECK(clip.at("stretchMode") == "poly");
+    CHECK(warp.rig.registry.currentChoice("clip.setStretchMode", {{"track", QString::fromStdString(warp.track)}}) ==
+          "slice");
     CHECK(clip.at("warpMarkers").at(0).at("tick") == 1000);
     CHECK(clip.at("warpMarkers").at(1).at("srcSec").get<double>() == Approx(1.0));
 }

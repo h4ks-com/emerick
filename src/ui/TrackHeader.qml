@@ -23,7 +23,7 @@ Rectangle {
     property bool records: true
     // A track with an instrument shows a button that opens its plugin's editor.
     property bool instrument: false
-    // An audio track shows the warp view button, and the stretch mode of its first clip while the view is on.
+    // An audio track shows the warp view button, and its default stretch mode while the view is on.
     property bool audio: false
     property string stretchMode
     readonly property bool warpView: Nav.warpTracks.indexOf(trackId) >= 0

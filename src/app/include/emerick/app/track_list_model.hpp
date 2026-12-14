@@ -56,6 +56,7 @@ public:
         laneComponent,
         headerComponent,
         clipType,
+        stretchMode,
         automationMode,
         automation,
         automationParams,

@@ -118,8 +118,10 @@ Json importClip(const Registry& registry, ProjectController& controller, const N
     const std::string name = "import " + source.filename().string();
     controller.project().group(name, [&] {
         const model::TrackId id = target ? *target : addedTrack(registry, "track.addAudio", source.stem().string());
-        controller.project().editTrack(id, name,
-                                       [&](model::Track& edited) { edited.clips.emplace_back(std::move(clip)); });
+        controller.project().editTrack(id, name, [&](model::Track& edited) {
+            clip.stretchMode = edited.stretchMode;
+            edited.clips.emplace_back(std::move(clip));
+        });
     });
     return clipResult(controller, clipId);
 }

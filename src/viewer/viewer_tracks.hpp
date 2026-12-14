@@ -49,6 +49,7 @@ public:
         headerComponent,
         fileDrop,
         clipType,
+        stretchMode,
         automationMode,
         automation,
         automationParams,

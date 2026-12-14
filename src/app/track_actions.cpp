@@ -329,8 +329,10 @@ void registerAudioKind(Registry& registry, ProjectController& controller, Nav& n
                                },
                            .fromTake =
                                [](model::Track& track, const engine::RecordedTake& take, const TakeContext& context) {
-                                   track.clips.emplace_back(clipFromFile(take.audioFile, context.folder, take.startTick,
-                                                                         context.tempo, context.sampleRate));
+                                   model::AudioClip clip = clipFromFile(take.audioFile, context.folder, take.startTick,
+                                                                        context.tempo, context.sampleRate);
+                                   clip.stretchMode = track.stretchMode;
+                                   track.clips.emplace_back(std::move(clip));
                                }});
     Action add = addTrackAction("track.addAudio", "audio", "audio", "Ctrl+Alt+N");
     add.run = [&registry, &controller, &nav](const Json& params) {

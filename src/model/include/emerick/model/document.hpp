@@ -282,6 +282,8 @@ struct Track {
     // The name of the channel strip preset the track loaded or saved last.
     std::string preset;
     std::vector<ParamLane> paramLanes;
+    // The stretch mode a new audio clip on the track starts with.
+    StretchMode stretchMode = StretchMode::automatic;
 
     bool operator==(const Track&) const = default;
 };

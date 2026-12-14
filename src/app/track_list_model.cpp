@@ -320,6 +320,8 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
             return qs(type != nullptr ? type->headerComponent : std::string{});
         case Role::clipType:
             return qs(clipTypeName(clipTypeOf(type)));
+        case Role::stretchMode:
+            return qs(std::string{model::stretchModeId(track.stretchMode)});
         case Role::automationMode:
             return qs(std::string{model::automationModeId(track.automationMode)});
         case Role::automation:
@@ -355,7 +357,7 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> TrackListModel::roleNames() const {
-    static constexpr std::array<std::pair<Role, const char*>, 42> kNames{
+    static constexpr std::array<std::pair<Role, const char*>, 43> kNames{
         {{Role::id, "trackId"},
          {Role::name, "name"},
          {Role::kind, "kind"},
@@ -387,6 +389,7 @@ QHash<int, QByteArray> TrackListModel::roleNames() const {
          {Role::laneComponent, "laneComponent"},
          {Role::headerComponent, "headerComponent"},
          {Role::clipType, "clipType"},
+         {Role::stretchMode, "stretchMode"},
          {Role::automationMode, "automationMode"},
          {Role::automation, "automation"},
          {Role::automationParams, "automationParams"},

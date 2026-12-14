@@ -56,20 +56,6 @@ std::vector<ClipAt> targetAudioClips(const ProjectController& controller, const 
            std::ranges::to<std::vector>();
 }
 
-// The audio clips on the track params name, or else the target audio clips.
-std::vector<ClipAt> trackOrTargetAudioClips(const ProjectController& controller, const Nav& nav, const Json& params) {
-    if (!params.contains("track") || params.contains("clip")) {
-        return targetAudioClips(controller, nav, params);
-    }
-    const model::Track* track = controller.project().track(targetTrack(controller, nav, params));
-    return track->clips |
-           std::views::filter([](const model::Clip& clip) { return std::holds_alternative<model::AudioClip>(clip); }) |
-           std::views::transform([&](const model::Clip& clip) {
-               return ClipAt{.track = track->id, .clip = std::get<model::AudioClip>(clip)};
-           }) |
-           std::ranges::to<std::vector>();
-}
-
 void editAudioClip(ProjectController& controller, const ClipAt& at, const std::string& name,
                    const std::function<void(model::AudioClip&)>& edit) {
     controller.project().editTrack(at.track, name, [&](model::Track& track) {
@@ -77,6 +63,47 @@ void editAudioClip(ProjectController& controller, const ClipAt& at, const std::s
                                       [](const model::Clip& candidate) { return model::clipId(candidate); });
         edit(std::get<model::AudioClip>(*clip));
     });
+}
+
+model::StretchMode modeParam(const Json& params) {
+    const auto id = param<std::string>(params, "mode");
+    const auto mode = model::stretchModeFromId(id);
+    if (!mode) {
+        throw AppError("mode must be auto, poly, mono, slice or speed, got " + id);
+    }
+    return *mode;
+}
+
+// The track whose stretch mode params set, when they name a track and no clip.
+std::optional<model::TrackId> modeTrack(const ProjectController& controller, const Nav& nav, const Json& params) {
+    if (!params.contains("track") || params.contains("clip")) {
+        return std::nullopt;
+    }
+    return targetTrack(controller, nav, params);
+}
+
+Json setStretchMode(ProjectController& controller, const Nav& nav, const Json& params) {
+    const model::StretchMode mode = modeParam(params);
+    if (const auto track = modeTrack(controller, nav, params)) {
+        controller.project().editTrack(*track, "set stretch mode", [mode](model::Track& edited) {
+            edited.stretchMode = mode;
+            for (model::Clip& clip : edited.clips) {
+                if (auto* audio = std::get_if<model::AudioClip>(&clip)) {
+                    audio->stretchMode = mode;
+                }
+            }
+        });
+        return trackResult(controller, *track);
+    }
+    const std::vector<ClipAt> clips = targetAudioClips(controller, nav, params);
+    controller.project().group("set stretch mode", [&] {
+        for (const ClipAt& at : clips) {
+            editAudioClip(controller, at, "set stretch mode",
+                          [mode](model::AudioClip& clip) { clip.stretchMode = mode; });
+        }
+    });
+    return clipResults(controller, clips | std::views::transform([](const ClipAt& at) { return at.clip.id; }) |
+                                       std::ranges::to<std::vector>());
 }
 
 Grid gridParam(const Registry& registry, const Json& params) {
@@ -323,15 +350,6 @@ Json modeSchema() {
                      }) | std::ranges::to<std::vector>()}};
 }
 
-model::StretchMode modeParam(const Json& params) {
-    const auto id = param<std::string>(params, "mode");
-    const auto mode = model::stretchModeFromId(id);
-    if (!mode) {
-        throw AppError("mode must be auto, poly, mono, slice or speed, got " + id);
-    }
-    return *mode;
-}
-
 Json gridSchema() {
     return {{"grid", {{"type", "integer"}, {"minimum", 1}}},
             {"swing", {{"type", "number"}, {"minimum", 0}, {"maximum", model::kMaxSwing}}}};
@@ -452,27 +470,14 @@ void registerWarpActions(Registry& registry, ProjectController& controller, Nav&
          .title = "Set stretch mode",
          .description = "Sets how warped audio clips stretch: poly for chords and mixes, mono for one voice, slice to "
                         "move hits without stretching, speed to resample with the pitch following, or auto to pick "
-                        "from the audio. It sets the clip, the selected audio clips, or with track every audio clip on "
-                        "that track.",
+                        "from the audio. It sets the clip or the selected audio clips, or with track the track's "
+                        "default, which new clips on it start with, and every audio clip on it.",
          .aliases = {"flex mode", "warp mode", "time stretch algorithm"},
          .category = "Audio",
          .appliesTo = onAudioClips,
          .schema = {{"required", {"mode"}},
                     {"properties", {{"clip", clipSchema}, {"track", {{"type", "string"}}}, {"mode", modeSchema()}}}},
-         .run =
-             [&controller, &nav](const Json& params) {
-                 const model::StretchMode mode = modeParam(params);
-                 const std::vector<ClipAt> clips = trackOrTargetAudioClips(controller, nav, params);
-                 controller.project().group("set stretch mode", [&] {
-                     for (const ClipAt& at : clips) {
-                         editAudioClip(controller, at, "set stretch mode",
-                                       [mode](model::AudioClip& clip) { clip.stretchMode = mode; });
-                     }
-                 });
-                 return clipResults(controller, clips | std::views::transform([](const ClipAt& at) {
-                                                    return at.clip.id;
-                                                }) | std::ranges::to<std::vector>());
-             },
+         .run = [&controller, &nav](const Json& params) { return setStretchMode(controller, nav, params); },
          .menus = {kClipContextMenu},
          .submenu =
              [] {
@@ -485,7 +490,10 @@ void registerWarpActions(Registry& registry, ProjectController& controller, Nav&
              },
          .current =
              [&controller, &nav](const Json& params) {
-                 const auto clips = trackOrTargetAudioClips(controller, nav, params);
+                 if (const auto track = modeTrack(controller, nav, params)) {
+                     return std::string{model::stretchModeId(controller.project().track(*track)->stretchMode)};
+                 }
+                 const auto clips = targetAudioClips(controller, nav, params);
                  return clips.empty() ? std::string{}
                                       : std::string{model::stretchModeId(clips.front().clip.stretchMode)};
              }});

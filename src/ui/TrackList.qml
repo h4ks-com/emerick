@@ -342,6 +342,7 @@ Rectangle {
             required property string headerComponent
             required property var fileDrop
             required property string clipType
+            required property string stretchMode
             required property string automationMode
             required property var automation
             required property var automationParams
@@ -486,7 +487,7 @@ Rectangle {
                 records: !row.busRoutes
                 instrument: row.instrumentId !== ""
                 audio: row.clipType === "audio"
-                stretchMode: row.clips.find(clip => clip.type === "audio")?.stretchMode ?? "auto"
+                stretchMode: row.stretchMode
                 automationMode: row.automationMode
                 automationParams: row.automationParams
                 automationParam: row.automationParam

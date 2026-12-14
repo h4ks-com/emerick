@@ -339,7 +339,7 @@ nlohmann::json trackToJson(const Track& track) {
     for (const Clip& clip : track.clips) {
         clips.push_back(clipToJson(clip));
     }
-    return {
+    nlohmann::json written{
         {"id", track.id.value},
         {"name", track.name},
         {"kind", track.kind},
@@ -369,6 +369,10 @@ nlohmann::json trackToJson(const Track& track) {
         {"preset", track.preset},
         {"paramLanes",
          track.paramLanes | std::views::transform(paramLaneToJson) | std::ranges::to<nlohmann::json::array_t>()}};
+    if (track.stretchMode != StretchMode::automatic) {
+        written["stretchMode"] = stretchModeId(track.stretchMode);
+    }
+    return written;
 }
 
 // Format 10 saved a MIDI track with an instrument as its own instrument kind.
@@ -408,7 +412,8 @@ Track trackFromJson(const nlohmann::json& json) {
                 slotFromJson(json.value("instrument", nlohmann::json{})),
                 json.value("preset", std::string{}),
                 json.value("paramLanes", nlohmann::json::array()) | std::views::transform(paramLaneFromJson) |
-                    std::ranges::to<std::vector>()};
+                    std::ranges::to<std::vector>(),
+                stretchModeFromJson(json)};
     for (const auto& clip : json.at("clips")) {
         track.clips.push_back(clipFromJson(clip));
     }

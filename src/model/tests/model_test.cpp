@@ -190,6 +190,14 @@ TEST_CASE("track trim round trips, and a project saved before trim loads at 0 dB
     CHECK(documentFromJson(json).tracks[0].trimDb == 0.0);
 }
 
+TEST_CASE("a track's stretch mode round trips, and a project without one loads as automatic") {
+    Document document = sampleDocument();
+    document.tracks[0].stretchMode = StretchMode::slice;
+    CHECK(documentFromJson(toJson(document)).tracks[0].stretchMode == StretchMode::slice);
+    CHECK_FALSE(toJson(sampleDocument())["tracks"][0].contains("stretchMode"));
+    CHECK(documentFromJson(toJson(sampleDocument())).tracks[0].stretchMode == StretchMode::automatic);
+}
+
 TEST_CASE("clip mute and record delay round trip, and a format 7 project loads with neither") {
     Document document = sampleDocument();
     document.tracks[0].recordDelayMs = -12.5;

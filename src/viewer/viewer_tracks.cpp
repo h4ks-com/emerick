@@ -263,6 +263,8 @@ QVariant ViewerTracks::data(const QModelIndex& index, int role) const {
             return QString{};
         case Role::fileDrop:
             return QVariant{};
+        case Role::stretchMode:
+            return app::qs(std::string{model::stretchModeId(track.stretchMode)});
         case Role::automationMode:
             return app::qs(std::string{model::automationModeId(track.automationMode)});
         case Role::automation:
@@ -278,7 +280,7 @@ QVariant ViewerTracks::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> ViewerTracks::roleNames() const {
-    static constexpr std::array<std::pair<Role, const char*>, 36> kNames{{{Role::id, "trackId"},
+    static constexpr std::array<std::pair<Role, const char*>, 37> kNames{{{Role::id, "trackId"},
                                                                           {Role::name, "name"},
                                                                           {Role::icon, "icon"},
                                                                           {Role::colorIndex, "colorIndex"},
@@ -307,6 +309,7 @@ QHash<int, QByteArray> ViewerTracks::roleNames() const {
                                                                           {Role::headerComponent, "headerComponent"},
                                                                           {Role::fileDrop, "fileDrop"},
                                                                           {Role::clipType, "clipType"},
+                                                                          {Role::stretchMode, "stretchMode"},
                                                                           {Role::automationMode, "automationMode"},
                                                                           {Role::automation, "automation"},
                                                                           {Role::automationParams, "automationParams"},

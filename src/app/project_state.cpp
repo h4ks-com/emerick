@@ -235,6 +235,7 @@ Json trackState(const model::Track& track, const core::TempoMap& tempo,
                   }) | std::ranges::to<Json::array_t>()},
         {"inserts", track.inserts | std::views::transform(insertState) | std::ranges::to<Json::array_t>()},
         {"clips", std::move(clips)},
+        {"stretchMode", model::stretchModeId(track.stretchMode)},
         {"automationMode", model::automationModeId(track.automationMode)},
         {"automation", track.automation | std::views::transform([](const model::AutomationLane& lane) {
                            return Json{{"param", lane.param}, {"pointCount", lane.points.size()}};

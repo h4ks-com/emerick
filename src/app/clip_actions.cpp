@@ -204,7 +204,7 @@ struct ClipMove {
 };
 
 // Moves the clip to start on track; with selection, the other selected clips keep their offsets in time and rows. The
-// earliest clip stops at bar 1, so a snapped drag of a later clip never pushes another one before it.
+// earliest clip stops at bar 1, so the rest of the selection keeps its offsets from it.
 Json moveClips(const Registry& registry, ProjectController& controller, const Nav& nav, const Json& params) {
     const auto id = clipParam(controller.project(), params);
     const model::ClipRef dragged = clipRef(controller, id);

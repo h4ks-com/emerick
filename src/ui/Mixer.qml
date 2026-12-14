@@ -13,6 +13,21 @@ DockPanel {
         property bool buses
         model: Tracks
         delegate: MixerStrip {
+            required colorIndex
+            required mute
+            required solo
+            required armed
+            required monitor
+            required trimDb
+            required pan
+            required midiRoutes
+            required busRoutes
+            required playsAudio
+            required audioOut
+            required midiOut
+            required sends
+            required outputBusName
+            required instrument
             visible: busRoutes === strips.buses
             height: row.stripHeight
             listsHeight: row.listsHeight
@@ -64,23 +79,9 @@ DockPanel {
                 objectName: "mixer.master"
                 trackId: "master"
                 name: "Master"
-                colorIndex: 0
-                mute: false
-                solo: false
-                armed: false
-                monitor: false
                 gainDb: Project.masterGainDb
-                trimDb: 0
-                pan: 0
-                midiRoutes: false
-                busRoutes: false
+                inserts: Project.masterInserts
                 playsAudio: true
-                audioOut: ({device: "", channels: []})
-                midiOut: ({})
-                sends: []
-                inserts: Tracks.masterInserts
-                outputBusName: ""
-                instrument: ({})
                 height: row.stripHeight
                 listsHeight: row.listsHeight
             }

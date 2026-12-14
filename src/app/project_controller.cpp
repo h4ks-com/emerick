@@ -28,6 +28,7 @@
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/project_view.hpp"
 #include "emerick/app/session_mapping.hpp"
+#include "emerick/app/track_rows.hpp"
 #include "emerick/app/view_state.hpp"
 #include "emerick/app/warp_plan.hpp"
 #include "emerick/engine/disk_sound_files.hpp"
@@ -1075,6 +1076,8 @@ QVariantList ProjectController::midiSources() const {
 }
 
 QVariantMap ProjectController::cycle() const { return cycleEntry(project_.document().cycle); }
+
+QVariantList ProjectController::masterInserts() const { return insertList(project_.document().master.inserts); }
 
 QString ProjectController::ticksText(qint64 ticks, bool duration) const {
     return app::ticksText(project_.document().tempo, ticks, duration);

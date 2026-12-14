@@ -8,6 +8,7 @@ Slider {
     id: gain
     required property string trackId
     required property real gainDb
+    property bool master: false
 
     objectName: "track.setGain:" + trackId
     from: Theme.gainMinDb
@@ -19,7 +20,7 @@ Slider {
         id: pointer
     }
     ToolTip.visible: pressed || pointer.hovered
-    ToolTip.text: (trackId === "master" ? "Set master gain   " : "Set track gain   ") + value.toFixed(1) + " dB"
+    ToolTip.text: (master ?"Set master gain   " : "Set track gain   ") + value.toFixed(1) + " dB"
     onMoved: Registry.updateGesture(Registry.actionInfo("track.setGain").title,
                                     [{id: "track.setGain", params: {track: trackId, db: value, selection: true}}])
     onPressedChanged: {

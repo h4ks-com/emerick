@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "emerick/app/project_view.hpp"
+#include "emerick/app/track_rows.hpp"
 #include "emerick/model/clip_edit.hpp"
 
 namespace emerick::viewer {
@@ -36,6 +37,8 @@ qint64 ViewerProject::endTicks() const { return model::projectEnd(document_); }
 QVariantList ViewerProject::markers() const { return app::toVariant(app::markersState(document_)).toList(); }
 
 QVariantMap ViewerProject::cycle() const { return app::cycleEntry(document_.cycle); }
+
+QVariantList ViewerProject::masterInserts() const { return app::insertList(document_.master.inserts); }
 
 void ViewerProject::setPositionSeconds(double seconds) {
     setPositionTicks(document_.tempo.secondsToTicks(std::max(0.0, seconds)));

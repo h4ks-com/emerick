@@ -324,8 +324,6 @@ QHash<int, QByteArray> ViewerTracks::roleNames() const {
     return names;
 }
 
-QVariantList ViewerTracks::masterInserts() const { return app::insertList(project_.document().master.inserts); }
-
 QVariantMap ViewerTracks::clip(const QString& id) const {
     const model::Document& document = project_.document();
     const auto found = model::findClip(document, model::ClipId{id.toStdString()});

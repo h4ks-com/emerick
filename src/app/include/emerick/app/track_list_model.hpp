@@ -22,7 +22,6 @@ namespace emerick::app {
 class TrackListModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
-    Q_PROPERTY(QVariantList masterInserts READ masterInserts NOTIFY revisionChanged)
 
 public:
     enum class Role : std::uint16_t {
@@ -84,7 +83,6 @@ public:
 
     // Grows with every project change, so a binding that reads it with clip() follows the clip.
     [[nodiscard]] int revision() const { return revision_; }
-    [[nodiscard]] QVariantList masterInserts() const { return insertList(project_.document().master.inserts); }
     // The clip as a track row lists it, with its track's id, name and color, or an empty map when it is gone.
     Q_INVOKABLE QVariantMap clip(const QString& id) const;
     // The MIDI clip's points on a controller lane, flat as at, value, at, value, or empty for any other lane.

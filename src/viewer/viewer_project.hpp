@@ -38,6 +38,7 @@ class ViewerProject : public QObject {
     Q_PROPERTY(QVariantList markers READ markers NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap cycle READ cycle NOTIFY projectChanged)
     Q_PROPERTY(double masterGainDb READ masterGainDb NOTIFY projectChanged)
+    Q_PROPERTY(QVariantList masterInserts READ masterInserts NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap trackErrors READ trackErrors CONSTANT)
     Q_PROPERTY(QVariantMap routeDevices READ routeDevices CONSTANT)
     Q_PROPERTY(int trackColorCount READ trackColorCount CONSTANT)
@@ -65,6 +66,7 @@ public:
     [[nodiscard]] QVariantList markers() const;
     [[nodiscard]] QVariantMap cycle() const;
     [[nodiscard]] double masterGainDb() const { return document_.masterGainDb; }
+    [[nodiscard]] QVariantList masterInserts() const;
     [[nodiscard]] static QVariantMap trackErrors() { return {}; }
     // The viewer opens no devices, so routes show the device ids project.json names.
     [[nodiscard]] static QVariantMap routeDevices() {

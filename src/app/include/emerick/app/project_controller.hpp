@@ -80,6 +80,7 @@ class ProjectController : public QObject {
     Q_PROPERTY(QVariantList gameParams READ gameParams NOTIFY gameParamsChanged)
     Q_PROPERTY(QVariantMap cycle READ cycle NOTIFY projectChanged)
     Q_PROPERTY(double masterGainDb READ masterGainDb NOTIFY projectChanged)
+    Q_PROPERTY(QVariantList masterInserts READ masterInserts NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap instruments READ instrumentsInfo NOTIFY projectChanged)
     Q_PROPERTY(QVariantMap routeDevices READ routeDevices NOTIFY devicesChanged)
     Q_PROPERTY(QVariantList midiSources READ midiSources NOTIFY projectChanged)
@@ -241,6 +242,7 @@ public:
     // The cycle's enabled flag and locators in ticks.
     [[nodiscard]] QVariantMap cycle() const;
     [[nodiscard]] double masterGainDb() const { return project_.document().masterGainDb; }
+    [[nodiscard]] QVariantList masterInserts() const;
     [[nodiscard]] QVariantMap routeDevices() const { return routeDevices_; }
     // The tracks whose instrument sends MIDI, as entries of the MIDI input picker named "track / instrument".
     [[nodiscard]] QVariantList midiSources() const;

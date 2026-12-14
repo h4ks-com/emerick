@@ -9,24 +9,24 @@ Rectangle {
     id: strip
     required property string trackId
     required property string name
-    required property int colorIndex
-    required property bool mute
-    required property bool solo
-    required property bool armed
-    required property bool monitor
     required property real gainDb
-    required property real trimDb
-    required property real pan
-    required property bool midiRoutes
-    required property bool busRoutes
-    required property bool playsAudio
-    required property var audioOut
-    required property var midiOut
-    required property var sends
     required property var inserts
-    required property string outputBusName
+    property int colorIndex: 0
+    property bool mute: false
+    property bool solo: false
+    property bool armed: false
+    property bool monitor: false
+    property real trimDb: 0
+    property real pan: 0
+    property bool midiRoutes: false
+    property bool busRoutes: false
+    property bool playsAudio: false
+    property var audioOut: ({device: "", channels: []})
+    property var midiOut: ({})
+    property var sends: []
+    property string outputBusName: ""
     // The track's instrument as {name, format, sound}, empty on a track without one.
-    required property var instrument
+    property var instrument: ({})
     readonly property bool master: trackId === "master"
     readonly property bool selected: Nav.selectedTrack === trackId
     readonly property string outputText: {
@@ -198,6 +198,7 @@ Rectangle {
                 orientation: Qt.Vertical
                 trackId: strip.trackId
                 gainDb: strip.gainDb
+                master: strip.master
                 Layout.fillHeight: true
                 Layout.preferredWidth: Theme.faderCapWidth
             }

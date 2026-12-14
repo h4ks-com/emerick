@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "emerick/app/automation_params.hpp"
+#include "emerick/app/microphone_access.hpp"
 #include "emerick/app/registry.hpp"
 #include "emerick/core/part_sync.hpp"
 #include "emerick/engine/audio_backend.hpp"
@@ -84,6 +85,9 @@ void attachPluginInserts(engine::Track& track, const model::Track& source, const
 std::vector<engine::SessionError> dropUnusableDevices(engine::Session& session,
                                                       std::span<const engine::AudioDeviceInfo> devices,
                                                       std::span<const engine::MidiPortInfo> ports, double sampleRate);
+// An armed or monitored track would capture silence while the system blocks audio input, so we clear its input
+// route and report the fix.
+std::vector<engine::SessionError> dropInputsWithoutMicrophone(engine::Session& session, MicrophoneAccess access);
 // Older builds could store a device id with text after it; a known id that starts the stored one replaces it.
 void repairDeviceIds(model::Document& document, std::span<const engine::AudioDeviceInfo> devices);
 

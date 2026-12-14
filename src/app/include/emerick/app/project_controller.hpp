@@ -297,6 +297,7 @@ private:
     void listRouteDevices();
     void setEdited(bool value);
     void scheduleFlush();
+    void guardMicrophone(engine::Session& session);
     void settleTakes();
     void awaitTakes();
     void activateNewestTakes();
@@ -365,6 +366,8 @@ private:
     std::map<std::string, double> gameValues_;
     bool recording_ = false;
     bool flushPending_ = false;
+    bool microphoneAsked_ = false;
+    bool microphoneBlockedShown_ = false;
     std::uint64_t revision_ = 0;
     core::Ticks stopTicks_ = 0;
     core::Ticks lastTicks_ = -1;

@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "emerick/app/event_wait.hpp"
+#include "emerick/app/microphone_access.hpp"
 #include "emerick/app/plugin_catalog.hpp"
 #include "emerick/app/project_bundle.hpp"
 #include "emerick/app/project_files.hpp"
@@ -758,6 +759,7 @@ void ProjectController::publish() {
     session.taps = taps_ | std::views::values | std::ranges::to<std::vector>();
     applyPasses(session);
     routeErrors_ = dropUnusableDevices(session, engine_.audioDevices(), engine_.midiPorts(), options_.sampleRate);
+    guardMicrophone(session);
     registeredWarnings_ = registeredWarnings(project_.document(), registry_);
     std::set<std::string> ids;
     std::set<std::string> audioIds;
@@ -778,6 +780,21 @@ void ProjectController::publish() {
         sessionError_ = error.what();
     }
     updateTrackErrors();
+}
+
+void ProjectController::guardMicrophone(engine::Session& session) {
+    const MicrophoneAccess access = microphoneAccess();
+    std::vector<engine::SessionError> errors = dropInputsWithoutMicrophone(session, access);
+    if (errors.empty()) {
+        return;
+    }
+    if (access == MicrophoneAccess::undecided && !std::exchange(microphoneAsked_, true)) {
+        requestMicrophoneAccess([this] { scheduleFlush(); });
+    }
+    if (access == MicrophoneAccess::denied && !std::exchange(microphoneBlockedShown_, true)) {
+        emit registry_.noticeRaised("Microphone blocked", qs(errors.front().message), {});
+    }
+    std::ranges::move(errors, std::back_inserter(routeErrors_));
 }
 
 void ProjectController::logStreamChanges() {

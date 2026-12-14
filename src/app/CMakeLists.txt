@@ -40,6 +40,7 @@ endif()
 
 qt_add_library(emerick_app STATIC
     action_params.cpp
+    microphone_access.cpp
     analysis_render.cpp
     audio_file.cpp
     audio_image.cpp
@@ -216,6 +217,12 @@ qt_add_resources(emerick_app dexed_cartridges PREFIX /dexed BASE ${dexed_cartrid
 target_compile_definitions(emerick_app PRIVATE SOL_PRINT_ERRORS=0)
 # We define the version on one file, so a release bump recompiles that file alone.
 set_source_files_properties(core_actions.cpp PROPERTIES COMPILE_DEFINITIONS EMERICK_VERSION="${PROJECT_VERSION}")
+if(APPLE)
+    target_sources(emerick_app PRIVATE microphone_access_apple.mm)
+    target_link_libraries(emerick_app PRIVATE "-framework AVFoundation")
+else()
+    target_sources(emerick_app PRIVATE microphone_access_other.cpp)
+endif()
 target_link_libraries(emerick_app
     PRIVATE lua54 sol2::sol2 tree_sitter_lua PkgConfig::SNDFILE libremidi Qt6::GuiPrivate emerick_sampler_params miniz
     PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Quick Qt6::HttpServer emerick_core emerick_model emerick_engine

@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "emerick/app/microphone_access.hpp"
+#include "emerick/app/session_mapping.hpp"
 #include "emerick/app/track_list_model.hpp"
 #include "emerick/model/json.hpp"
 #include "project_rig.hpp"
@@ -330,4 +332,25 @@ TEST_CASE("a route action run with only its track fails and lists the ports inst
     CHECK_THROWS_WITH(rig.run("track.setMidiOut", {{"track", keys}, {"selection", true}}),
                       Catch::Matchers::ContainsSubstring(kMidiPort));
     CHECK(rig.controller->project().undoName() == undoBefore);
+}
+
+TEST_CASE("a blocked microphone clears the input of armed tracks only and names the setting to allow") {
+    engine::Session session;
+    session.tracks.resize(3);
+    for (engine::Track& track : session.tracks) {
+        track.audioIn = {"interface", {1}};
+    }
+    session.tracks[0].armed = true;
+    session.tracks[1].monitor = true;
+
+    CHECK(dropInputsWithoutMicrophone(session, MicrophoneAccess::allowed).empty());
+    CHECK(session.tracks[0].audioIn.deviceId == "interface");
+
+    const auto errors = dropInputsWithoutMicrophone(session, MicrophoneAccess::denied);
+    REQUIRE(errors.size() == 2);
+    CHECK(errors[0].message.contains("System Settings > Privacy & Security > Microphone"));
+    CHECK(session.tracks[0].audioIn.deviceId.empty());
+    CHECK(session.tracks[1].audioIn.deviceId.empty());
+    CHECK(session.tracks[2].audioIn.deviceId == "interface");
+    CHECK(microphoneProblem(MicrophoneAccess::undecided)->contains("allow Emerick"));
 }

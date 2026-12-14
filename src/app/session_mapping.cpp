@@ -320,6 +320,21 @@ std::vector<engine::SessionError> dropUnusableDevices(engine::Session& session,
     return errors;
 }
 
+std::vector<engine::SessionError> dropInputsWithoutMicrophone(engine::Session& session, MicrophoneAccess access) {
+    std::vector<engine::SessionError> errors;
+    const auto problem = microphoneProblem(access);
+    if (!problem) {
+        return errors;
+    }
+    for (engine::Track& track : session.tracks) {
+        if (!track.audioIn.deviceId.empty() && (track.armed || track.monitor)) {
+            errors.push_back({track.id, *problem});
+            track.audioIn = {};
+        }
+    }
+    return errors;
+}
+
 void repairDeviceIds(model::Document& document, std::span<const engine::AudioDeviceInfo> devices) {
     const auto repair = [&](model::AudioRoute& route) {
         if (route.deviceId.empty() || std::ranges::contains(devices, route.deviceId, &engine::AudioDeviceInfo::id)) {

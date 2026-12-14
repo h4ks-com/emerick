@@ -799,16 +799,19 @@ void ProjectController::publish() {
 }
 
 void ProjectController::guardMicrophone(engine::Session& session) {
+    if (!engine_.capturesFromHardware()) {
+        return;
+    }
     const MicrophoneAccess access = microphoneAccess();
     std::vector<engine::SessionError> errors = dropInputsWithoutMicrophone(session, access);
     if (errors.empty()) {
         return;
     }
     if (access == MicrophoneAccess::undecided && !std::exchange(microphoneAsked_, true)) {
-        requestMicrophoneAccess([this] { scheduleFlush(); });
+        requestMicrophoneAccess(this, [this] { scheduleFlush(); });
     }
     if (access == MicrophoneAccess::denied && !std::exchange(microphoneBlockedShown_, true)) {
-        emit registry_.noticeRaised("Microphone blocked", qs(errors.front().message), {});
+        emit registry_.noticeRaised("Allow microphone access", qs(errors.front().message), {});
     }
     std::ranges::move(errors, std::back_inserter(routeErrors_));
 }

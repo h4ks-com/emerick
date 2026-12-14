@@ -350,7 +350,7 @@ private:
     std::string sessionError_;
     struct TakeError {
         engine::SessionError error;
-        std::string clipFile;  // the take's file name, empty when the error does not belong to a clip
+        std::string clipFile;  // the take's file name, empty for an error with no clip
     };
     std::vector<TakeError> takeErrors_;
     std::vector<engine::SessionError> routeErrors_;

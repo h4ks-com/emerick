@@ -1,8 +1,7 @@
 #import <AVFoundation/AVFoundation.h>
 
 #include <QMetaObject>
-#include <QCoreApplication>
-#include <utility>
+#include <QPointer>
 
 #include "emerick/app/microphone_access.hpp"
 
@@ -21,10 +20,14 @@ MicrophoneAccess microphoneAccess() {
     return MicrophoneAccess::denied;
 }
 
-void requestMicrophoneAccess(const std::function<void()>& done) {
+void requestMicrophoneAccess(QObject* context, const std::function<void()>& done) {
+    const QPointer<QObject> target = context;
+    const std::function<void()> callback = done;
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
                              completionHandler:^(BOOL) {
-                                 QMetaObject::invokeMethod(QCoreApplication::instance(), done, Qt::QueuedConnection);
+                               if (target) {
+                                   QMetaObject::invokeMethod(target.data(), callback, Qt::QueuedConnection);
+                               }
                              }];
 }
 

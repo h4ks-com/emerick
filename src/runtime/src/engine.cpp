@@ -492,6 +492,8 @@ bool Engine::devicesChanged() const {
            impl_->midi->portListVersion() != impl_->midiPortsVersion;
 }
 
+bool Engine::capturesFromHardware() const { return impl_->audio->capturesFromHardware(); }
+
 void Engine::refreshDevices() { impl_->refreshDevices(); }
 
 void Engine::releaseIdleStream() { impl_->releaseIdleStream(); }

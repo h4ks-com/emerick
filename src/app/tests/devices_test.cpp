@@ -352,5 +352,10 @@ TEST_CASE("a blocked microphone clears the input of armed tracks only and names 
     CHECK(session.tracks[0].audioIn.deviceId.empty());
     CHECK(session.tracks[1].audioIn.deviceId.empty());
     CHECK(session.tracks[2].audioIn.deviceId == "interface");
-    CHECK(microphoneProblem(MicrophoneAccess::undecided)->contains("allow Emerick"));
+    CHECK(microphoneProblem(MicrophoneAccess::undecided)->contains("Allow Emerick in the system dialog"));
+}
+
+TEST_CASE("an offline backend never asks the system for microphone access") {
+    ProjectRig rig;
+    CHECK_FALSE(rig.controller->engine().capturesFromHardware());
 }

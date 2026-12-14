@@ -89,6 +89,8 @@ public:
     [[nodiscard]] const std::vector<MidiPortInfo>& midiPorts() const;
     // True once a backend reported a device change after the last listing.
     [[nodiscard]] bool devicesChanged() const;
+    // Whether the audio backend records from the machine's own inputs, as opposed to a test or null backend.
+    [[nodiscard]] bool capturesFromHardware() const;
     void refreshDevices();
 
     void play();

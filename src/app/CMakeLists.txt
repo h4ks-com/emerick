@@ -40,7 +40,6 @@ endif()
 
 qt_add_library(emerick_app STATIC
     action_params.cpp
-    microphone_access.cpp
     analysis_render.cpp
     audio_file.cpp
     audio_image.cpp
@@ -150,6 +149,7 @@ qt_add_library(emerick_app STATIC
     part_actions.cpp
     mcp_server.cpp
     mcp_tools.cpp
+    microphone_access.cpp
     monitor_actions.cpp
     monitor_source.cpp
     key_actions.cpp

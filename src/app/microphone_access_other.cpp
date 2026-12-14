@@ -4,6 +4,6 @@ namespace emerick::app {
 
 MicrophoneAccess microphoneAccess() { return MicrophoneAccess::allowed; }
 
-void requestMicrophoneAccess(const std::function<void()>& /*done*/) {}
+void requestMicrophoneAccess(QObject* /*context*/, const std::function<void()>& /*done*/) {}
 
 }  // namespace emerick::app

@@ -45,6 +45,7 @@ public:
     [[nodiscard]] std::vector<AudioDeviceInfo> devices() override;
     StreamLayout open(const StreamRequest& request, AudioCallback callback) override;
     void close() override;
+    [[nodiscard]] bool capturesFromHardware() const override { return true; }
 
 private:
     struct Impl;
@@ -64,6 +65,7 @@ public:
     [[nodiscard]] std::vector<AudioDeviceInfo> devices() override;
     StreamLayout open(const StreamRequest& request, AudioCallback callback) override;
     void close() override;
+    [[nodiscard]] bool capturesFromHardware() const override { return true; }
 
 private:
     struct Impl;

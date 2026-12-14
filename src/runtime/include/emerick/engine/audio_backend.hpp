@@ -88,6 +88,8 @@ public:
     // The callback runs on the audio thread from open until close returns.
     virtual StreamLayout open(const StreamRequest& request, AudioCallback callback) = 0;
     virtual void close() = 0;
+    // True for a backend that records from the machine's own audio inputs, which a system permission can silence.
+    [[nodiscard]] virtual bool capturesFromHardware() const { return false; }
 
     // Grows each time the system reports a device appearing or going away.
     [[nodiscard]] std::uint64_t deviceListVersion() const { return deviceListVersion_.load(std::memory_order_acquire); }

@@ -55,6 +55,7 @@ TEST_CASE("an armed track's take grows on its lane while recording, notes and wa
     QQuickItem* waveform = MainWindow::find(audioTake, "takeWaveform");
     REQUIRE(waveform != nullptr);
     CHECK(waveform->property("frames").toLongLong() > 0);
+    CHECK(midiTake->property("title").toString() == "Keys");
     CHECK(trackOf(main, keys).clips.empty());
     CHECK(trackOf(main, vox).clips.empty());
 
@@ -123,13 +124,13 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     });
     MainWindow::settle();
 
-    QQuickItem* badge = main.item("take.setActive:" + qid(clips[0].value));
-    QObject* menu = badge->findChild<QObject*>("take.setActive:" + qid(clips[0].value) + ":menu");
+    QQuickItem* badge = main.item("take.setActive:" + qid(clips[1].value));
+    QObject* menu = badge->findChild<QObject*>("take.setActive:" + qid(clips[1].value) + ":menu");
     REQUIRE(menu != nullptr);
     QQuickItem* first = nullptr;
     QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
     REQUIRE(first != nullptr);
-    CHECK(first->objectName() == "take.setActive:" + qid(clips[0].value) + ":" + qid(clips[0].value));
+    CHECK(first->objectName() == "take.setActive:" + qid(clips[1].value) + ":" + qid(clips[0].value));
     CHECK_FALSE(first->property("marked").toBool());
 
     QMetaObject::invokeMethod(first->property("action").value<QObject*>(), "trigger");
@@ -167,6 +168,23 @@ TEST_CASE("only a take of a group shows a take title, and the inspector names a 
     MainWindow::settle();
     CHECK(main.item("clip.name:" + qid(clips[1].value))->property("text").toString() == "Take 3");
     CHECK(main.item("inspector.clipTitle")->property("text").toString() == "Lead   Take 3");
+
+    const std::string riff = main.rig.run("track.addMidi", {{"name", "Riff"}}).at("id");
+    model::ClipId named;
+    main.rig.controller->project().editTrack(model::TrackId{riff}, "add takes", [&](model::Track& track) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = 1920;
+            clip.muted = muted;
+            clip.name = muted ? "" : "Riff";
+            clip.takeGroup = model::TakeGroupId{"named-group"};
+            named = clip.id;
+            track.clips.emplace_back(std::move(clip));
+        }
+    });
+    main.rig.run("selection.set", {{"clips", {named.value}}});
+    MainWindow::settle();
+    CHECK(main.item("inspector.clipTitle")->property("text").toString() == "Riff");
     main.rig.run("selection.clear");
     MainWindow::settle();
 }
@@ -195,6 +213,12 @@ TEST_CASE("the takes badge of stacked takes opens one menu, and picking a take c
     REQUIRE(menu != nullptr);
     REQUIRE(hidden != nullptr);
 
+    main.drag(main.item("take.setActive:" + qid(clips[1].value)),
+              QPointF{main.item("clip:" + qid(clips[1].value))->width(), 0});
+    CHECK(model::clipStart(*main.rig.controller->project().findClip(clips[1])->clip) > 0);
+    main.rig.run("project.undo");
+    MainWindow::settle();
+
     main.click(main.item("take.setActive:" + qid(clips[1].value)));
     REQUIRE(processUntil([&] { return menu->property("opened").toBool(); }));
     CHECK_FALSE(hidden->property("visible").toBool());
@@ -208,6 +232,36 @@ TEST_CASE("the takes badge of stacked takes opens one menu, and picking a take c
     CHECK_FALSE(hidden->property("visible").toBool());
     CHECK(main.rig.controller->project().undoName() == "play take");
     main.rig.run("project.undo");
+    MainWindow::settle();
+}
+
+TEST_CASE("the recording preview over a take group shows the title of the take it becomes") {
+    MainWindow& main = MainWindow::instance();
+    const std::string lead = main.rig.run("track.addMidi", {{"name", "Group"}}).at("id");
+    main.rig.controller->project().editTrack(model::TrackId{lead}, "add takes", [&](model::Track& track) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = 3840;
+            clip.muted = muted;
+            clip.takeGroup = model::TakeGroupId{"preview-group"};
+            track.clips.emplace_back(std::move(clip));
+        }
+    });
+    main.rig.run("transport.locate", {{"at", 0}});
+    main.rig.run("track.setArm", {{"track", lead}, {"value", true}});
+    main.rig.run("transport.record");
+    main.rig.midi->inject(kMidiPort, std::vector<std::uint8_t>{0x90, 60, 100},
+                          main.rig.audio->hostTimeAt(main.rig.audio->processedFrames()));
+
+    QQuickItem* preview = main.item("takePreview:" + qid(lead));
+    CHECK(processUntil([&] { return preview->property("title").toString() == "Take 3"; }));
+    REQUIRE(processUntil([&] {
+        QQuickItem* notes = MainWindow::find(preview, "takeNotes");
+        return notes != nullptr && notes->property("notes").toList().size() == 1;
+    }));
+    main.rig.run("transport.stop");
+    REQUIRE(processUntil([&] { return trackOf(main, lead).clips.size() == 3; }));
+    main.rig.run("track.setArm", {{"track", lead}, {"value", false}});
     MainWindow::settle();
 }
 

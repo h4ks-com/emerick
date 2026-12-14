@@ -449,7 +449,7 @@ Rectangle {
                         take: visible ? row.takePreview : {type: "", start: 0, length: 0, file: "", frames: 0, notes: [],
                                                           liveFrom: 0, lowKey: -1, highKey: -1}
                         frozen: visible ? row.takeFrozen : []
-                        title: row.name + "   Take " + (row.clips.length + 1)
+                        title: row.takePreview.title || row.name
                         pixelsPerTick: area.pixelsPerTick
                         viewFrom: area.scrollTicks
                         viewTo: area.scrollTicks + area.visibleTicks

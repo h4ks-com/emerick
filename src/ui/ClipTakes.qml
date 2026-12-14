@@ -9,9 +9,11 @@ Item {
 
     required property var clip
     readonly property var takes: clip.takes ?? []
+    // The takes of a group stack on one spot, so only the playing take, or else the newest, shows the badge.
+    readonly property var topTake: takes.find(take => take.active) ?? takes[takes.length - 1]
 
     objectName: "take.setActive:" + clip.id
-    visible: takes.length > 1
+    visible: takes.length > 1 && topTake.id === clip.id
     width: row.implicitWidth + 2 * Theme.space1
     height: Theme.clipLabelHeight
 
@@ -38,11 +40,9 @@ Item {
         id: hover
     }
 
-    // The badges of a group's takes stack on one spot, so we grab the press and only the topmost badge opens its menu.
-    TapHandler {
-        enabled: !Registry.readOnly
-        gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: choices.popup(badge, 0, badge.height)
+    // The clip body calls this on a tap on the badge, because a handler here would keep a drag from the clip body.
+    function openMenu() {
+        choices.popup(badge, 0, badge.height)
     }
 
     ToolTip.text: Registry.actionInfo("take.setActive").title

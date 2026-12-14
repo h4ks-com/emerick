@@ -214,6 +214,8 @@ public:
     void setDisplayPosition(std::optional<core::Ticks> ticks);
     [[nodiscard]] bool playing() const { return engine_.playing(); }
     [[nodiscard]] bool recording() const { return recording_; }
+    // Whether the recording that runs makes takes of the cycle.
+    [[nodiscard]] bool recordingCycle() const { return recording_ && recordingCycle_; }
     // Set while the audio device stopped calling back, until it runs again.
     [[nodiscard]] QString streamError() const;
     [[nodiscard]] QString tempoText() const;
@@ -340,7 +342,7 @@ private:
     void poll();
     void readLevels();
     void addTake(const engine::RecordedTake& take);
-    void joinTakeGroup(model::Track& track, const engine::RecordedTake& take);
+    void joinTakeGroup(model::Track& track, const engine::RecordedTake& take, model::TakeGroupId overlapped);
     void updatePreviews();
     void updatePreview(const std::string& trackId, engine::TakeProgress progress);
     void endPreview(const std::string& trackId);

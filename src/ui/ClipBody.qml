@@ -426,7 +426,11 @@ Item {
             item.timeline.dragRows = rows
         }
         // We move the clip to another track only on release, because that rebuilds both rows and this item with them.
-        onReleased: {
+        onReleased: mouse => {
+            if (!dragging && mouse.button === Qt.LeftButton && takeBadge.visible
+                    && takeBadge.contains(move.mapToItem(takeBadge, mouse.x, mouse.y))) {
+                takeBadge.openMenu()
+            }
             const item = content.clipItem
             const row = item.rowIndex + rows
             const accepted = rows === 0 || item.timeline.rowAccepts(row, item.clip.type)

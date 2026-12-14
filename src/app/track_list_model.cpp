@@ -9,6 +9,7 @@
 #include <functional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -18,6 +19,7 @@
 #include "emerick/app/project_state.hpp"
 #include "emerick/app/track_rows.hpp"
 #include "emerick/model/automation.hpp"
+#include "emerick/model/clip_edit.hpp"
 #include "emerick/model/controls.hpp"
 #include "emerick/model/midi_notes.hpp"
 
@@ -108,6 +110,11 @@ QVariantMap TrackListModel::previewEntry(const model::TrackId& id, ClipType type
     }
     entry["lowKey"] = keys.first <= keys.second ? keys.first : -1;
     entry["highKey"] = keys.first <= keys.second ? keys.second : -1;
+    const model::Track& track = *project_.track(id);
+    const core::Ticks end = preview->start + std::max<core::Ticks>(1, entry["length"].toLongLong());
+    if (controller_.recordingCycle() || !model::overlappedTakeGroup(track, preview->start, end).empty()) {
+        entry["title"] = qs("Take " + std::to_string(track.clips.size() + 1));
+    }
     return entry;
 }
 

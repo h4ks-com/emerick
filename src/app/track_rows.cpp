@@ -89,10 +89,8 @@ QVariantMap clipEntry(const model::Track& track, const model::Clip& clip, const 
     const core::TempoMap& tempo = context.tempo;
     const core::Ticks start = model::clipStart(clip);
     const core::Ticks end = model::clipEnd(clip);
-    const std::string title =
-        model::clipTakeGroup(clip).empty() ? model::clipName(clip) : model::takeTitle(track, clip);
     QVariantMap entry{{"id", qs(model::clipId(clip).value)},
-                      {"title", qs(title)},
+                      {"title", qs(model::clipTitle(track, clip))},
                       {"muted", model::clipMuted(clip)},
                       {"name", qs(model::clipName(clip))},
                       {"start", QVariant::fromValue(start)},
@@ -134,7 +132,7 @@ std::vector<TakeEntry> takeEntries(const model::Track& track, const model::TakeG
     const model::Clip* active = model::activeTake(track, group);
     std::vector<TakeEntry> entries;
     for (const model::Clip* clip : model::takesOf(track, group)) {
-        entries.push_back({.clip = clip, .title = model::takeTitle(track, *clip), .active = clip == active});
+        entries.push_back({.clip = clip, .title = model::clipTitle(track, *clip), .active = clip == active});
     }
     return entries;
 }

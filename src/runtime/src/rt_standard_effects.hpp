@@ -50,6 +50,12 @@ private:
     float k_ = 0.0F;
     float targetG_ = 0.0F;
     float targetK_ = 0.0F;
+    double cutoff_ = 0.0;
+    double maxCutoff_ = 0.0;
+    double sampleRate_ = 0.0;
+    double lfoStep_ = 0.0;
+    double lfoPhase_ = 0.0;
+    float lfoDepth_ = 0.0F;
 };
 
 class Saturation {

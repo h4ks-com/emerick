@@ -118,6 +118,25 @@ TEST_CASE("a filter's cutoff jump glides, so a sweep never steps the signal") {
     CHECK(largest < 0.5F * 2.0F * std::numbers::pi_v<float> * 3000.0F / kRate * 1.1F);
 }
 
+TEST_CASE("a filter's lfo moves the cutoff over time, and depth 0 leaves it fixed") {
+    const std::vector<float> tone = sine(2000, 96000);
+    const auto levels = [&](float depth) {
+        const std::vector<float> out =
+            runMono(EffectType::filter, tone,
+                    paramsWith(EffectType::filter, {{"cutoff", 1000}, {"lfoRate", 2}, {"lfoDepth", depth}}));
+        std::vector<float> peaks;
+        for (std::size_t at = 2400; at + 2400 <= out.size(); at += 2400) {
+            const auto window = std::span(out).subspan(at, 2400);
+            peaks.push_back(std::abs(*std::ranges::max_element(window, {}, [](float v) { return std::abs(v); })));
+        }
+        return std::ranges::minmax(peaks);
+    };
+    const auto [fixedLow, fixedHigh] = levels(0);
+    CHECK(fixedHigh - fixedLow < 0.01F);
+    const auto [movingLow, movingHigh] = levels(2);
+    CHECK(movingHigh - movingLow > 0.2F);
+}
+
 TEST_CASE("a high pass filter attenuates 100 Hz, and resonance lifts the cutoff") {
     const std::vector<float> low = sine(100, 48000);
     const EffectParams highPass = paramsWith(EffectType::filter, {{"mode", 1}, {"cutoff", 1000}});

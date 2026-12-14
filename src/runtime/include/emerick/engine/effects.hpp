@@ -67,7 +67,7 @@ enum class DelayParam : std::uint8_t { time, sync, note, feedback, mix, highCut 
 enum class ReverbParam : std::uint8_t { size, decay, damping, preDelay, mix };
 enum class LimiterParam : std::uint8_t { ceiling, release, gain };
 enum class GateParam : std::uint8_t { threshold, range, attack, hold, release };
-enum class FilterParam : std::uint8_t { mode, cutoff, resonance, slope };
+enum class FilterParam : std::uint8_t { mode, cutoff, resonance, slope, lfoRate, lfoDepth };
 enum class SaturationParam : std::uint8_t { drive, character, output, mix, harmonics };
 enum class ChorusParam : std::uint8_t { rate, depth, delay, feedback, mix };
 enum class UtilityParam : std::uint8_t { gain, width, mono, invertLeft, invertRight, balance };
@@ -177,6 +177,8 @@ inline constexpr std::array kFilterParams{
     EffectParam{"cutoff", "Cutoff", "Hz", kMinFrequency, kMaxFrequency, 2000, ParamKind::number, true},
     EffectParam{"resonance", "Resonance", "%", 0, 100, 0},
     EffectParam{"slope", "Slope", "", 0, kFilterSlopes.size() - 1, 0, ParamKind::choice, false, kFilterSlopes},
+    EffectParam{"lfoRate", "LFO rate", "Hz", 0.05F, 10, 1, ParamKind::number, true},
+    EffectParam{"lfoDepth", "LFO depth", "oct", 0, 4, 0},
 };
 
 inline constexpr std::array kSaturationParams{

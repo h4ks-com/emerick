@@ -65,9 +65,12 @@ Filter::Filter(std::size_t channels) : states_(channels) {}
 void Filter::update(const EffectParams& params, const EffectContext& context) {
     mode_ = choiceParam<FilterMode>(params, FilterParam::mode, kFilterModes.size());
     steep_ = param(params, FilterParam::slope) >= 0.5F;
-    const double cutoff =
-        std::clamp(static_cast<double>(param(params, FilterParam::cutoff)), 1.0, context.sampleRate * kNyquistLimit);
-    targetG_ = static_cast<float>(std::tan(std::numbers::pi * cutoff / context.sampleRate));
+    sampleRate_ = context.sampleRate;
+    maxCutoff_ = sampleRate_ * kNyquistLimit;
+    cutoff_ = std::clamp(static_cast<double>(param(params, FilterParam::cutoff)), 1.0, maxCutoff_);
+    targetG_ = static_cast<float>(std::tan(std::numbers::pi * cutoff_ / sampleRate_));
+    lfoStep_ = param(params, FilterParam::lfoRate) / sampleRate_;
+    lfoDepth_ = param(params, FilterParam::lfoDepth);
     const float resonance = std::clamp(param(params, FilterParam::resonance) / kPercent, 0.0F, 1.0F);
     targetK_ = 1.0F / (kFilterQ * std::pow(kMaxResonanceQ / kFilterQ, resonance));
     if (!primed_) {
@@ -78,6 +81,13 @@ void Filter::update(const EffectParams& params, const EffectContext& context) {
 }
 
 void Filter::process(std::span<float* const> channels, Frames offset, Frames frames) {
+    if (lfoDepth_ > 0.0F) {
+        lfoPhase_ += lfoStep_ * static_cast<double>(frames);
+        lfoPhase_ -= std::floor(lfoPhase_);
+        const double octaves = static_cast<double>(lfoDepth_) * std::sin(2.0 * std::numbers::pi * lfoPhase_);
+        const double cutoff = std::clamp(cutoff_ * std::exp2(octaves), 1.0, maxCutoff_);
+        targetG_ = static_cast<float>(std::tan(std::numbers::pi * cutoff / sampleRate_));
+    }
     const float gStep = (targetG_ - g_) / static_cast<float>(frames);
     const float kStep = (targetK_ - k_) / static_cast<float>(frames);
     const float startG = g_;

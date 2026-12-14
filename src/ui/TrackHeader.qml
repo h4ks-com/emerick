@@ -27,6 +27,7 @@ Rectangle {
     property string stretchMode
     readonly property bool warpView: Nav.warpTracks.indexOf(trackId) >= 0
     readonly property var stretchModes: Registry.actionInfo("clip.setStretchMode").choices
+    readonly property bool stretchInFirstRow: audio && warpView && !roomy
     // The row a drag would move this track to, or -1 while no drag runs.
     property int dropIndex: -1
     property Item trackList
@@ -39,6 +40,15 @@ Rectangle {
     readonly property var automationModes: Registry.actionInfo("automation.setMode").choices
 
     signal contextRequested()
+
+    component StretchPicker: AutomationPicker {
+        actionId: "clip.setStretchMode"
+        trackId: header.trackId
+        enabled: !Registry.readOnly
+        current: header.stretchModes.find(mode => mode.id === header.stretchMode)?.title ?? ""
+        choices: header.stretchModes
+        ToolTip.text: "Set stretch mode"
+    }
 
     readonly property bool selected: Nav.selectedTracks.indexOf(trackId) >= 0
     readonly property bool roomy: height >= Theme.headerButton * 2 + Theme.space3
@@ -155,7 +165,9 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: Theme.space1
+                Layout.preferredWidth: header.stretchInFirstRow ? nameLabel.implicitWidth : -1
                 Label {
+                    id: nameLabel
                     objectName: "track.name:" + header.trackId
                     anchors.fill: parent
                     visible: !rename.visible
@@ -204,6 +216,15 @@ Rectangle {
                 }
             }
 
+            // A row too short for a second row shows the picker here, sharing the name's room in place of the menu button.
+            StretchPicker {
+                objectName: header.roomy ? "" : "clip.setStretchMode:" + header.trackId
+                visible: header.stretchInFirstRow
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: implicitWidth
+            }
+
             Loader {
                 active: header.headerComponent !== ""
                 source: header.headerComponent
@@ -240,6 +261,7 @@ Rectangle {
                 iconName: "dots-three"
                 iconColor: Theme.inkDim
                 visible: (hover.hovered || Nav.trackMenu === header.trackId) && !Registry.readOnly
+                         && !header.stretchInFirstRow
                 implicitWidth: Theme.headerButton
                 implicitHeight: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
@@ -284,14 +306,9 @@ Rectangle {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.iconSize + Theme.space2
 
-            AutomationPicker {
-                actionId: "clip.setStretchMode"
-                trackId: header.trackId
-                enabled: !Registry.readOnly
+            StretchPicker {
+                objectName: header.roomy ? "clip.setStretchMode:" + header.trackId : ""
                 visible: header.audio && header.warpView
-                current: header.stretchModes.find(mode => mode.id === header.stretchMode)?.title ?? ""
-                choices: header.stretchModes
-                ToolTip.text: "Set stretch mode"
             }
             AutomationPicker {
                 actionId: "automation.setMode"

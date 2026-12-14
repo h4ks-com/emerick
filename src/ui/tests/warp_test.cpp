@@ -2,6 +2,7 @@
 #include <QVariantList>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -83,9 +84,11 @@ TEST_CASE("the warp view button shows a track's onsets and its stretch mode, and
 }
 
 TEST_CASE("a track header in warp view fits its name, buttons and stretch mode picker side by side") {
+    const int trackHeight = GENERATE(kDefaultTrackHeight, 40);
     MainWindow& main = MainWindow::instance();
     const Take take = addTake(main, {0.5});
     main.rig.registry.setSetting("view.headerWidth", 240);
+    main.rig.nav.setTrackHeight(trackHeight);
     main.rig.run("track.toggleWarpView", {{"track", take.track}});
     MainWindow::settle();
 
@@ -97,24 +100,32 @@ TEST_CASE("a track header in warp view fits its name, buttons and stretch mode p
         header = header->parentItem();
     }
     REQUIRE(header->width() == 240);
+    REQUIRE(header->height() == trackHeight);
     std::vector<QRectF> boxes;
     for (const char* name : {"track.select", "track.name", "clip.setStretchMode", "track.toggleWarpView",
                              "track.showMenu", "track.setMute", "track.setSolo", "track.setArm", "track.setMonitor"}) {
+        CAPTURE(name, trackHeight);
         QQuickItem* item = MainWindow::find(header, QString{name} + ":" + qid(take.track));
+        if (QString{name} == "track.showMenu" && trackHeight < kDefaultTrackHeight) {
+            CHECK(item == nullptr);
+            continue;
+        }
         REQUIRE(item != nullptr);
-        CAPTURE(name);
-        CHECK(item->isVisible());
         const QRectF box = item->mapRectToItem(header, QRectF{0, 0, item->width(), item->height()});
         CHECK(box.left() >= 0);
         CHECK(box.right() <= header->width());
+        CHECK(box.top() >= 0);
+        CHECK(box.bottom() <= header->height());
         for (const QRectF& other : boxes) {
             CHECK_FALSE(box.intersects(other));
         }
         boxes.push_back(box);
     }
-    CHECK(boxes.at(1).width() >= 30);
+    CHECK(boxes.at(1).width() >= (trackHeight < kDefaultTrackHeight ? 20 : 30));
+    CHECK(boxes.at(2).width() >= 30);
 
     main.rig.run("track.toggleWarpView", {{"track", take.track}});
+    main.rig.nav.setTrackHeight(kDefaultTrackHeight);
 }
 
 TEST_CASE("dragging a warp marker stretches its neighbors in one undo step, and Alt-drag slides the audio under it") {

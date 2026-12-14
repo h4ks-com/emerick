@@ -258,7 +258,7 @@ void registerInstrumentActions(Registry& registry, ProjectController& controller
                                 return described;
                             },
                         .menus = {kTrackContextMenu},
-                        .notifies = true});
+                        .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "instrument.setParam",
          .title = "Set instrument setting",

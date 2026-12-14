@@ -111,7 +111,7 @@ void registerPluginActions(Registry& registry, Nav& nav, PluginCatalog& catalog)
                  return catalogJson(catalog);
              },
          .menus = {kPluginsMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "plugins.list",
          .title = "List plugins",
@@ -121,7 +121,7 @@ void registerPluginActions(Registry& registry, Nav& nav, PluginCatalog& catalog)
          .category = "Plugins",
          .run = [&registry, &catalog](const Json&) { return catalogJson(scannedCatalog(registry, catalog)); },
          .menus = {kPluginsMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 }  // namespace emerick::app

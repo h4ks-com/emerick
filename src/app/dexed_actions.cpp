@@ -152,7 +152,7 @@ void registerDexedActions(Registry& registry, ProjectController& controller, Nav
                  listed["program"] = state.program + 1;
                  return listed;
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "dexed.load",
          .title = "Load DX7 program",

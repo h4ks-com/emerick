@@ -446,7 +446,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                         .dialog = FileDialog{.param = "path",
                                              .mode = FileDialogMode::Open,
                                              .nameFilter = "Audio files (*.wav *.aif *.aiff)"},
-                        .notifies = true});
+                        .display = ResultDisplay::dialog});
     Json imageSchema = fileSchema;
     imageSchema["out"] = {{"type", "string"}};
     imageSchema["kind"] = {{"type", "string"},
@@ -476,7 +476,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
          .dialog =
              FileDialog{
                  .param = "path", .mode = FileDialogMode::Open, .nameFilter = "Audio files (*.wav *.aif *.aiff)"},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "render.analyze",
          .title = "Analyze mix",
@@ -498,7 +498,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                  return withWarnings(analyzeSection(readAudio(file), params, document.tempo), controller);
              },
          .menus = {kFileMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     Json rangeSchema = positionRangeSchema();
     rangeSchema["resolution"] = Json::object();
     Json trackSchema = rangeSchema;
@@ -517,7 +517,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
          .category = "Analyze",
          .schema = {{"required", {"track"}}, {"properties", trackSchema}},
          .run = [&controller, &registry](const Json& params) { return analyzeTrack(controller, registry, params); },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = kTracksAnalyzeAction,
          .title = "Analyze all tracks",
@@ -550,7 +550,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                                      std::ranges::to<Json::array_t>();
                  return Json{{"message", std::format("{} tracks analyzed", tracks.size())}, {"tracks", tracks}};
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = kMixInspectAction,
          .title = "Inspect mix",
@@ -568,7 +568,7 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
          .run = [&controller, &registry,
                  renders](const Json& params) { return renders->inspectMix(controller, registry, params); },
          .menus = {kFileMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 }  // namespace emerick::app

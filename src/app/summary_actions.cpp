@@ -265,7 +265,7 @@ void registerSummaryActions(Registry& registry, ProjectController& controller) {
          .schema = {{"properties", {{"track", {{"type", "string"}}}, {"clip", {{"type", "string"}}}}}},
          .run = [&controller](const Json& params) { return withMessage(analyzeMidi(controller, params).at("clips")); },
          .menus = {kTrackMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction({.id = "project.summary",
                         .title = "Summarize project",
                         .description = "Tempo, meter, length, position, each track's mix, devices and contents, and "
@@ -274,7 +274,7 @@ void registerSummaryActions(Registry& registry, ProjectController& controller) {
                         .category = "Project",
                         .run = [&controller, &registry](const Json&) { return projectSummary(controller, registry); },
                         .menus = {kFileMenu},
-                        .notifies = true});
+                        .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "project.waitReady",
          .title = "Wait for instruments to load",

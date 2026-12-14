@@ -107,7 +107,7 @@ void registerTemplateActions(app::Registry& registry) {
              },
          .menus = {kYamahaMenu},
          .confirm = kInstallSteps,
-         .notifies = true});
+         .display = app::ResultDisplay::dialog});
     registry.addAction(
         {.id = "yamaha.template.save",
          .title = "Save keyboard template",
@@ -129,7 +129,7 @@ void registerTemplateActions(app::Registry& registry) {
                                    .mode = app::FileDialogMode::Save,
                                    .nameFilter = "MIDI templates (*.mis)",
                                    .suffix = "mis"},
-         .notifies = true});
+         .display = app::ResultDisplay::dialog});
 }
 
 }  // namespace emerick::yamaha

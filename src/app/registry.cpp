@@ -835,8 +835,13 @@ void Registry::activate(const QString& id, const QVariantMap& params) {
 std::optional<Json> Registry::runFromUi(const std::string& id, const Json& params) const {
     const Action* found = action(id);
     const auto notify = [&](const QString& text, const QVariantList& issues = {}) {
-        if (found != nullptr && found->notifies) {
+        if (found == nullptr) {
+            return;
+        }
+        if (found->display == ResultDisplay::dialog) {
             emit noticeRaised(qs(found->title), text, issues);
+        } else if (found->display == ResultDisplay::toast && !text.isEmpty()) {
+            emit toastRaised(text);
         }
     };
     // A gesture runs its calls every frame, so we tell the user about its first failure only.
@@ -850,9 +855,6 @@ std::optional<Json> Registry::runFromUi(const std::string& id, const Json& param
     try {
         Json result = run(id, params, ActionSource::Ui);
         const auto issues = result.find("issues");
-        if (found != nullptr && found->toasts && result.contains("message")) {
-            emit toastRaised(qs(result.at("message").get<std::string>()));
-        }
         notify(qs(result.value("message", std::string{})),
                issues != result.end() && issues->is_array() ? toVariant(*issues).toList() : QVariantList{});
         return result;

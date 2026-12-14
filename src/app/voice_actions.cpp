@@ -86,7 +86,7 @@ Action importAction(Registry& registry, Voices& voices, FileDialog dialog) {
                                                                optionalParam<bool>(params, "replace").value_or(false)));
                 },
             .dialog = std::move(dialog),
-            .notifies = true};
+            .display = ResultDisplay::dialog};
 }
 
 }  // namespace

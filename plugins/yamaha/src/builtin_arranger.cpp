@@ -519,7 +519,7 @@ void registerBuiltinArranger(app::Registry& registry, app::ProjectController& co
          .run = [&registry, &controller,
                  &nav](const Json& params) { return listedStyles(registry, controller, nav, params); },
          .menus = {kYamahaMenu},
-         .notifies = true});
+         .display = app::ResultDisplay::dialog});
     registry.addAction(
         {.id = "arranger.style.notes",
          .title = "List style notes",
@@ -534,7 +534,7 @@ void registerBuiltinArranger(app::Registry& registry, app::ProjectController& co
          .run = [builtin, &registry, &controller,
                  &nav](const Json& params) { return notes(*builtin, registry, controller, nav, params); },
          .menus = {kYamahaMenu},
-         .notifies = true});
+         .display = app::ResultDisplay::dialog});
     registry.addAction({.id = "arranger.freeze",
                         .title = "Freeze arranger parts",
                         .description =

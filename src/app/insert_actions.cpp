@@ -211,7 +211,7 @@ void registerInsertEdits(Registry& registry, ProjectController& controller) {
                  described["message"] = std::to_string(described.at("params").size()) + " settings";
                  return described;
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 void registerInsertEditor(Registry& registry, ProjectController& controller, Nav& nav) {

@@ -292,7 +292,7 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
                               .mode = FileDialogMode::Save,
                               .nameFilter = "Audio files (*.wav *.flac *.ogg *.opus *.mp3)",
                               .suffix = "wav"},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction({.id = "dynamic.check",
                         .title = "Check song",
                         .description = checkDescription(),
@@ -300,7 +300,7 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
                         .keywords = {"parts", "triggers", "clicks", "issues"},
                         .category = "Parts",
                         .run = [&controller, &registry](const Json&) { return check(controller, registry); },
-                        .notifies = true});
+                        .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "dynamic.export",
          .title = "Export dynamic song",
@@ -322,7 +322,7 @@ void registerDynamicActions(Registry& registry, ProjectController& controller) {
          .run = [&controller,
                  &registry](const Json& params) { return exportDynamicSong(controller, registry, params); },
          .dialog = FileDialog{.param = "folder", .mode = FileDialogMode::Folder},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 }  // namespace emerick::app

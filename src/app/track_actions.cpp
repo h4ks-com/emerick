@@ -239,7 +239,7 @@ void registerAudioDefault(Registry& registry, ProjectController& controller, con
              },
          .menus = {kTrackContextMenu, kLaneContextMenu},
          .picker = deviceChoices,
-         .toasts = true});
+         .display = ResultDisplay::toast});
 }
 
 model::MidiRoute defaultMidiInput(ProjectController& controller) {

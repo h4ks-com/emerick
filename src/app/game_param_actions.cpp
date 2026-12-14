@@ -131,7 +131,7 @@ void registerGameParams(Registry& registry, ProjectController& controller) {
                  controller.project().setGameParams(std::move(all), "add game parameter");
                  return gameParamJson(controller, added);
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "gameParam.edit",
          .title = "Edit game parameter",
@@ -157,7 +157,7 @@ void registerGameParams(Registry& registry, ProjectController& controller) {
                  controller.project().setGameParams(std::move(all), "edit game parameter");
                  return gameParamJson(controller, edited);
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "gameParam.remove",
          .title = "Remove game parameter",
@@ -185,7 +185,7 @@ void registerGameParams(Registry& registry, ProjectController& controller) {
                  });
                  return Json{{"removed", removed.id.value}, {"gameParams", gameParamsJson(controller)}};
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = kSetGameParamKeys.id,
          .title = kSetGameParamKeys.title,
@@ -245,7 +245,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
                            [&](model::Track& edited) { edited.paramLanes.push_back(lane); });
                  return laneResult(controller, target.track, game.id, target.param.id);
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "paramLane.remove",
          .title = "Remove param lane",
@@ -269,7 +269,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
                  });
                  return Json{{"track", track.value}, {"gameParam", game.id.value}, {"param", target}};
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "paramLane.addPoint",
          .title = "Add param lane point",
@@ -303,7 +303,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
                  result["point"] = point.id.value;
                  return result;
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "paramLane.setPoint",
          .title = "Edit param lane point",
@@ -342,7 +342,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
                  });
                  return laneResult(controller, ref.track, ref.gameParam, ref.param);
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction({.id = "paramLane.removePoint",
                         .title = "Remove param lane point",
                         .description = "Removes a point from its param lane.",
@@ -359,7 +359,7 @@ void registerParamLanes(Registry& registry, ProjectController& controller, Nav& 
                                 });
                                 return laneResult(controller, ref.track, ref.gameParam, ref.param);
                             },
-                        .notifies = true});
+                        .display = ResultDisplay::dialog});
 }
 
 }  // namespace

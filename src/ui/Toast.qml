@@ -21,7 +21,7 @@ Popup {
 
     Timer {
         id: hideTimer
-        interval: Theme.toastMilliseconds
+        interval: Theme.noticeDuration
         onTriggered: toast.close()
     }
 

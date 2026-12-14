@@ -104,6 +104,8 @@ struct MenuChoice {
     std::vector<MenuChoice> choices = {};
 };
 
+enum class ResultDisplay : std::uint8_t { none, dialog, toast };
+
 struct Action {
     std::string id = {};
     std::string title = {};
@@ -141,10 +143,8 @@ struct Action {
     bool runsLua = false;
     // An action that only changes the window or the desktop, which a headless run refuses.
     bool windowOnly = false;
-    // A UI run tells the user the outcome: the result's message, or the error text when it fails.
-    bool notifies = false;
-    // A UI run briefly shows the result's message, which suits an action whose outcome needs no dialog.
-    bool toasts = false;
+    // How a UI run tells the user the result's message. A failure always shows its error text in a dialog.
+    ResultDisplay display = ResultDisplay::none;
     // String params, such as a password, that the action log and every error show masked.
     std::vector<std::string> secretParams = {};
 };

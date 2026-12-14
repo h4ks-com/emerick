@@ -255,7 +255,7 @@ void registerAuditionAction(Registry& registry, ProjectController& controller) {
                  }
                  return result.json;
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 VoicePreview::VoicePreview(const Registry& registry, ProjectController& controller, QObject* parent)

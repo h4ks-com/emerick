@@ -78,10 +78,14 @@ TEST_CASE("baking sustain from the menu shows how many notes changed, and a resu
                      [&](const QString& title, const QString& text) { notices.append(title + ": " + text); });
 
     keys.rig.registry.activate("midi.bakeSustain", {{"clip", QString::fromStdString(keys.clip)}, {"mode", "legato"}});
-    CHECK(notices == QStringList{"Bake sustain into note lengths: 1 notes changed"});
+    CHECK(notices == QStringList{"Bake sustain into note lengths: Changed 1 note"});
+    keys.add(67, 1920, 200);
+    keys.add(69, 2880, 200);
+    keys.rig.registry.activate("midi.bakeSustain", {{"clip", QString::fromStdString(keys.clip)}, {"mode", "legato"}});
+    CHECK(notices.back() == "Bake sustain into note lengths: Changed 2 notes");
 
     keys.rig.registry.activate("gameParam.add", {{"name", "danger"}});
-    CHECK(notices.size() == 1);
+    CHECK(notices.size() == 2);
 }
 
 TEST_CASE("baking legato rings chords into the next chord and rejects an unknown mode") {

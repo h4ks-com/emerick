@@ -39,7 +39,7 @@ Json bakeSustain(ProjectController& controller, const Nav& nav, const Json& para
     editNotes(controller, clip, "bake sustain",
               [&](model::MidiClip& edited) { result = model::bakeSustain(edited, options); });
     Json state = notesResult(controller, clip, {});
-    state["message"] = std::format("{} notes changed", result.notesChanged);
+    state["message"] = std::format("Changed {} {}", result.notesChanged, result.notesChanged == 1 ? "note" : "notes");
     state["notesChanged"] = result.notesChanged;
     state["pedalEventsRemoved"] = result.pedalEventsRemoved;
     return state;

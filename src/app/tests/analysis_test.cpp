@@ -361,6 +361,23 @@ TEST_CASE("track analyze measures one track as its stem with its five bands in o
     CHECK_THROWS_AS(rig.run("track.analyze", {{"track", vox}, {"from", -5}}), AppError);
 }
 
+TEST_CASE("a lone gain automation point holds its level over the fader and the track warns about it") {
+    ProjectRig rig;
+    const std::string plain = addTrack(rig, "Plain", sine(440, 0.5, 8));
+    const std::string held = addTrack(rig, "Held", sine(440, 0.5, 8));
+    rig.run("automation.addPoint", {{"track", held}, {"tick", 5000}, {"value", -12.0}});
+
+    const double level = rig.run("track.analyze", {{"track", plain}}).at("integratedLufs");
+    CHECK(rig.run("track.analyze", {{"track", held}}).at("integratedLufs").get<double>() ==
+          Approx(level - 12.0).margin(0.3));
+    rig.controller->flush();
+    CHECK(rig.controller->trackErrors().value(qs(held)).toString().contains("one point at -12.0 dB"));
+    CHECK_FALSE(rig.controller->trackErrors().contains(qs(plain)));
+    rig.run("automation.addPoint", {{"track", held}, {"tick", 9000}, {"value", -3.0}});
+    rig.controller->flush();
+    CHECK_FALSE(rig.controller->trackErrors().contains(qs(held)));
+}
+
 TEST_CASE("analyzing all tracks lists each audio track and bus with its levels and bands") {
     ProjectRig rig;
     CHECK(rig.run("tracks.analyze").at("tracks").empty());

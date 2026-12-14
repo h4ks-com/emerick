@@ -56,5 +56,7 @@ void registerPianoRollActions(Registry& registry, ProjectController& controller,
 void registerNoteClipboard(Registry& registry, ProjectController& controller, Nav& nav);
 // The controller lanes under the piano roll notes and the edits of their values.
 void registerControlActions(Registry& registry, ProjectController& controller, Nav& nav);
+// The actions that fix up a recorded MIDI clip: baking sustain into note lengths.
+void registerMidiCleanupActions(Registry& registry, ProjectController& controller, Nav& nav);
 
 }  // namespace emerick::app

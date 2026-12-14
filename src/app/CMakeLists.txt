@@ -151,6 +151,7 @@ qt_add_library(emerick_app STATIC
     mcp_tools.cpp
     monitor_actions.cpp
     monitor_source.cpp
+    midi_cleanup_actions.cpp
     note_actions.cpp
     note_edit.cpp
     metronome_actions.cpp
@@ -250,6 +251,7 @@ if(EMERICK_BUILD_TESTS)
         tests/mcp_server_test.cpp
         tests/note_test.cpp
         tests/metronome_test.cpp
+        tests/midi_cleanup_test.cpp
         tests/midi_import_test.cpp
         tests/midi_source_test.cpp
         tests/monitor_test.cpp

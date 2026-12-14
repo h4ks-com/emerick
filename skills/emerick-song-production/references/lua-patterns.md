@@ -59,6 +59,8 @@ run("midi.addNote", { clip = clip, notes = { { pitch = 40, start = 0, length = P
 - The bundled General MIDI instrument plays drums on MIDI channel 10: pass `channel = 10` to `midi.addNote`, and pick a kit with its `Drum kit` param. Notes on other channels play the melodic `Sound`.
 - One long clip per part is simplest: the script decides what plays where, so the clips need no structure.
 - Pitch bend and controllers go in as lanes: `midi.setControl {clip, lane = "pitchBend", from, to, points = {{at, value}}}`, with bend values from -8192 to 8191.
+- `midi.bakeSustain {clip, mode = "pedal" | "legato"}` writes sustain into note lengths as one undo step: `pedal` turns CC 64 into lengths and removes the pedal events, `legato` rings each chord into the next chord and each bass note into the next bass note. `overlapTicks` and `retriggerGapTicks` tune both.
+- `midi.findMishits {clip | track, sectionBars}` lists notes that look wrong, with a reason each (`differsFromRepeats`, `tooShort`, `tooSoft`, `doubleStruck`, `neighbourKey`), their ids and positions, and changes nothing. Fix them with `midi.moveNotes`, `midi.resizeNotes`, `midi.setVelocity` or `midi.deleteNotes`.
 
 ## Effects, buses and sends
 

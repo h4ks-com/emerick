@@ -377,6 +377,7 @@ void registerNoteActions(Registry& registry, ProjectController& controller, Nav&
     registerNoteEdits(registry, controller, nav, defaults);
     registerNoteClipboard(registry, controller, nav);
     registerControlActions(registry, controller, nav);
+    registerMidiCleanupActions(registry, controller, nav);
 }
 
 }  // namespace emerick::app

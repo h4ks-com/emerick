@@ -340,6 +340,7 @@ void registerProjectActions(Registry& registry, ProjectController& controller, N
     registerExportActions(registry, controller, nav, views);
     registerSummaryActions(registry, controller);
     registerKeyActions(registry, controller, nav);
+    registerTempoActions(registry, controller, nav);
     registerMetronome(registry, controller, nav);
     registerProjectFolderActions(registry, controller, nav);
     registry.addAction({.id = "devices.list",

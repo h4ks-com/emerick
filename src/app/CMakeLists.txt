@@ -158,6 +158,7 @@ qt_add_library(emerick_app STATIC
     monitor_actions.cpp
     monitor_source.cpp
     key_actions.cpp
+    tempo_actions.cpp
     midi_cleanup_actions.cpp
     note_actions.cpp
     note_edit.cpp
@@ -271,6 +272,7 @@ if(EMERICK_BUILD_TESTS)
         tests/note_test.cpp
         tests/metronome_test.cpp
         tests/midi_cleanup_test.cpp
+        tests/tempo_actions_test.cpp
         tests/midi_import_test.cpp
         tests/midi_source_test.cpp
         tests/monitor_test.cpp

@@ -5,6 +5,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -71,25 +72,8 @@ Json audioKey(const ProjectController& controller, const Registry& registry, con
         const AudioData audio = readAudio(registry.checkedPath(param<std::string>(params, "path"), PathAccess::Read));
         return keysJson(engine::chromagram(audioSection(audio, params).audio.channels, audio.sampleRate));
     }
-    std::vector<const model::AudioClip*> clips;
-    if (params.contains("clip")) {
-        const std::optional<model::ClipRef> found = project.findClip(clipParam(project, params));
-        const auto* audio = found ? std::get_if<model::AudioClip>(found->clip) : nullptr;
-        if (audio == nullptr) {
-            throw AppError("pass an audio clip, or use midi.detectKey for MIDI");
-        }
-        clips.push_back(audio);
-    } else if (params.contains("track")) {
-        for (const model::Clip& clip : model::findTrack(project.document(), trackParam(project, params))->clips) {
-            if (const auto* audio = std::get_if<model::AudioClip>(&clip); audio != nullptr && !audio->muted) {
-                clips.push_back(audio);
-            }
-        }
-    } else {
-        throw AppError("pass path, clip or track");
-    }
     engine::PitchClassWeights total{};
-    for (const model::AudioClip* clip : clips) {
+    for (const model::AudioClip* clip : targetAudioClips(project, params, "midi.detectKey")) {
         addWeights(total, chromaOfClip(*clip, tempo, controller.folder()));
     }
     return keysJson(total);
@@ -116,6 +100,28 @@ Json midiKey(const ProjectController& controller, const Nav& nav, const Json& pa
 }
 
 }  // namespace
+
+std::vector<const model::AudioClip*> targetAudioClips(const model::Project& project, const Json& params,
+                                                      std::string_view midiAction) {
+    if (params.contains("clip")) {
+        const std::optional<model::ClipRef> found = project.findClip(clipParam(project, params));
+        const auto* audio = found ? std::get_if<model::AudioClip>(found->clip) : nullptr;
+        if (audio == nullptr) {
+            throw AppError(std::format("pass an audio clip, or use {} for MIDI", midiAction));
+        }
+        return {audio};
+    }
+    if (!params.contains("track")) {
+        throw AppError("pass path, clip or track");
+    }
+    std::vector<const model::AudioClip*> clips;
+    for (const model::Clip& clip : model::findTrack(project.document(), trackParam(project, params))->clips) {
+        if (const auto* audio = std::get_if<model::AudioClip>(&clip); audio != nullptr && !audio->muted) {
+            clips.push_back(audio);
+        }
+    }
+    return clips;
+}
 
 void registerKeyActions(Registry& registry, ProjectController& controller, Nav& nav) {
     registry.addAction(

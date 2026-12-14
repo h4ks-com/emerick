@@ -36,8 +36,12 @@ public:
 private:
     std::mutex mutex_;
     std::set<std::filesystem::path> live_;
-    // A null entry means the file is loading.
-    std::map<std::filesystem::path, std::unique_ptr<PeakLevels>> files_;
+    // A slot without levels means the file is loading. A running load holds its slot, so a dropped entry stays valid.
+    struct Slot {
+        std::filesystem::path file;
+        std::unique_ptr<PeakLevels> levels;
+    };
+    std::map<std::filesystem::path, std::shared_ptr<Slot>> files_;
     // Declared last, so the pool waits for running loads before the map goes away.
     QThreadPool pool_;
 };

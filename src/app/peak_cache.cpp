@@ -121,16 +121,16 @@ std::vector<std::string> writePeaks(const model::Document& document, const std::
 const PeakLevels* PeakCache::levels(const std::filesystem::path& file) {
     const std::scoped_lock lock{mutex_};
     if (const auto found = files_.find(file); found != files_.end()) {
-        return found->second.get();
+        return found->second->levels.get();
     }
-    files_.emplace(file, nullptr);
-    pool_.start([this, file] {
-        auto loaded = std::make_unique<PeakLevels>(loadPeaks(file));
+    const std::shared_ptr<Slot> slot = files_.emplace(file, std::make_shared<Slot>(Slot{file, nullptr})).first->second;
+    pool_.start([this, slot] {
+        auto loaded = std::make_unique<PeakLevels>(loadPeaks(slot->file));
         {
             const std::scoped_lock done{mutex_};
-            // Live peaks may have replaced the entry or dropped it while we loaded, and then they stand.
-            if (const auto entry = files_.find(file); entry != files_.end() && !entry->second) {
-                entry->second = std::move(loaded);
+            // Live peaks that arrived while we loaded stand.
+            if (!slot->levels) {
+                slot->levels = std::move(loaded);
             }
         }
         QMetaObject::invokeMethod(this, &PeakCache::loaded, Qt::QueuedConnection);
@@ -142,7 +142,11 @@ const PeakLevels* PeakCache::levels(const std::filesystem::path& file) {
 void PeakCache::addLive(const std::filesystem::path& file, const Peaks& finest) {
     {
         const std::scoped_lock lock{mutex_};
-        std::unique_ptr<PeakLevels>& levels = files_[file];
+        std::shared_ptr<Slot>& slot = files_[file];
+        if (!slot) {
+            slot = std::make_shared<Slot>(Slot{file, nullptr});
+        }
+        std::unique_ptr<PeakLevels>& levels = slot->levels;
         if (live_.insert(file).second || !levels) {
             levels = std::make_unique<PeakLevels>();
         }

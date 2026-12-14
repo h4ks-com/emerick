@@ -84,7 +84,7 @@ private:
     void emit(Frames frames);
     void writeToFile(std::uint32_t frames);
     void advanceMidiPass(std::uint32_t to);
-    void addMidi(Ticks relativeTick, std::span<const std::uint8_t> bytes);
+    void addMidi(Ticks tick, std::span<const std::uint8_t> bytes);
     void holdNote(std::span<const std::uint8_t> bytes);
     void flushWraps();
     void addPeaks(std::uint32_t frames, std::vector<float>& channelPeaks);
@@ -125,7 +125,7 @@ private:
     std::deque<Frames> cuts_;
     bool startPending_ = false;
     // The velocity of each note still on, by channel and pitch.
-    std::array<std::uint8_t, 16 * 128> heldNotes_{};
+    std::array<std::uint8_t, std::size_t{16} * 128> heldNotes_{};
 
     std::uint64_t takes_ = 0;
     Frames peakFrames_ = 0;

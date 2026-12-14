@@ -272,19 +272,39 @@ void ProjectController::settleTakes() {
         stop();
     }
     if (wasRecording) {
-        const auto settled = std::chrono::steady_clock::now() + kTakeSettle;
-        const bool complete = processEventsUntil(
-            [&] {
-                collectTakes();
-                return pendingAudioTakes_.empty() && std::chrono::steady_clock::now() >= settled;
-            },
-            kTakeTimeout);
-        if (!complete) {
-            qWarning("%zu audio takes did not finish in time", pendingAudioTakes_.size());
-        }
+        awaitTakes();
     }
     pendingAudioTakes_.clear();
     collectTakes();
+}
+
+void ProjectController::awaitTakes() {
+    const auto settled = std::chrono::steady_clock::now() + kTakeSettle;
+    const bool complete = processEventsUntil(
+        [&] {
+            collectTakes();
+            return pendingAudioTakes_.empty() && std::chrono::steady_clock::now() >= settled;
+        },
+        kTakeTimeout);
+    if (!complete) {
+        qWarning("%zu audio takes did not finish in time", pendingAudioTakes_.size());
+    }
+}
+
+// A cycle recording keeps every take muted while it runs, so the player never hears an earlier pass over the next one,
+// and the newest take plays once recording stops.
+void ProjectController::activateNewestTakes() {
+    for (const auto& [trackId, group] : recordingGroups_) {
+        const model::Track* track = project_.track(model::TrackId{trackId});
+        const std::vector<const model::Clip*> takes =
+            track == nullptr ? std::vector<const model::Clip*>{} : model::takesOf(*track, group);
+        if (takes.empty() || model::activeTake(*track, group) == takes.back()) {
+            continue;
+        }
+        const model::ClipId newest = model::clipId(*takes.back());
+        project_.editTrack(track->id, "play newest take",
+                           [&](model::Track& edited) { model::activateTake(edited, group, newest).value(); });
+    }
 }
 
 void ProjectController::newProject() {
@@ -525,6 +545,7 @@ void ProjectController::play() {
 }
 
 void ProjectController::stop() {
+    const bool wasRecording = recording_;
     engine_.stop();
     startReason_.clear();
     if (recording_) {
@@ -537,6 +558,12 @@ void ProjectController::stop() {
     stopTicks_ = engine_.position().ticks;
     commitPasses(std::exchange(passes_, {}), stopTicks_);
     timer_.start(kPollPeriod);
+    if (wasRecording && recordingCycle_) {
+        awaitTakes();
+    }
+    if (wasRecording) {
+        activateNewestTakes();
+    }
 }
 
 void ProjectController::record() {
@@ -549,7 +576,14 @@ void ProjectController::record() {
             pendingAudioTakes_.insert(track.id.value);
         }
     }
+    madeTakes_.clear();
+    recordingGroups_.clear();
+    const model::Cycle& cycle = project_.document().cycle;
+    recordingCycle_ = cycle.active();
     if (!engine_.playing()) {
+        if (recordingCycle_ && (engine_.position().ticks < cycle.start || engine_.position().ticks >= cycle.end)) {
+            locate(cycle.start);
+        }
         chaseTrackTypes(engine_.position().ticks);
     }
     engine_.setRecording(true);
@@ -866,7 +900,9 @@ int ProjectController::collectTakes() {
     const std::vector<engine::RecordedTake> takes = engine_.takeRecordings();
     const std::size_t errorsBefore = takeErrors_.size();
     for (const engine::RecordedTake& take : takes) {
-        pendingAudioTakes_.erase(take.trackId);
+        if (!take.cycled || !recording_) {
+            pendingAudioTakes_.erase(take.trackId);
+        }
         for (std::string& problem : takeProblems(take, engine_.layout().sampleRate)) {
             takeErrors_.push_back({take.trackId, std::move(problem)});
         }
@@ -897,10 +933,31 @@ void ProjectController::addTake(const engine::RecordedTake& take) {
     }
     const TakeContext context{.tempo = project_.document().tempo,
                               .folder = folder_,
-                              .stopTicks = stopTicks_,
+                              .stopTicks = take.endTick > 0 ? take.endTick : stopTicks_,
                               .sampleRate = engine_.layout().sampleRate};
-    project_.editTrack(id, "record take on " + track->name,
-                       [&](model::Track& edited) { type->fromTake(edited, take, context); });
+    project_.editTrack(id, "record take on " + track->name, [&](model::Track& edited) {
+        const std::size_t clips = edited.clips.size();
+        type->fromTake(edited, take, context);
+        if (take.cycled && edited.clips.size() > clips) {
+            joinTakeGroup(edited, take);
+        }
+    });
+}
+
+// A take of a cycle recording joins the group of its recording. It plays at once unless the recording still runs.
+void ProjectController::joinTakeGroup(model::Track& track, const engine::RecordedTake& take) {
+    model::TakeGroupId& group = recordingGroups_[take.trackId];
+    if (take.pass == 0 || group.empty()) {
+        group = model::TakeGroupId::make();
+    }
+    model::Clip& clip = track.clips.back();
+    model::setClipTakeGroup(clip, group);
+    model::setClipMuted(clip, true);
+    if (!recording_) {
+        model::activateTake(track, group, model::clipId(clip)).value();
+    }
+    madeTakes_.push_back(
+        {.track = take.trackId, .clip = model::clipId(clip).value, .group = group.value, .pass = take.pass});
 }
 
 void ProjectController::setDisplayPosition(std::optional<core::Ticks> ticks) {

@@ -182,6 +182,7 @@ qt_add_library(emerick_app STATIC
     spectrogram_view.cpp
     stem_export.cpp
     summary_actions.cpp
+    take_actions.cpp
     take_preview.cpp
     track_actions.cpp
     track_analysis.cpp
@@ -268,6 +269,7 @@ if(EMERICK_BUILD_TESTS)
         tests/send_test.cpp
         tests/summary_test.cpp
         tests/take_preview_test.cpp
+        tests/take_test.cpp
         tests/timeline_video_test.cpp
         tests/track_hooks_test.cpp
         tests/transport_test.cpp

@@ -511,6 +511,7 @@ void registerClipActions(Registry& registry, ProjectController& controller, Nav&
          }});
     registerSelectionActions(registry, controller, nav);
     registerClipEditActions(registry, controller, nav);
+    registerTakeActions(registry, controller, nav);
     registerNoteActions(registry, controller, nav);
 }
 

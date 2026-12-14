@@ -51,6 +51,14 @@ struct TakePreview {
     std::optional<model::Track> track;
 };
 
+// A take that landed as a clip since the last Record. A cycle recording's takes share a group, and pass counts them.
+struct MadeTake {
+    std::string track;
+    std::string clip;
+    std::string group;
+    std::uint32_t pass = 0;
+};
+
 // How a device follows playback, as a plugin reports it. The transport shows the short label, such as "Main B 3/4",
 // or a warning icon when it is not ok, with the label and the multiline detail in a tooltip.
 struct SyncStatus {
@@ -175,6 +183,8 @@ public:
 
     // Returns how many finished takes it added, one undo step each.
     int collectTakes();
+    // The takes the last recording made, in the order they landed.
+    [[nodiscard]] const std::vector<MadeTake>& madeTakes() const { return madeTakes_; }
     // The track's take in progress, or null while it records none.
     [[nodiscard]] const TakePreview* takePreview(const model::TrackId& id) const;
 
@@ -297,6 +307,8 @@ private:
     void setEdited(bool value);
     void scheduleFlush();
     void settleTakes();
+    void awaitTakes();
+    void activateNewestTakes();
     void waitForEngine(const std::function<bool()>& reached);
     void startEngine();
     [[nodiscard]] std::vector<const model::Track*> playingTracks() const;
@@ -316,6 +328,7 @@ private:
     void poll();
     void readLevels();
     void addTake(const engine::RecordedTake& take);
+    void joinTakeGroup(model::Track& track, const engine::RecordedTake& take);
     void updatePreviews();
     void updatePreview(const std::string& trackId, engine::TakeProgress progress);
     void endPreview(const std::string& trackId);
@@ -339,6 +352,10 @@ private:
     std::set<std::string> sessionTracks_;
     std::set<std::string> sessionAudioTracks_;
     std::set<std::string> pendingAudioTakes_;
+    // The take group each track's cycle recording fills, and whether the recording in progress cycles.
+    std::map<std::string, model::TakeGroupId> recordingGroups_;
+    bool recordingCycle_ = false;
+    std::vector<MadeTake> madeTakes_;
     std::string sessionError_;
     std::vector<engine::SessionError> takeErrors_;
     std::vector<engine::SessionError> routeErrors_;

@@ -169,10 +169,8 @@ void TakeRecorder::poll() {
                 bytes_.resize(header.size);
                 readInto(ring_, std::span(bytes_));
                 advanceMidiPass(header.pass);
-                if (take_) {
-                    holdNote(bytes_);
-                    addMidi(header.tick - take_->startTick, bytes_);
-                }
+                holdNote(bytes_);
+                addMidi(header.tick, bytes_);
                 break;
             case Kind::end:
                 writeSilence(header.owedFrames);
@@ -197,8 +195,11 @@ void TakeRecorder::closeTake() {
     finish();
 }
 
-void TakeRecorder::addMidi(Ticks relativeTick, std::span<const std::uint8_t> bytes) {
-    take_->midiEvents.push_back({relativeTick, {bytes.begin(), bytes.end()}});
+void TakeRecorder::addMidi(Ticks tick, std::span<const std::uint8_t> bytes) {
+    if (!take_) {
+        return;
+    }
+    take_->midiEvents.push_back({tick - take_->startTick, {bytes.begin(), bytes.end()}});
     const std::scoped_lock lock(progressMutex_);
     if (progress_) {
         progress_->midiEvents.push_back(take_->midiEvents.back());
@@ -231,9 +232,8 @@ void TakeRecorder::advanceMidiPass(std::uint32_t to) {
         };
         if (take_) {
             held([&](std::uint8_t channel, std::uint8_t note, std::uint8_t) {
-                addMidi(
-                    cycleEnd_ - take_->startTick,
-                    std::array<std::uint8_t, 3>{static_cast<std::uint8_t>(core::midi::kNoteOff | channel), note, 0});
+                addMidi(cycleEnd_, std::array<std::uint8_t, 3>{
+                                       static_cast<std::uint8_t>(core::midi::kNoteOff | channel), note, 0});
             });
             take_->endTick = cycleEnd_;
         }
@@ -241,8 +241,8 @@ void TakeRecorder::advanceMidiPass(std::uint32_t to) {
         ++pass_;
         start(cycleStart_);
         held([&](std::uint8_t channel, std::uint8_t note, std::uint8_t velocity) {
-            addMidi(0, std::array<std::uint8_t, 3>{static_cast<std::uint8_t>(core::midi::kNoteOn | channel), note,
-                                                   velocity});
+            addMidi(cycleStart_, std::array<std::uint8_t, 3>{static_cast<std::uint8_t>(core::midi::kNoteOn | channel),
+                                                             note, velocity});
         });
     }
 }

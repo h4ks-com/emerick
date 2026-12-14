@@ -145,7 +145,7 @@ Json noteState(const model::Note& note) {
 }
 
 Json clipState(const model::Clip& clip, const core::TempoMap& tempo, bool includeEvents) {
-    return std::visit(
+    Json state = std::visit(
         core::Overloaded{[&](const model::AudioClip& audio) {
                              Json result{{"id", audio.id.value}, {"type", "audio"}};
                              result.update(timing(audio.start, audio.length, tempo));
@@ -191,6 +191,10 @@ Json clipState(const model::Clip& clip, const core::TempoMap& tempo, bool includ
                              return result;
                          }},
         clip);
+    if (!model::clipTakeGroup(clip).empty()) {
+        state["takeGroup"] = model::clipTakeGroup(clip).value;
+    }
+    return state;
 }
 
 Json trackState(const model::Track& track, const core::TempoMap& tempo,
@@ -315,7 +319,12 @@ Json partsState(const ProjectController& controller) {
 }
 
 Json transportState(const ProjectController& controller) {
-    return {{"playing", controller.playing()},
+    Json takes = Json::array();
+    for (const MadeTake& take : controller.madeTakes()) {
+        takes.push_back({{"track", take.track}, {"clip", take.clip}, {"group", take.group}, {"pass", take.pass}});
+    }
+    return {{"takes", std::move(takes)},
+            {"playing", controller.playing()},
             {"recording", controller.recording()},
             {"position", positionState(controller.positionTicks(), controller.project().document().tempo)},
             {"streamError", controller.streamError().toStdString()},

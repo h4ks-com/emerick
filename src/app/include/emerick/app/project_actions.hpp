@@ -75,6 +75,8 @@ std::vector<MenuChoice> colorChoices();
 void registerClipActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Copy, cut, paste, select all and clip neighbors, and the Delete key's action.
 void registerClipEditActions(Registry& registry, ProjectController& controller, Nav& nav);
+// Takes of a cycle recording: list them, play one, keep one and delete one.
+void registerTakeActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Fade lengths, shapes and curves, and crossfades between overlapping audio clips.
 void registerFadeActions(Registry& registry, ProjectController& controller, Nav& nav);
 // Looping MIDI clips from the toggle and from the loop handle's drag.

@@ -356,7 +356,7 @@ model::MidiClip midiClipFromTake(const engine::RecordedTake& take, core::Ticks s
                   }) |
                   std::ranges::to<std::vector>();
     const core::Ticks lastEvent = clip.events.empty() ? 0 : clip.events.back().at + 1;
-    clip.length = std::max(stopTicks - take.startTick, lastEvent);
+    clip.length = take.endTick > 0 ? take.endTick - take.startTick : std::max(stopTicks - take.startTick, lastEvent);
     model::gatherNotes(clip);
     return clip;
 }

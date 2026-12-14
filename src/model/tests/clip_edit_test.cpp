@@ -204,3 +204,73 @@ TEST_CASE("a crossfade fades both clips over their overlap with equal power, fro
     inside.clips = {first, AudioClip{.start = 480, .length = 480}};
     CHECK_FALSE(crossfade(inside, first.id));
 }
+
+namespace {
+
+Track takeTrack(std::size_t count) {
+    Track track;
+    const TakeGroupId group{"group"};
+    for (std::size_t take = 0; take < count; ++take) {
+        MidiClip clip;
+        clip.length = 1920;
+        clip.takeGroup = group;
+        clip.muted = take + 1 < count;
+        track.clips.emplace_back(std::move(clip));
+    }
+    return track;
+}
+
+}  // namespace
+
+TEST_CASE("the newest unmuted take of a group is the one that plays") {
+    Track track = takeTrack(3);
+    const TakeGroupId group{"group"};
+    REQUIRE(takesOf(track, group).size() == 3);
+    CHECK(activeTake(track, group) == takesOf(track, group).back());
+
+    const ClipId first = clipId(track.clips.front());
+    REQUIRE(activateTake(track, group, first));
+    CHECK(activeTake(track, group) == takesOf(track, group).front());
+    CHECK(clipMuted(track.clips[1]));
+    CHECK(clipMuted(track.clips[2]));
+    CHECK_FALSE(activateTake(track, group, ClipId{"missing"}));
+    CHECK_FALSE(activateTake(track, TakeGroupId{"other"}, first));
+}
+
+TEST_CASE("keeping a take removes the other takes of its group and leaves a plain clip that plays") {
+    Track track = takeTrack(3);
+    track.clips.emplace_back(MidiClip{});
+    const ClipId kept = clipId(track.clips[1]);
+
+    REQUIRE(keepTake(track, TakeGroupId{"group"}, kept));
+
+    REQUIRE(track.clips.size() == 2);
+    CHECK(clipId(track.clips.front()) == kept);
+    CHECK(clipTakeGroup(track.clips.front()).empty());
+    CHECK_FALSE(clipMuted(track.clips.front()));
+}
+
+TEST_CASE("deleting the take that plays plays the newest take left, and a group down to one take dissolves") {
+    Track track = takeTrack(3);
+    const TakeGroupId group{"group"};
+
+    REQUIRE(deleteTake(track, group, clipId(track.clips.back())));
+    REQUIRE(track.clips.size() == 2);
+    CHECK(activeTake(track, group) == takesOf(track, group).back());
+
+    REQUIRE(deleteTake(track, group, clipId(track.clips.front())));
+    REQUIRE(track.clips.size() == 1);
+    CHECK(clipTakeGroup(track.clips.front()).empty());
+    CHECK_FALSE(clipMuted(track.clips.front()));
+}
+
+TEST_CASE("splitting or duplicating a take leaves its copies out of the group") {
+    const Track track = takeTrack(2);
+    const Clip copy = duplicateClip(track.clips.front(), 0);
+    CHECK(clipTakeGroup(copy).empty());
+
+    const auto halves = split(track.clips.back(), 480, kTempo, kRate);
+    REQUIRE(halves);
+    CHECK(clipTakeGroup(halves->first).empty());
+    CHECK(clipTakeGroup(halves->second).empty());
+}

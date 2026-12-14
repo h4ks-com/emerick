@@ -64,15 +64,17 @@ Json cycleClips(ProjectController& controller, const Nav& nav, const Json& param
 }  // namespace
 
 void registerCycleActions(Registry& registry, ProjectController& controller, Nav& nav) {
-    registry.addAction({.id = "cycle.toggle",
-                        .title = "Toggle cycle",
-                        .description = "Repeats playback between the cycle locators; recording plays straight on",
-                        .aliases = {"loop", "cycle mode", "repeat region"},
-                        .category = "Transport",
-                        .shortcut = "C",
-                        .schema = {{"properties", {{"enabled", {{"type", "boolean"}}}}}},
-                        .run = [&controller](const Json& params) { return toggleCycle(controller, params); },
-                        .menus = {kTransportMenu}});
+    registry.addAction(
+        {.id = "cycle.toggle",
+         .title = "Toggle cycle",
+         .description =
+             "Repeats playback between the cycle locators; recording repeats them too and keeps each pass as a take",
+         .aliases = {"loop", "cycle mode", "repeat region"},
+         .category = "Transport",
+         .shortcut = "C",
+         .schema = {{"properties", {{"enabled", {{"type", "boolean"}}}}}},
+         .run = [&controller](const Json& params) { return toggleCycle(controller, params); },
+         .menus = {kTransportMenu}});
     registry.addAction({.id = "cycle.set",
                         .title = "Set cycle locators",
                         .aliases = {"set loop", "loop region", "locators"},

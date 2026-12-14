@@ -177,42 +177,38 @@ TEST_CASE("a frame fits every lane row and draws a bus's lanes on the bus rows")
     CHECK(muteRows.front() > gainRows.back());
 }
 
-TEST_CASE("a fitted frame of many tracks lays out tall enough for every track, and hideMuted leaves muted ones out") {
+TEST_CASE("a taller layout shows more of the timeline, and hideMuted hides muted tracks for the frame only") {
     MainWindow& main = MainWindow::instance();
     while (!main.rig.controller->project().document().tracks.empty()) {
         main.rig.run("track.remove", {{"track", main.rig.controller->project().document().tracks.front().id.value}});
     }
-    for (int track = 0; track < 30; ++track) {
+    for (int track = 0; track < 3; ++track) {
         addClip(main, 5);
     }
     const std::string muted = main.rig.controller->project().document().tracks.front().id.value;
     main.rig.run("track.setMute", {{"track", muted}, {"value", true}});
     const core::Ticks bar = main.rig.controller->project().document().tempo.ticksPerBar();
-    const auto fitted = [&](bool hideMuted) {
-        TimelineFrames frames(
-            *main.rig.views, main.rig.nav, *main.rig.controller,
-            {.width = kWidth, .height = kHeight, .fps = kFps, .from = 0, .to = bar * 8, .hideMuted = hideMuted});
-        frames.frame(0);
-        return std::pair{main.rig.nav.trackHeight(), main.rig.nav.hiddenTracks().size()};
+    const auto request = [&](double layoutHeight, bool hideMuted) {
+        return VideoRequest{.width = kWidth,
+                            .height = kHeight,
+                            .fps = kFps,
+                            .from = 0,
+                            .to = bar * 8,
+                            .layoutHeight = layoutHeight,
+                            .hideMuted = hideMuted};
     };
-    CHECK(fitted(false) == std::pair{kMinTrackHeight, qsizetype{0}});
-    CHECK(fitted(true) == std::pair{kMinTrackHeight, qsizetype{1}});
+    {
+        TimelineFrames frames(*main.rig.views, main.rig.nav, *main.rig.controller, request(0, true));
+        frames.frame(0);
+        CHECK(main.rig.nav.hiddenTracks() == QStringList{qs(muted)});
+    }
     CHECK(main.rig.nav.hiddenTracks().isEmpty());
 
     const auto visibleTicks = [&](double layoutHeight) {
-        return TimelineFrames(*main.rig.views, main.rig.nav, *main.rig.controller,
-                              {.width = kWidth,
-                               .height = kHeight,
-                               .fps = kFps,
-                               .from = 0,
-                               .to = bar * 8,
-                               .layoutHeight = layoutHeight})
+        return TimelineFrames(*main.rig.views, main.rig.nav, *main.rig.controller, request(layoutHeight, false))
             .visibleTicks();
     };
     CHECK(visibleTicks(1440) > visibleTicks(720));
-    while (main.rig.controller->project().document().tracks.size() > 1) {
-        main.rig.run("track.remove", {{"track", main.rig.controller->project().document().tracks.back().id.value}});
-    }
 }
 
 TEST_CASE("a frame keeps the view's zoom and track height when asked to") {

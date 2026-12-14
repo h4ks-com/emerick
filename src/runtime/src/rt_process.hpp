@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -139,12 +140,18 @@ struct RealtimeState {
     std::array<TakeWrap, kMaxTakeWraps> takeWraps{};
     std::size_t takeWrapCount = 0;
     std::uint32_t takePass = 0;
-    Frames takeLoopStart = 0;
-    Frames takeLoopEnd = 0;
-    // The cycle a take started with, which it keeps looping when the cycle changes while it records.
-    bool takeCycleFrozen = false;
-    Frames takeCycleStart = 0;
-    Frames takeCycleEnd = 0;
+    // The cycle a take started with inside, which it keeps looping when the cycle changes while it records. A take
+    // that started with the cycle off, or past its end, never loops.
+    struct TakeCycle {
+        bool active = false;
+        CycleBounds bounds;
+    };
+    TakeCycle takeCycle;
+    // Where the last wrap of the previous block fell in this block's frames, for events that happened just before it.
+    std::optional<Frames> takePreviousWrap;
+    // Frames from the last wrap to the end of the previous block, or kNoWrap.
+    static constexpr Frames kNoWrap = std::numeric_limits<Frames>::max();
+    Frames takeSinceWrap = kNoWrap;
     Frames countInLeft = 0;
     Frames metronomePreviewLeft = 0;
     // Counts frames while stopped, so the clock we send then keeps its pulse spacing.

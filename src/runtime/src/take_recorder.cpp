@@ -5,8 +5,6 @@
 #include <ranges>
 #include <utility>
 
-#include "emerick/core/midi.hpp"
-
 namespace emerick::engine {
 
 namespace {
@@ -62,35 +60,42 @@ TakeRecorder::~TakeRecorder() {
 
 void TakeRecorder::begin(Ticks startTick, Frames delay, Ticks cycleStart, Ticks cycleEnd) {
     owedFrames_ = 0;
-    owedWraps_ = 0;
+    inputFrames_ = 0;
+    pendingWrapCount_ = 0;
     lostMidi_ = 0;
     const Frames skip = captureOffset_ - delay;
     framesToSkip_ = std::max<Frames>(skip, 0);
-    recording_ = writeKeepingRoomForEnd(Header{.kind = Kind::begin, .tick = startTick, .owedFrames = skip},
-                                        std::span<const std::uint8_t>{});
+    recording_ = writeKeepingRoomForEnd(
+        Record<BeginRecord>{.header = {.kind = Kind::begin}, .body = {.startTick = startTick, .shift = skip}});
     if (recording_ && cycleEnd > cycleStart) {
-        recording_ = writeKeepingRoomForEnd(Header{.kind = Kind::cycle, .tick = cycleStart, .owedFrames = cycleEnd},
-                                            std::span<const std::uint8_t>{});
+        recording_ = writeKeepingRoomForEnd(
+            Record<CycleRecord>{.header = {.kind = Kind::cycle}, .body = {.start = cycleStart, .end = cycleEnd}});
     }
 }
 
 void TakeRecorder::flushWraps() {
-    while (owedWraps_ > 0 && writeKeepingRoomForEnd(Header{.kind = Kind::wrap, .owedFrames = owedFrames_},
-                                                    std::span<const std::uint8_t>{})) {
-        --owedWraps_;
+    std::size_t sent = 0;
+    while (sent < pendingWrapCount_ &&
+           writeKeepingRoomForEnd(Record<WrapRecord>{.header = {.kind = Kind::wrap, .owedFrames = owedFrames_},
+                                                     .body = {.inputFrames = pendingWraps_[sent]}})) {
         owedFrames_ = 0;
+        ++sent;
     }
+    std::copy(pendingWraps_.begin() + static_cast<std::ptrdiff_t>(sent),
+              pendingWraps_.begin() + static_cast<std::ptrdiff_t>(pendingWrapCount_), pendingWraps_.begin());
+    pendingWrapCount_ -= sent;
 }
 
 void TakeRecorder::wrap() {
-    if (trackKind_ == TrackKind::audio) {
-        ++owedWraps_;
+    if (trackKind_ == TrackKind::audio && pendingWrapCount_ < kMaxPendingWraps) {
+        pendingWraps_[pendingWrapCount_++] = inputFrames_;
         flushWraps();
     }
 }
 
 void TakeRecorder::writeAudio(std::span<const float* const> channels, Frames frames) {
     flushWraps();
+    inputFrames_ += frames;
     const Frames skipped = std::min(framesToSkip_, frames);
     framesToSkip_ -= skipped;
     frames -= skipped;
@@ -115,20 +120,23 @@ void TakeRecorder::writeAudio(std::span<const float* const> channels, Frames fra
 
 void TakeRecorder::writeMidi(Ticks tick, std::uint32_t pass, std::span<const std::uint8_t> bytes) {
     if (!writeKeepingRoomForEnd(
-            Header{.kind = Kind::midi, .size = static_cast<std::uint32_t>(bytes.size()), .pass = pass, .tick = tick},
+            Record<MidiRecord>{.header = {.kind = Kind::midi, .size = static_cast<std::uint32_t>(bytes.size())},
+                               .body = {.tick = tick, .pass = pass}},
             bytes)) {
         ++lostMidi_;
     }
 }
 
-template <class T>
-bool TakeRecorder::writeKeepingRoomForEnd(const Header& header, std::span<const T> payload) {
-    return ring_.writable() >= 2 * sizeof(Header) + payload.size_bytes() && writeRecord(ring_, header, payload);
+template <class Head, class T>
+bool TakeRecorder::writeKeepingRoomForEnd(const Head& head, std::span<const T> payload) {
+    return ring_.writable() >= sizeof(Head) + sizeof(Record<EndRecord>) + payload.size_bytes() &&
+           writeRecord(ring_, head, payload);
 }
 
 void TakeRecorder::end(std::uint32_t pass) {
     flushWraps();
-    writeRecord(ring_, Header{.kind = Kind::end, .size = lostMidi_, .pass = pass, .owedFrames = owedFrames_});
+    writeRecord(ring_, Record<EndRecord>{.header = {.kind = Kind::end, .owedFrames = owedFrames_},
+                                         .body = {.pass = pass, .lostMidi = lostMidi_}});
     recording_ = false;
 }
 
@@ -136,9 +144,11 @@ void TakeRecorder::poll() {
     Header header;
     while (readValue(ring_, header)) {
         switch (header.kind) {
-            case Kind::begin:
+            case Kind::begin: {
+                BeginRecord body;
+                readValue(ring_, body);
                 closeTake();
-                shift_ = header.owedFrames;
+                shift_ = body.shift;
                 cycleStart_ = 0;
                 cycleEnd_ = 0;
                 pass_ = 0;
@@ -146,44 +156,57 @@ void TakeRecorder::poll() {
                 tail_.clear();
                 cuts_.clear();
                 startPending_ = false;
-                heldNotes_.fill(0);
-                start(header.tick);
+                held_.clear();
+                start(body.startTick);
                 writeZeros(std::max<Frames>(-shift_, 0));
                 break;
-            case Kind::cycle:
-                cycleStart_ = header.tick;
-                cycleEnd_ = header.owedFrames;
+            }
+            case Kind::cycle: {
+                CycleRecord body;
+                readValue(ring_, body);
+                cycleStart_ = body.start;
+                cycleEnd_ = body.end;
                 if (take_) {
                     take_->cycled = true;
                 }
                 break;
+            }
             case Kind::audio:
                 writeSilence(header.owedFrames);
                 readSamples(header.size);
                 break;
-            case Kind::wrap:
+            case Kind::wrap: {
+                WrapRecord body;
+                readValue(ring_, body);
                 writeSilence(header.owedFrames);
-                cuts_.push_back(streamFrames_ + shift_);
+                cuts_.push_back(body.inputFrames + std::min<Frames>(shift_, 0));
                 break;
-            case Kind::midi:
+            }
+            case Kind::midi: {
+                MidiRecord body;
+                readValue(ring_, body);
                 bytes_.resize(header.size);
                 readInto(ring_, std::span(bytes_));
-                advanceMidiPass(header.pass);
-                holdNote(bytes_);
-                addMidi(header.tick, bytes_);
+                advanceMidiPass(body.pass);
+                held_.observe(bytes_);
+                addMidi(body.tick, bytes_);
                 break;
-            case Kind::end:
+            }
+            case Kind::end: {
+                EndRecord body;
+                readValue(ring_, body);
                 writeSilence(header.owedFrames);
                 if (trackKind_ == TrackKind::audio) {
                     drain(true);
                 } else {
-                    advanceMidiPass(header.pass);
+                    advanceMidiPass(body.pass);
                 }
                 if (take_) {
-                    take_->droppedMidiEvents = header.size;
+                    take_->droppedMidiEvents = body.lostMidi;
                 }
                 finish();
                 break;
+            }
         }
     }
 }
@@ -206,44 +229,21 @@ void TakeRecorder::addMidi(Ticks tick, std::span<const std::uint8_t> bytes) {
     }
 }
 
-void TakeRecorder::holdNote(std::span<const std::uint8_t> bytes) {
-    if (bytes.size() < 3) {
-        return;
-    }
-    const auto type = static_cast<std::uint8_t>(bytes[0] & 0xF0);
-    const std::size_t note = static_cast<std::size_t>(bytes[0] & 0x0F) * 128 + (bytes[1] & 0x7F);
-    if (type == core::midi::kNoteOn && bytes[2] > 0) {
-        heldNotes_[note] = bytes[2];
-    } else if (type == core::midi::kNoteOn || type == core::midi::kNoteOff) {
-        heldNotes_[note] = 0;
-    }
-}
-
-// A note still on at a cycle end stops there in the take that ends and starts again in the take that begins.
+// A cycle end stops what the take holds, and the next take starts it again.
 void TakeRecorder::advanceMidiPass(std::uint32_t to) {
     while (pass_ < to) {
-        const auto held = [&](auto&& send) {
-            for (std::size_t note = 0; note < heldNotes_.size(); ++note) {
-                if (heldNotes_[note] > 0) {
-                    send(static_cast<std::uint8_t>(note / 128), static_cast<std::uint8_t>(note % 128),
-                         heldNotes_[note]);
-                }
-            }
-        };
+        for (const MidiMessage3& message : held_.releases()) {
+            addMidi(cycleEnd_, message);
+        }
         if (take_) {
-            held([&](std::uint8_t channel, std::uint8_t note, std::uint8_t) {
-                addMidi(cycleEnd_, std::array<std::uint8_t, 3>{
-                                       static_cast<std::uint8_t>(core::midi::kNoteOff | channel), note, 0});
-            });
             take_->endTick = cycleEnd_;
         }
         finish();
         ++pass_;
         start(cycleStart_);
-        held([&](std::uint8_t channel, std::uint8_t note, std::uint8_t velocity) {
-            addMidi(cycleStart_, std::array<std::uint8_t, 3>{static_cast<std::uint8_t>(core::midi::kNoteOn | channel),
-                                                             note, velocity});
-        });
+        for (const MidiMessage3& message : held_.restores()) {
+            addMidi(cycleStart_, message);
+        }
     }
 }
 

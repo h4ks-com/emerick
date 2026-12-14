@@ -27,8 +27,14 @@ inline constexpr Frames kAutomationStep = 32;
 // A game lane eases toward its game value with this time constant, so a jump of the game value never clicks.
 inline constexpr double kGameSmoothingSeconds = 0.01;
 inline constexpr std::size_t kMaxIncomingMessage = std::size_t{1} << 16;
-inline constexpr std::size_t kMidiChannels = 16;
-inline constexpr std::size_t kMidiNotes = 128;
+
+// A cycle on frames and ticks; an end at or before start is no cycle.
+struct CycleBounds {
+    Frames start = 0;
+    Frames end = 0;
+    Ticks startTick = 0;
+    Ticks endTick = 0;
+};
 
 struct ClipPlayback {
     std::shared_ptr<ClipStream> stream;
@@ -230,10 +236,7 @@ struct Snapshot {
     bool chaseMidi = true;
     bool clockWhileStopped = false;
     // The cycle on frames; an end at or before start plays straight on.
-    Frames cycleStart = 0;
-    Frames cycleEnd = 0;
-    Ticks cycleStartTick = 0;
-    Ticks cycleEndTick = 0;
+    CycleBounds cycle;
     std::vector<RestartMessage> cycleRestart;
     std::vector<SessionPart> parts;
     std::vector<std::uint8_t> incoming = std::vector<std::uint8_t>(kMaxIncomingMessage);

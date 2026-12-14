@@ -77,17 +77,20 @@ struct LoopRange {
     [[nodiscard]] bool active() const { return end > start; }
 };
 
-// Recording loops the cycle and plays straight on through a part.
+// A recording loops only the cycle it started inside, and plays straight on through a part.
 LoopRange loopRange(const RealtimeState& state, const Snapshot& snapshot) {
     if (state.part) {
         return state.part->loops && !state.recordEnabled
                    ? LoopRange{.start = state.part->start, .end = state.part->end, .restart = {}}
                    : LoopRange{};
     }
-    if (state.taking && state.takeCycleFrozen) {
-        return {.start = state.takeCycleStart, .end = state.takeCycleEnd, .restart = snapshot.cycleRestart};
+    if (state.recordEnabled) {
+        return state.takeCycle.active ? LoopRange{.start = state.takeCycle.bounds.start,
+                                                  .end = state.takeCycle.bounds.end,
+                                                  .restart = snapshot.cycleRestart}
+                                      : LoopRange{};
     }
-    return {.start = snapshot.cycleStart, .end = snapshot.cycleEnd, .restart = snapshot.cycleRestart};
+    return {.start = snapshot.cycle.start, .end = snapshot.cycle.end, .restart = snapshot.cycleRestart};
 }
 
 void endTake(RealtimeState& state, Snapshot& snapshot) {
@@ -95,7 +98,7 @@ void endTake(RealtimeState& state, Snapshot& snapshot) {
         return;
     }
     state.taking = false;
-    state.takeCycleFrozen = false;
+    state.takeCycle = {};
     for (TrackState& track : snapshot.tracks) {
         if (track.recorder && track.recorder->recording()) {
             track.recorder->end(state.takePass);
@@ -111,14 +114,15 @@ void updateTake(RealtimeState& state, Snapshot& snapshot) {
         state.takePass = 0;
         state.takeWrapCount = 0;
         const Ticks startTick = snapshot.tempo.framesToTicks(state.frame, snapshot.sampleRate);
-        const bool cycling = loopRange(state, snapshot).active();
-        state.takeCycleFrozen = cycling;
-        state.takeCycleStart = snapshot.cycleStart;
-        state.takeCycleEnd = snapshot.cycleEnd;
+        const bool cycling =
+            !state.part && snapshot.cycle.end > snapshot.cycle.start && state.frame < snapshot.cycle.end;
+        state.takeCycle = {.active = cycling, .bounds = snapshot.cycle};
+        state.takePreviousWrap.reset();
+        state.takeSinceWrap = RealtimeState::kNoWrap;
         for (TrackState& track : snapshot.tracks) {
             if (track.armed && track.recorder) {
-                track.recorder->begin(startTick, track.recordDelay, cycling ? snapshot.cycleStartTick : 0,
-                                      cycling ? snapshot.cycleEndTick : 0);
+                track.recorder->begin(startTick, track.recordDelay, cycling ? snapshot.cycle.startTick : 0,
+                                      cycling ? snapshot.cycle.endTick : 0);
             }
         }
     } else if (!shouldTake) {
@@ -815,7 +819,6 @@ void playPreview(RealtimeState& state, Snapshot& snapshot, Frames frames) {
     }
 }
 
-// Writes the block's input from recordFrom on and marks each wrap of the cycle between the frames on either side.
 void recordAudio(const RealtimeState& state, TakeRecorder& recorder, std::span<const float*> pointers, Frames frames,
                  Frames recordFrom) {
     for (const float*& pointer : pointers) {
@@ -998,12 +1001,14 @@ namespace {
 void markTakeWraps(RealtimeState& state, const Snapshot& snapshot, const AudioBlock& block, Frames rollFrom) {
     state.takeWrapCount = 0;
     const LoopRange loop = loopRange(state, snapshot);
-    state.takeLoopStart = loop.start;
-    state.takeLoopEnd = state.taking && loop.active() ? loop.end : loop.start;
     if (!state.taking || !state.transportPlaying || !loop.active()) {
         return;
     }
     const Frames blockStart = state.frame - rollFrom;
+    state.takePreviousWrap.reset();
+    if (state.takeSinceWrap != RealtimeState::kNoWrap) {
+        state.takePreviousWrap = blockStart - state.takeSinceWrap;
+    }
     Frames offset = rollFrom;
     Frames frame = state.frame;
     while (offset < block.frames && state.takeWrapCount < RealtimeState::kMaxTakeWraps && frame < loop.end &&
@@ -1011,6 +1016,14 @@ void markTakeWraps(RealtimeState& state, const Snapshot& snapshot, const AudioBl
         offset += loop.end - frame;
         frame = loop.start;
         state.takeWraps[state.takeWrapCount++] = {.offset = offset, .frame = blockStart + offset};
+    }
+    if (state.takeWrapCount > 0) {
+        state.takeSinceWrap = block.frames - state.takeWraps[state.takeWrapCount - 1].offset;
+    } else if (state.takeSinceWrap != RealtimeState::kNoWrap) {
+        state.takeSinceWrap += block.frames;
+        if (state.takeSinceWrap > block.frames) {
+            state.takeSinceWrap = RealtimeState::kNoWrap;
+        }
     }
 }
 

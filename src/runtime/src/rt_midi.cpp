@@ -101,20 +101,28 @@ struct TakePoint {
 };
 
 // Where an event at eventFrame, on the timeline as if playback ran straight on, falls in the take: the pass and the
-// frame in the cycle, moved by the track's record delay and kept inside the pass.
+// frame in the cycle, moved by the track's record delay and kept inside the pass. An event at a wrap belongs to the
+// pass the wrap ends.
 TakePoint takePoint(const RealtimeState& state, Frames eventFrame, Frames delay) {
-    std::uint32_t passes = 0;
+    if (!state.takeCycle.active) {
+        return {.frame = std::max(eventFrame + delay, state.takeStartFrame), .pass = 0};
+    }
+    const CycleBounds& cycle = state.takeCycle.bounds;
+    std::uint32_t pass = state.takePass;
     Frames frame = eventFrame;
-    for (std::size_t wrap = 0; wrap < state.takeWrapCount; ++wrap) {
-        if (state.takeWraps[wrap].frame <= eventFrame) {
-            passes = static_cast<std::uint32_t>(wrap) + 1;
-            frame = state.takeLoopStart + (eventFrame - state.takeWraps[wrap].frame);
+    if (state.takePreviousWrap && eventFrame <= *state.takePreviousWrap) {
+        --pass;
+        frame = cycle.end - (*state.takePreviousWrap - eventFrame);
+    } else {
+        for (std::size_t wrap = 0; wrap < state.takeWrapCount; ++wrap) {
+            if (eventFrame > state.takeWraps[wrap].frame) {
+                pass = state.takePass + static_cast<std::uint32_t>(wrap) + 1;
+                frame = cycle.start + (eventFrame - state.takeWraps[wrap].frame);
+            }
         }
     }
-    const std::uint32_t pass = state.takePass + passes;
-    const Frames first = pass == 0 ? state.takeStartFrame : state.takeLoopStart;
-    const Frames last = state.takeLoopEnd > state.takeLoopStart ? state.takeLoopEnd - 1 : frame + delay;
-    return {.frame = std::min(std::max(frame + delay, first), std::max(first, last)), .pass = pass};
+    const Frames first = pass == 0 ? state.takeStartFrame : cycle.start;
+    return {.frame = std::min(std::max(frame + delay, first), std::max(first, cycle.end)), .pass = pass};
 }
 
 // A sysex from a port goes to the tracks that claim it, or to the first recording track; a sysex from an instrument

@@ -231,3 +231,135 @@ TEST_CASE("a cycle changed while recording leaves the recording on the cycle it 
     CHECK(readWav(takes[0].audioFile).size() == static_cast<std::size_t>(kPass));
     CHECK(readWav(takes[1].audioFile).size() == static_cast<std::size_t>(kPass));
 }
+
+namespace {
+
+void injectAt(Rig& rig, Frames start, Frames frame, const Bytes& bytes) {
+    rig.audio.process(start + frame - rig.audio.processedFrames());
+    rig.midi.inject(kPort1, bytes, rig.audio.hostTimeAt(rig.audio.processedFrames()));
+}
+
+MidiEvent event(Ticks tick, Bytes bytes) { return {tick, std::move(bytes)}; }
+
+}  // namespace
+
+TEST_CASE("a note-off exactly at a wrap ends the pass the wrap ends and leaves no ghost note in the next take") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(keysTrack(), folder.path));
+    startRecordingAtCycle(rig);
+    const Frames start = rig.audio.processedFrames();
+    injectAt(rig, start, 1000, {0x90, 60, 100});
+    injectAt(rig, start, kPass, {0x80, 60, 0});
+    rig.audio.process(kBlock * 2);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 1);
+
+    REQUIRE(takes.size() == 1);
+    CHECK(takes[0].midiEvents == std::vector{event(40, {0x90, 60, 100}), event(960, {0x80, 60, 0})});
+}
+
+TEST_CASE("an event from just before a wrap that the next block delivers stays in the pass it happened in") {
+    Rig rig;
+    const TempFolder folder;
+    Session session = cycleSession(keysTrack(), folder.path);
+    session.cycle.end = 1930;
+    rig.engine.setSession(session);
+    startRecordingAtCycle(rig);
+    const Frames start = rig.audio.processedFrames();
+    constexpr Frames kLongPass = 24250;
+    injectAt(rig, start, 1000, {0x90, 60, 100});
+    while (rig.audio.processedFrames() <= start + kLongPass) {
+        rig.audio.process(kBlock);
+    }
+    rig.midi.inject(kPort1, Bytes{0x80, 60, 0}, rig.audio.hostTimeAt(start + kLongPass - 3));
+    rig.audio.process(kBlock * 2);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 1);
+
+    REQUIRE(takes.size() == 1);
+    REQUIRE(takes[0].midiEvents.size() == 2);
+    CHECK(takes[0].midiEvents[1].bytes == Bytes{0x80, 60, 0});
+    CHECK(takes[0].midiEvents[1].tick >= 968);
+}
+
+TEST_CASE("a take that starts past the cycle end keeps its events where they were played") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(keysTrack(), folder.path));
+    rig.engine.locate(kCycleEnd + 480);
+    rig.audio.process(kBlock);
+    rig.engine.setRecording(true);
+    rig.engine.play();
+    rig.audio.process(kBlock);
+    const Frames start = rig.audio.processedFrames();
+    injectAt(rig, start, 1000, {0x90, 60, 100});
+    injectAt(rig, start, 5000, {0x80, 60, 0});
+    rig.audio.process(kBlock * 2);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 1);
+
+    REQUIRE(takes.size() == 1);
+    CHECK_FALSE(takes[0].cycled);
+    REQUIRE(takes[0].midiEvents.size() == 2);
+    CHECK(takes[0].midiEvents[1].tick - takes[0].midiEvents[0].tick == 160);
+    CHECK(takes[0].midiEvents[0].tick >= 40);
+}
+
+TEST_CASE("turning the cycle on while a take records leaves the take running straight on") {
+    Rig rig;
+    const TempFolder folder;
+    Session session = cycleSession(vocalTrack(), folder.path);
+    session.cycle = {};
+    rig.engine.setSession(session);
+    rig.audio.setInput("interface", 2, ramp(kPass * 4));
+    rig.engine.setRecording(true);
+    rig.engine.play();
+    rig.audio.process(kPass / 2);
+    rig.engine.setSession(cycleSession(vocalTrack(), folder.path));
+    rig.audio.process(kPass * 2);
+
+    CHECK(rig.engine.position().frames == kPass / 2 + kPass * 2);
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 1);
+    REQUIRE(takes.size() == 1);
+    CHECK_FALSE(takes[0].cycled);
+}
+
+TEST_CASE("a held sustain pedal and pitch bend stop at the cycle end and start again in the next take") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(keysTrack(), folder.path));
+    startRecordingAtCycle(rig);
+    const Frames start = rig.audio.processedFrames();
+    injectAt(rig, start, 1000, {0xB0, 64, 127});
+    injectAt(rig, start, 2000, {0xE0, 0, 96});
+    rig.audio.process(kPass + 1000 - (rig.audio.processedFrames() - start));
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 2);
+
+    REQUIRE(takes.size() == 2);
+    CHECK(takes[0].midiEvents.back() == event(960, {0xE0, 0, 64}));
+    CHECK(takes[0].midiEvents[takes[0].midiEvents.size() - 2] == event(960, {0xB0, 64, 0}));
+    CHECK(takes[1].midiEvents == std::vector{event(0, {0xB0, 64, 127}), event(0, {0xE0, 0, 96})});
+}
+
+TEST_CASE("a wrap before the latency frames are used up still cuts the pass at its length") {
+    constexpr Frames kShortPass = 12000;
+    Rig rig(kBlock, 0, 15000);
+    const TempFolder folder;
+    Session session = cycleSession(vocalTrack(), folder.path);
+    session.cycle.end = kCycleStart + 480;
+    rig.engine.setSession(session);
+    rig.audio.setInput("interface", 2, ramp(kPass * 4));
+    startRecordingAtCycle(rig);
+    rig.audio.process(kShortPass * 5);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 4);
+
+    REQUIRE(takes.size() >= 4);
+    for (std::size_t pass = 0; pass < 2; ++pass) {
+        CHECK(readWav(takes[pass].audioFile).size() == static_cast<std::size_t>(kShortPass));
+    }
+    const std::vector<float> second = readWav(takes[1].audioFile);
+    CHECK(second.front() == readWav(takes[0].audioFile).back() + 1.0F);
+}

@@ -311,10 +311,10 @@ void addCycle(Snapshot& snapshot, const Session& session) {
     if (session.cycle.end <= session.cycle.start) {
         return;
     }
-    snapshot.cycleStart = session.tempo.ticksToFrames(session.cycle.start, snapshot.sampleRate);
-    snapshot.cycleEnd = session.tempo.ticksToFrames(session.cycle.end, snapshot.sampleRate);
-    snapshot.cycleStartTick = session.cycle.start;
-    snapshot.cycleEndTick = session.cycle.end;
+    snapshot.cycle = {.start = session.tempo.ticksToFrames(session.cycle.start, snapshot.sampleRate),
+                      .end = session.tempo.ticksToFrames(session.cycle.end, snapshot.sampleRate),
+                      .startTick = session.cycle.start,
+                      .endTick = session.cycle.end};
     for (const PortMessage& message : session.cycle.restart) {
         if (!message.trackId.empty()) {
             const auto track = std::ranges::find(snapshot.tracks, message.trackId, &TrackState::id);

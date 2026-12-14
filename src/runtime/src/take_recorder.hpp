@@ -13,6 +13,7 @@
 
 #include "emerick/engine/session.hpp"
 #include "emerick/engine/sound_files.hpp"
+#include "held_midi.hpp"
 #include "spsc_ring.hpp"
 
 namespace emerick::engine {
@@ -62,19 +63,43 @@ public:
 
 private:
     enum class Kind : std::uint8_t { begin, cycle, audio, wrap, midi, end };
-    // Audio frames we could not push are owed, and the writer writes them as silence before the next record. A begin
-    // record keeps the shift of audio takes in owedFrames, and a cycle record the cycle start in tick and its end in
-    // owedFrames.
+    // Audio frames we could not push are owed, and the writer writes them as silence before the next record.
     struct Header {
         Kind kind = Kind::begin;
+        // Frames of an audio record, or bytes of a MIDI record.
         std::uint32_t size = 0;
-        std::uint32_t pass = 0;
-        Ticks tick = 0;
         Frames owedFrames = 0;
     };
+    struct BeginRecord {
+        Ticks startTick = 0;
+        // How far an audio take moves earlier (positive) or later (negative) against the input stream.
+        Frames shift = 0;
+    };
+    struct CycleRecord {
+        Ticks start = 0;
+        Ticks end = 0;
+    };
+    struct WrapRecord {
+        // The input frames the audio thread saw from the take's start up to the wrap.
+        Frames inputFrames = 0;
+    };
+    struct MidiRecord {
+        Ticks tick = 0;
+        std::uint32_t pass = 0;
+    };
+    struct EndRecord {
+        std::uint32_t pass = 0;
+        std::uint32_t lostMidi = 0;
+    };
+    template <class Body>
+    struct Record {
+        Header header;
+        Body body;
+    };
+    static constexpr std::size_t kMaxPendingWraps = 8;
 
-    template <class T>
-    bool writeKeepingRoomForEnd(const Header& header, std::span<const T> payload);
+    template <class Head, class T = std::uint8_t>
+    bool writeKeepingRoomForEnd(const Head& head, std::span<const T> payload = {});
     void start(Ticks startTick);
     void writeSilence(Frames frames);
     void writeZeros(Frames frames);
@@ -85,7 +110,6 @@ private:
     void writeToFile(std::uint32_t frames);
     void advanceMidiPass(std::uint32_t to);
     void addMidi(Ticks tick, std::span<const std::uint8_t> bytes);
-    void holdNote(std::span<const std::uint8_t> bytes);
     void flushWraps();
     void addPeaks(std::uint32_t frames, std::vector<float>& channelPeaks);
     void markDamaged(std::string error);
@@ -105,7 +129,9 @@ private:
     bool recording_ = false;
     Frames framesToSkip_ = 0;
     Frames owedFrames_ = 0;
-    std::uint32_t owedWraps_ = 0;
+    Frames inputFrames_ = 0;
+    std::array<Frames, kMaxPendingWraps> pendingWraps_{};
+    std::size_t pendingWrapCount_ = 0;
     std::uint32_t lostMidi_ = 0;
     std::vector<float> interleaved_;
 
@@ -124,8 +150,7 @@ private:
     std::vector<float> tail_;
     std::deque<Frames> cuts_;
     bool startPending_ = false;
-    // The velocity of each note still on, by channel and pitch.
-    std::array<std::uint8_t, std::size_t{16} * 128> heldNotes_{};
+    HeldMidi held_;
 
     std::uint64_t takes_ = 0;
     Frames peakFrames_ = 0;

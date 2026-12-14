@@ -112,7 +112,7 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
                      {.id = "legato", .title = "Legato", .params = {{"mode", "legato"}}},
                  };
              },
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "midi.findMishits",
          .title = "Find mishit notes",
@@ -134,7 +134,7 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
                       {"sectionBars", {{"type", "integer"}, {"minimum", 1}}}}}},
          .run = [&controller, &nav](const Json& params) { return findMishits(controller, nav, params); },
          .menus = {kTrackMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 }  // namespace emerick::app

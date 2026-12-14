@@ -140,7 +140,7 @@ void registerKeyActions(Registry& registry, ProjectController& controller, Nav& 
          .dialog =
              FileDialog{
                  .param = "path", .mode = FileDialogMode::Open, .nameFilter = "Audio files (*.wav *.aif *.aiff)"},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "midi.detectKey",
          .title = "Detect key of MIDI",
@@ -154,7 +154,7 @@ void registerKeyActions(Registry& registry, ProjectController& controller, Nav& 
          .schema = {{"properties", {{"clip", {{"type", "string"}}}, {"track", {{"type", "string"}}}}}},
          .run = [&controller, &nav](const Json& params) { return midiKey(controller, nav, params); },
          .menus = {kTrackMenu},
-         .notifies = true});
+         .display = ResultDisplay::dialog});
 }
 
 }  // namespace emerick::app

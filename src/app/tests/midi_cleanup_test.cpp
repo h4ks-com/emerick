@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <numbers>
@@ -120,6 +121,50 @@ TEST_CASE("midi findMishits lists flagged notes with their ids and positions and
 
     const Json byTrack = keys.rig.run("midi.findMishits", {{"track", keys.track}});
     CHECK(byTrack.at("clips").at(0).at("mishits").size() == 2);
+}
+
+TEST_CASE("clip MIDI actions read the selected MIDI clips before the clip open in the piano roll") {
+    CleanupRig keys;
+    keys.add(60, 0, 200);
+    keys.add(64, 960, 200);
+    const std::string other =
+        keys.rig.run("midi.addClip", {{"track", keys.track}, {"at", 15360}, {"length", 3840}}).at("id");
+    for (const core::Ticks start : {0, 960}) {
+        keys.rig.run("midi.addNote", {{"clip", other}, {"pitch", 67}, {"start", start}, {"length", 200}});
+    }
+    const auto firstLength = [&](const std::string& clip) {
+        return keys.rig.run("project.clipEvents", {{"clip", clip}}).at("notes").at(0).at("length").get<core::Ticks>();
+    };
+    keys.rig.run("midi.editClip", {{"clip", keys.clip}});
+    keys.rig.run("view.togglePianoRoll");
+    keys.rig.run("selection.clear");
+
+    CHECK_FALSE(keys.rig.registry.appliesTo("midi.bakeSustain", {}));
+    CHECK_THROWS_AS(keys.rig.run("midi.bakeSustain", {{"mode", "legato"}}), AppError);
+    CHECK(firstLength(keys.clip) == 200);
+
+    keys.rig.run("selection.set", {{"clips", {other}}});
+    CHECK(keys.rig.registry.appliesTo("midi.bakeSustain", {}));
+    keys.rig.run("midi.bakeSustain", {{"mode", "legato"}});
+    CHECK(firstLength(other) > 200);
+    CHECK(firstLength(keys.clip) == 200);
+    CHECK(keys.rig.run("midi.findMishits").at("clips").at(0).at("clip") == other);
+    CHECK(keys.rig.run("midi.detectKey") == keys.rig.run("midi.detectKey", {{"clip", other}}));
+
+    keys.rig.run("selection.set", {{"clips", {keys.clip, other}}});
+    CHECK(keys.rig.run("midi.findMishits").at("clips").size() == 2);
+
+    keys.rig.run("selection.clear");
+    keys.rig.run("midi.editClip", {{"clip", keys.clip}});
+    keys.rig.run("midi.bakeSustain", {{"mode", "legato"}});
+    CHECK(firstLength(keys.clip) > 200);
+
+    const QVariantList menu = keys.rig.registry.menus().value(kClipContextMenu).toList();
+    const auto inMenu = [&](const char* id) {
+        return std::ranges::any_of(menu, [&](const QVariant& entry) { return entry.toMap().value("id") == id; });
+    };
+    CHECK(inMenu("midi.bakeSustain"));
+    CHECK(inMenu("midi.findMishits"));
 }
 
 TEST_CASE("midi detectKey reads the key of a clip and a track") {

@@ -27,7 +27,7 @@ std::size_t sustainModeIndex(const std::string& name) {
 }
 
 Json bakeSustain(ProjectController& controller, const Nav& nav, const Json& params) {
-    const model::ClipId clip = targetClip(controller, nav, params);
+    const std::vector<model::ClipId> clips = targetMidiClipIds(controller, nav, params);
     const auto mode = param<std::string>(params, "mode");
     const model::SustainOptions options{
         .mode = kSustainModes.at(sustainModeIndex(mode)).second,
@@ -35,14 +35,20 @@ Json bakeSustain(ProjectController& controller, const Nav& nav, const Json& para
             0, optionalParam<core::Ticks>(params, "overlapTicks").value_or(model::kDefaultSustainOverlap)),
         .retriggerGap = std::max<core::Ticks>(
             0, optionalParam<core::Ticks>(params, "retriggerGapTicks").value_or(model::kDefaultRetriggerGap))};
-    model::SustainResult result;
-    editNotes(controller, clip, "bake sustain",
-              [&](model::MidiClip& edited) { result = model::bakeSustain(edited, options); });
-    Json state = notesResult(controller, clip, {});
-    state["message"] = std::format("Changed {} {}", result.notesChanged, result.notesChanged == 1 ? "note" : "notes");
-    state["notesChanged"] = result.notesChanged;
-    state["pedalEventsRemoved"] = result.pedalEventsRemoved;
-    return state;
+    model::SustainResult total;
+    controller.project().group("bake sustain", [&] {
+        for (const model::ClipId& clip : clips) {
+            editNotes(controller, clip, "bake sustain", [&](model::MidiClip& edited) {
+                const model::SustainResult result = model::bakeSustain(edited, options);
+                total.notesChanged += result.notesChanged;
+                total.pedalEventsRemoved += result.pedalEventsRemoved;
+            });
+        }
+    });
+    return {{"clips", clips | std::views::transform(&model::ClipId::value) | std::ranges::to<std::vector>()},
+            {"message", std::format("Changed {} {}", total.notesChanged, total.notesChanged == 1 ? "note" : "notes")},
+            {"notesChanged", total.notesChanged},
+            {"pedalEventsRemoved", total.pedalEventsRemoved}};
 }
 
 Json mishitsJson(const model::MidiClip& clip, const core::TempoMap& tempo, int sectionBars) {
@@ -64,16 +70,11 @@ Json findMishits(const ProjectController& controller, const Nav& nav, const Json
     if (params.contains("sectionBars") && sectionBars < 1) {
         throw AppError("sectionBars must be 1 or more");
     }
-    const model::Project& project = controller.project();
-    const core::TempoMap& tempo = project.document().tempo;
-    Json clips = Json::array();
-    if (params.contains("track")) {
-        for (const model::MidiClip* clip : unmutedMidiClips(project, params)) {
-            clips.push_back(mishitsJson(*clip, tempo, sectionBars));
-        }
-    } else {
-        clips.push_back(mishitsJson(midiClipOf(controller, targetClip(controller, nav, params)), tempo, sectionBars));
-    }
+    const core::TempoMap& tempo = controller.project().document().tempo;
+    Json clips =
+        targetMidiClips(controller, nav, params) |
+        std::views::transform([&](const model::MidiClip* clip) { return mishitsJson(*clip, tempo, sectionBars); }) |
+        std::ranges::to<Json::array_t>();
     const std::size_t total = std::ranges::fold_left(
         clips | std::views::transform([](const Json& clip) { return clip.at("mishits").size(); }), std::size_t{0},
         std::plus{});
@@ -83,11 +84,15 @@ Json findMishits(const ProjectController& controller, const Nav& nav, const Json
 }  // namespace
 
 void registerMidiCleanupActions(Registry& registry, ProjectController& controller, Nav& nav) {
+    const auto targetsMidiClips = [&controller, &nav](const Json& params) {
+        return !targetMidiClips(controller, nav, params).empty();
+    };
     registry.addAction(
         {.id = "midi.bakeSustain",
          .title = "Bake sustain into note lengths",
          .description =
-             "Writes sustain into the clip's note lengths as one undo step. With mode pedal, every note released "
+             "Writes sustain into the note lengths of the clip, or else of the selected MIDI clips or the clip open in "
+             "the piano roll, as one undo step. With mode pedal, every note released "
              "while its channel's sustain pedal (CC 64) is down lasts until the pedal comes up, and the pedal events "
              "are removed. With mode legato, each chord rings until the next chord starts plus overlapTicks and each "
              "bass note until the next bass note starts; a single note, or the lowest note of a chord an octave or "
@@ -96,6 +101,7 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
              "again. Returns how many notes changed.",
          .aliases = {"apply sustain pedal", "legato notes", "pedal to note length"},
          .category = "MIDI",
+         .appliesTo = targetsMidiClips,
          .schema = {{"required", {"mode"}},
                     {"properties",
                      {{"clip", {{"type", "string"}}},
@@ -105,7 +111,7 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
                       {"overlapTicks", {{"type", "integer"}, {"minimum", 0}}},
                       {"retriggerGapTicks", {{"type", "integer"}, {"minimum", 0}}}}}},
          .run = [&controller, &nav](const Json& params) { return bakeSustain(controller, nav, params); },
-         .menus = {kEditMenu},
+         .menus = {kEditMenu, kClipContextMenu},
          .submenu =
              [] {
                  return std::vector<MenuChoice>{
@@ -127,15 +133,17 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
              "same way count as intended for tooShort, tooSoft and neighbourKey. Each entry has the note id, its start "
              "in ticks and its "
              "position, so midi.moveNotes, midi.resizeNotes, midi.setVelocity or midi.deleteNotes can fix it. Pass "
-             "clip, or track for each of its unmuted MIDI clips, and sectionBars as the length of a repeating section.",
+             "clip, or track for each of its unmuted MIDI clips, and sectionBars as the length of a repeating section; "
+             "without clip or track it reads the selected MIDI clips, or else the clip open in the piano roll.",
          .aliases = {"wrong notes", "find mistakes", "check played notes"},
          .category = "MIDI",
+         .appliesTo = targetsMidiClips,
          .schema = {{"properties",
                      {{"clip", {{"type", "string"}}},
                       {"track", {{"type", "string"}}},
                       {"sectionBars", {{"type", "integer"}, {"minimum", 1}}}}}},
          .run = [&controller, &nav](const Json& params) { return findMishits(controller, nav, params); },
-         .menus = {kTrackMenu},
+         .menus = {kTrackMenu, kClipContextMenu},
          .display = ResultDisplay::dialog});
 }
 

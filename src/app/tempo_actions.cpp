@@ -199,7 +199,8 @@ void registerTempoActions(Registry& registry, ProjectController& controller, Nav
          .description =
              "Reads the tempo a MIDI clip, or the unmuted MIDI clips of a track, was played at from when its notes "
              "start on the timeline, weighted by velocity, and returns the same fields as audio.detectTempo. Use it "
-             "on a part played without a click.",
+             "on a part played without a click. Without clip or track it reads the selected MIDI clips, or else the "
+             "clip open in the piano roll.",
          .aliases = {"find tempo", "what tempo", "bpm finder"},
          .keywords = {"beat", "bpm"},
          .category = "MIDI",

@@ -39,7 +39,10 @@ const model::MidiClip& midiClipOf(const ProjectController& controller, const mod
 
 // The track params names, which holds the MIDI clips that play.
 std::vector<const model::MidiClip*> unmutedMidiClips(const model::Project& project, const Json& params);
-// The unmuted MIDI clips of the track params names, or else the clip targetClip finds.
+// The clip params names, or else the selected MIDI clips, or else, with no clip selected, the clip the piano roll edits
+// while it is open.
+std::vector<model::ClipId> targetMidiClipIds(const ProjectController& controller, const Nav& nav, const Json& params);
+// The unmuted MIDI clips of the track params names, or else the clips targetMidiClipIds finds.
 std::vector<const model::MidiClip*> targetMidiClips(const ProjectController& controller, const Nav& nav,
                                                     const Json& params);
 

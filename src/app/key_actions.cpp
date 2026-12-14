@@ -116,7 +116,8 @@ void registerKeyActions(Registry& registry, ProjectController& controller, Nav& 
          .description =
              "Reads the key of a MIDI clip, or of the unmuted MIDI clips of a track, from how long each pitch class "
              "sounds, leaving out channel 10, and lists the three best candidates, best first, each with tonic, "
-             "mode and a confidence from -1 to 1 (the correlation with a major or minor key profile).",
+             "mode and a confidence from -1 to 1 (the correlation with a major or minor key profile). Without clip or "
+             "track it reads the selected MIDI clips, or else the clip open in the piano roll.",
          .aliases = {"find key", "what key", "key finder"},
          .keywords = {"scale", "tonality"},
          .category = "MIDI",

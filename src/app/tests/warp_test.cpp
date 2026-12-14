@@ -313,24 +313,34 @@ TEST_CASE("a clip file rewritten at the same size renders again") {
     CHECK(processEventsUntil([&] { return warp.playsRender() && warp.playedFile() != first; }, kRenderWait));
 }
 
-TEST_CASE("a moved project keeps its warp renders, and a save deletes the renders no clip plays") {
+TEST_CASE("a copied project keeps playing its warp renders, and a save deletes the renders no clip plays") {
     WarpRig warp({0.5, 1.0});
-    const auto renderedFile = [&] {
-        return warp.rig.controller->warpRenders().renderedFile(warp.audioClip(), warp.rig.controller->folder());
-    };
-    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("project.saveAs", {{"path", warp.rig.path("First").string()}});
     warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
-    REQUIRE(processEventsUntil([&] { return renderedFile().has_value(); }, kRenderWait));
+    REQUIRE(processEventsUntil([&] { return warp.playsRender(); }, kRenderWait));
+    const std::filesystem::path first = warp.playedFile();
     warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 2000)}});
-    REQUIRE(processEventsUntil([&] { return renderedFile().has_value(); }, kRenderWait));
+    REQUIRE(processEventsUntil([&] { return warp.playsRender() && warp.playedFile() != first; }, kRenderWait));
 
-    warp.rig.run("project.saveAs", {{"path", warp.rig.path("Moved").string()}});
-    const auto moved = renderedFile();
-    REQUIRE(moved.has_value());
-    CHECK(moved->parent_path() == warp.rig.path("Moved.erk") / "cache" / "warp");
-    CHECK(std::filesystem::exists(*moved));
-    const auto renders = std::filesystem::directory_iterator(moved->parent_path());
+    int rendered = 0;
+    QObject::connect(&warp.rig.controller->warpRenders(), &WarpRenders::rendered, [&] { ++rendered; });
+    warp.rig.run("project.saveAs", {{"path", warp.rig.path("Second").string()}});
+    const std::filesystem::path cache = warp.rig.path("Second.erk") / "cache" / "warp";
+    CHECK(processEventsUntil([&] { return warp.playsRender() && warp.playedFile().parent_path() == cache; },
+                             kRenderWait));
+    CHECK(rendered == 0);
+    const auto renders = std::filesystem::directory_iterator(cache);
     CHECK(std::distance(std::filesystem::begin(renders), std::filesystem::end(renders)) == 1);
+}
+
+TEST_CASE("a muted warped track's analysis waits for and measures its render") {
+    WarpRig warp({0.5});
+    warp.rig.run("track.setMute", {{"track", warp.track}, {"value", true}});
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.1, 192, 0.5, 3840)}});
+    const Json first = warp.rig.run("track.analyze", {{"track", warp.track}, {"from", 0}, {"to", 1920}});
+    const Json& peak = first.at("samplePeakDbfs");
+    CHECK((peak.is_null() || peak.get<double>() < -40.0));
 }
 
 TEST_CASE("audio quantize warns about an existing marker it drops") {

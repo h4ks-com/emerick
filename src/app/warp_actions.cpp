@@ -382,6 +382,7 @@ void registerWarpActions(Registry& registry, ProjectController& controller, Nav&
     const auto reconvert = [&controller] { reconvertWarpedTracks(controller); };
     QObject::connect(&controller.onsets(), &OnsetCache::analyzed, &controller, reconvert);
     QObject::connect(&controller.warpRenders(), &WarpRenders::rendered, &controller, reconvert);
+    QObject::connect(&controller.warpRenders(), &WarpRenders::hashed, &controller, reconvert);
     const auto onAudioClips = [&controller, &nav](const Json& params) {
         return targetClipsAre(controller, nav, params, ClipType::audio);
     };

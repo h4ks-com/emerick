@@ -318,7 +318,7 @@ engine::SongTrack songTrack(const engine::Track& mixed, const model::Track& sour
 
 Json exportDynamicSong(ProjectController& controller, const Registry& registry, const Json& params) {
     const std::filesystem::path folder = registry.checkedPath(param<std::string>(params, "folder"), PathAccess::Write);
-    const model::Document live = liveDocument(controller);
+    const model::Document live = liveDocument(controller, audibleTracks(controller.project().document()));
     checkExportable(live);
     const double rate = controller.sampleRate();
     engine::Session mixed = mixSession(toSession(live, registry, controller.folder()), live);

@@ -2,6 +2,7 @@
 #include <array>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -433,7 +434,10 @@ Json freeze(const app::Registry& registry, app::ProjectController& controller, c
     if (parts.empty()) {
         throw AppError("no part track takes MIDI from the Style track, run arranger.setup first");
     }
-    model::Document document = app::liveDocument(controller);
+    std::vector<model::TrackId> rendered{style};
+    std::ranges::transform(parts, std::back_inserter(rendered),
+                           [](const std::string& id) { return model::TrackId{id}; });
+    model::Document document = app::liveDocument(controller, rendered);
     for (model::Track& track : document.tracks) {
         if (std::ranges::contains(parts, track.id.value)) {
             track.instrument.reset();

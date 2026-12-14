@@ -699,10 +699,14 @@ void SpilledAudio::replay(const engine::ChunkSink& sink) const {
 
 void SpilledAudio::CloseFile::operator()(std::FILE* file) const { std::fclose(file); }
 
-model::Document liveDocument(ProjectController& controller) {
-    return liveDocument(controller, controller.project().document().tracks |
-                                        std::views::filter([](const model::Track& track) { return !track.mute; }) |
-                                        std::views::transform(&model::Track::id) | std::ranges::to<std::vector>());
+std::vector<model::TrackId> audibleTracks(const model::Document& document) {
+    return document.tracks | std::views::filter([](const model::Track& track) {
+               return !track.mute || (track.automationMode != model::AutomationMode::off &&
+                                      std::ranges::any_of(track.automation, [](const model::AutomationLane& lane) {
+                                          return lane.param == "mute" && !lane.points.empty();
+                                      }));
+           }) |
+           std::views::transform(&model::Track::id) | std::ranges::to<std::vector>();
 }
 
 model::Document liveDocument(ProjectController& controller, const std::vector<model::TrackId>& tracks) {

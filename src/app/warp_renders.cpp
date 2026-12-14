@@ -29,12 +29,9 @@ std::filesystem::path renderPath(const std::filesystem::path& folder, const std:
     return warpFolder(folder) / (key + ".wav");
 }
 
-// We name a render by the clip's file as the project names it, so a moved or copied project keeps its renders.
-std::string renderKey(const model::AudioClip& clip, const std::filesystem::path& source, std::size_t frames,
-                      engine::StretchMode mode, double sampleRate, const std::vector<core::WarpPoint>& points) {
-    const AudioStamp stamp = stampOf(source).value_or(AudioStamp{});
-    std::string text = std::format("{}\n{}:{}\n{}\n{}\n{}", clip.file, stamp.size, stamp.modified, frames,
-                                   engine::stretchModeId(mode), sampleRate);
+std::string renderKey(const std::string& digest, std::size_t frames, engine::StretchMode mode, double sampleRate,
+                      const std::vector<core::WarpPoint>& points) {
+    std::string text = std::format("{}\n{}\n{}\n{}", digest, frames, engine::stretchModeId(mode), sampleRate);
     for (const core::WarpPoint& point : points) {
         text += std::format("\n{:.3f} {:.3f}", point.source, point.target);
     }
@@ -79,6 +76,14 @@ void WarpRenders::sync(const model::Document& document, const std::filesystem::p
                 }
                 mode = analysis->recommended;
             }
+            const auto digest = this->digest(source);
+            if (digest == nullptr) {
+                continue;
+            }
+            if (digest->empty()) {
+                plan.error = "cannot read " + source.string();
+                continue;
+            }
             Job job{.source = source,
                     .points = model::warpPoints(*audio, document.tempo, sampleRate),
                     .frames = static_cast<std::size_t>(
@@ -87,7 +92,7 @@ void WarpRenders::sync(const model::Document& document, const std::filesystem::p
                     .sampleRate = sampleRate,
                     .target = {},
                     .cancel = std::make_shared<std::atomic<bool>>(false)};
-            plan.key = renderKey(*audio, source, job.frames, job.mode, sampleRate, job.points);
+            plan.key = renderKey(*digest, job.frames, job.mode, sampleRate, job.points);
             job.target = renderPath(folder, plan.key);
             if (std::error_code missing; std::filesystem::exists(job.target, missing)) {
                 ready.insert(plan.key);
@@ -112,6 +117,25 @@ void WarpRenders::sync(const model::Document& document, const std::filesystem::p
         }
     }
     wake_.notify_one();
+}
+
+std::shared_ptr<const std::string> WarpRenders::digest(const std::filesystem::path& file) {
+    const AudioStamp stamp = stampOf(file).value_or(AudioStamp{});
+    const std::scoped_lock lock(mutex_);
+    const auto [entry, added] = digests_.try_emplace(FileVersion{file, stamp.size, stamp.modified}, nullptr);
+    if (!added) {
+        return entry->second;
+    }
+    // NOLINTNEXTLINE(bugprone-exception-escape): running out of memory while hashing ends the process.
+    hashing_.start([this, entry] {
+        auto hashed = std::make_shared<const std::string>(sha256OfFile(std::get<0>(entry->first)).value_or(""));
+        {
+            const std::scoped_lock done(mutex_);
+            entry->second = std::move(hashed);
+        }
+        QMetaObject::invokeMethod(this, &WarpRenders::hashed, Qt::QueuedConnection);
+    });
+    return nullptr;
 }
 
 std::optional<std::filesystem::path> WarpRenders::renderedFile(const model::AudioClip& clip,

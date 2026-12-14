@@ -46,6 +46,11 @@ std::vector<std::string> exportTrackIds(const ProjectController& controller, con
            std::ranges::to<std::vector>();
 }
 
+std::vector<model::TrackId> asTrackIds(const std::vector<std::string>& ids) {
+    return ids | std::views::transform([](const std::string& id) { return model::TrackId{id}; }) |
+           std::ranges::to<std::vector>();
+}
+
 // Listed tracks always export, with the tracks that send them MIDI when midiSources is set.
 engine::Session exportSession(ProjectController& controller, const model::Document& document, const Registry& registry,
                               const Json& params, bool skipMuted, bool midiSources = false) {
@@ -316,10 +321,8 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                  const AudioEncoding encoding =
                      audioEncoding({}, optionalParam<std::string>(params, "format").value_or("wav"),
                                    optionalParam<double>(params, "quality"));
-                 const model::Document document = liveDocument(
-                     controller, exportTrackIds(controller, params, false) |
-                                     std::views::transform([](const std::string& id) { return model::TrackId{id}; }) |
-                                     std::ranges::to<std::vector>());
+                 const model::Document document =
+                     liveDocument(controller, asTrackIds(exportTrackIds(controller, params, false)));
                  const engine::Session session = exportSession(controller, document, registry, params, false, true);
                  const core::Ticks end = exportEnd(session, document);
                  const std::optional<PositionRange> range = rangeParam(params, document, end);
@@ -349,7 +352,8 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
              [&controller, &registry, renders](const Json& params) {
                  const std::filesystem::path file =
                      registry.checkedPath(param<std::string>(params, "path"), PathAccess::Write);
-                 const model::Document document = liveDocument(controller);
+                 const model::Document document =
+                     liveDocument(controller, audibleTracks(controller.project().document()));
                  const engine::Session session = toSession(document, registry, controller.folder());
                  const std::optional<PositionRange> range = rangeParam(params, document, exportEnd(session, document));
                  const std::optional<MixLevels> levels =
@@ -381,7 +385,8 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                                                           (controller.name().toStdString() + " for Logic"))
                                                              .string(),
                                                          PathAccess::Write);
-                                const model::Document document = liveDocument(controller);
+                                const model::Document document =
+                                    liveDocument(controller, asTrackIds(exportTrackIds(controller, params, true)));
                                 const auto files =
                                     exportForLogic(controller, registry, document,
                                                    exportSession(controller, document, registry, params, true), folder);
@@ -473,7 +478,8 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
                      throw AppError("cannot render: no temporary folder: " + folder.errorString().toStdString());
                  }
                  const std::filesystem::path file = std::filesystem::path{folder.path().toStdString()} / "mix.wav";
-                 const model::Document document = liveDocument(controller);
+                 const model::Document document =
+                     liveDocument(controller, audibleTracks(controller.project().document()));
                  exportMix(toSession(document, registry, controller.folder()), registry,
                            playbackContext(controller, document), file, controller.sampleRate());
                  return withWarnings(analyzeSection(readAudio(file), params, document.tempo), controller);

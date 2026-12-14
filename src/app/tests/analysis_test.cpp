@@ -588,7 +588,8 @@ TEST_CASE("the shared render measures and exports exactly what a render of its o
     }
     CHECK(rig.run("mix.inspect") == rig.run("mix.inspect", {{"resolution", "bar"}}));
 
-    const emerick::model::Document document = liveDocument(*rig.controller);
+    const emerick::model::Document document =
+        liveDocument(*rig.controller, audibleTracks(rig.controller->project().document()));
     const emerick::engine::Session session = toSession(document, rig.registry, rig.controller->folder());
     for (const std::optional<LoudnessTarget>& target :
          {std::optional<LoudnessTarget>{}, std::optional{LoudnessTarget{}}}) {

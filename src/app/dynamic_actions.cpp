@@ -171,7 +171,7 @@ std::string startKey(const Json& params) { return params.contains("start") ? "st
 
 Json simulate(ProjectController& controller, const Registry& registry, const Json& params) {
     const std::filesystem::path file = registry.checkedPath(param<std::string>(params, "path"), PathAccess::Write);
-    const model::Document document = liveDocument(controller);
+    const model::Document document = liveDocument(controller, audibleTracks(controller.project().document()));
     const auto startName = param<std::string>(params, startKey(params));
     const model::Marker& start = findPartByIdOrName(document, startName);
     const double seconds = optionalParam<double>(params, "seconds").value_or(kDefaultSeconds);
@@ -220,7 +220,7 @@ Json issueJson(const model::PartIssue& issue, const model::Document& document) {
 }
 
 Json check(ProjectController& controller, const Registry& registry) {
-    const model::Document document = liveDocument(controller);
+    const model::Document document = liveDocument(controller, audibleTracks(controller.project().document()));
     std::vector<model::PartIssue> issues = model::partIssues(document);
     std::ranges::move(seamClicks(controller, registry, document), std::back_inserter(issues));
     const auto toFix = std::ranges::count_if(issues, aboveLow);

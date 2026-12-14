@@ -481,7 +481,7 @@ TEST_CASE("rendering each track and bus on its own core hands over exactly the c
     rig.run("automation.addPoint", {{"track", vox}, {"param", limiter + ".ceiling"}, {"tick", 0}, {"value", -3.0}});
     rig.run("track.addMidi", {{"name", "Score"}});
 
-    const model::Document document = liveDocument(*rig.controller);
+    const model::Document document = liveDocument(*rig.controller, audibleTracks(rig.controller->project().document()));
     const engine::Session session = toSession(document, rig.registry, rig.controller->folder());
     const PlaybackContext context = playbackContext(*rig.controller, document);
     const std::vector<std::string> ids = analyzableTracks(rig.registry, document) |
@@ -525,7 +525,8 @@ TEST_CASE(
         const std::filesystem::path shared = rig.path(name + "-shared.wav");
         const std::filesystem::path own = rig.path(name + "-own.wav");
         rig.run("export.mix", {{"path", shared.string()}});
-        const model::Document document = liveDocument(*rig.controller);
+        const model::Document document =
+            liveDocument(*rig.controller, audibleTracks(rig.controller->project().document()));
         exportMix(toSession(document, rig.registry, rig.controller->folder()), rig.registry,
                   playbackContext(*rig.controller, document), own, kRate);
         CHECK(readAudio(shared).channels == readAudio(own).channels);

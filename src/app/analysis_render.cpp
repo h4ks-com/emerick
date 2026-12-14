@@ -345,7 +345,8 @@ Json tracksJson(const AnalysisRange& range, const std::vector<std::string>& trac
 RenderJob prepareAnalysis(ProjectController& controller, const Registry& registry, const Json& params,
                           const std::vector<model::TrackId>& ids) {
     return prepareMeasurement(
-        controller, registry, liveDocument(controller), params,
+        controller, registry, liveDocument(controller, analyzableTracks(registry, controller.project().document())),
+        params,
         {.trackIds = trackIdsOf(ids),
          .withMix = false,
          .defaultResolution = nullptr,
@@ -439,7 +440,8 @@ RenderJob prepareMixInspection(ProjectController& controller, const Registry& re
         throw AppError("the project has no audio tracks or buses to inspect, add one first");
     }
     return prepareMeasurement(
-        controller, registry, liveDocument(controller), params,
+        controller, registry, liveDocument(controller, analyzableTracks(registry, controller.project().document())),
+        params,
         {.trackIds = trackIdsOf(ids),
          .withMix = true,
          .defaultResolution = kResolutionNames.front(),
@@ -706,7 +708,8 @@ Json ProjectRenders::analyzeTracks(ProjectController& controller, const Registry
     if (!measuresWholeProject(params)) {
         return renderNow(prepareTracksRender(controller, registry, params)).json;
     }
-    const ProjectRender& render = current(controller, registry, liveDocument(controller));
+    const ProjectRender& render = current(
+        controller, registry, liveDocument(controller, analyzableTracks(registry, controller.project().document())));
     AnalysisRange range = render.range;
     range.windows.clear();
     const std::vector<Measured> tracks = render.measured | std::views::drop(1) |
@@ -721,7 +724,8 @@ Json ProjectRenders::inspectMix(ProjectController& controller, const Registry& r
     if (!measuresWholeProject(params)) {
         return renderNow(prepareMixInspection(controller, registry, params)).json;
     }
-    const ProjectRender& render = current(controller, registry, liveDocument(controller));
+    const ProjectRender& render = current(
+        controller, registry, liveDocument(controller, analyzableTracks(registry, controller.project().document())));
     return inspectionJson(render.range, render.session, render.trackIds, render.measured);
 }
 

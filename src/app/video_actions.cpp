@@ -56,7 +56,7 @@ std::unique_ptr<VideoJob> prepareVideo(const Registry& registry, ProjectControll
     const std::filesystem::path file = registry.checkedPath(param<std::string>(params, "path"), PathAccess::Write);
     auto job = std::make_unique<VideoJob>();
     job->ffmpeg = findFfmpeg();
-    const model::Document document = liveDocument(controller);
+    const model::Document document = liveDocument(controller, audibleTracks(controller.project().document()));
     const engine::Session session = toSession(document, registry, controller.folder());
     const core::TempoMap& tempo = document.tempo;
     const core::Ticks end = exportEnd(session, document);

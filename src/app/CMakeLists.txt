@@ -151,6 +151,7 @@ qt_add_library(emerick_app STATIC
     mcp_tools.cpp
     monitor_actions.cpp
     monitor_source.cpp
+    key_actions.cpp
     midi_cleanup_actions.cpp
     note_actions.cpp
     note_edit.cpp

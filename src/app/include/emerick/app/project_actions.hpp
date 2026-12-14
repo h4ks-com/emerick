@@ -119,6 +119,8 @@ void registerExportActions(Registry& registry, ProjectController& controller, Na
 void registerVideoActions(Registry& registry, ProjectController& controller, Nav& nav, ViewEngine& views);
 // Compact reads for agents: midi.analyze and project.summary.
 void registerSummaryActions(Registry& registry, ProjectController& controller);
+// audio.detectKey and midi.detectKey.
+void registerKeyActions(Registry& registry, ProjectController& controller, Nav& nav);
 // The Metronome settings section, the metronome actions and the "metronome" state provider. Every change to a
 // metronome setting reaches the engine at the next flush.
 void registerMetronome(Registry& registry, ProjectController& controller, Nav& nav);

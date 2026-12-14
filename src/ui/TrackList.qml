@@ -194,18 +194,16 @@ Rectangle {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: event => {
-            const dx = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x * Theme.wheelStep
-            const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * Theme.wheelStep
+            const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift)
             if (event.modifiers & Qt.AltModifier) {
-                Nav.trackHeight = Nav.trackHeight + Math.round(dy * Theme.wheelTrackHeight)
-                area.zoomAround(Math.exp(event.angleDelta.x * Theme.wheelZoom), event.x)
+                Nav.trackHeight = Nav.trackHeight + Math.round(delta.y * Theme.wheelTrackHeight)
+                area.zoomAround(Wheel.zoom(event.angleDelta.x, event.inverted), event.x)
             } else if (event.modifiers & Qt.ControlModifier) {
-                area.zoomAround(Math.exp(event.angleDelta.y * Theme.wheelZoom), event.x)
-            } else if (event.modifiers & Qt.ShiftModifier) {
-                area.scrollTo(area.scrollTicks - (dy + dx) / area.pixelsPerTick)
+                area.zoomAround(Wheel.zoom(event.angleDelta.y, event.inverted), event.x)
             } else {
-                area.scrollTo(area.scrollTicks - dx / area.pixelsPerTick)
-                area.scrollRows(-dy)
+                area.scrollTo(area.scrollTicks - delta.x / area.pixelsPerTick)
+                area.scrollRows(-delta.y)
             }
         }
     }

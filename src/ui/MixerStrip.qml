@@ -138,7 +138,8 @@ Rectangle {
 
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => lists.contentY = Math.max(0, Math.min(lists.contentY - event.angleDelta.y * Theme.wheelStep,
+                acceptedModifiers: Qt.NoModifier
+                onWheel: event => lists.contentY = Math.max(0, Math.min(lists.contentY - Wheel.scroll(event.pixelDelta, event.angleDelta, false).y,
                                                                        lists.contentHeight - lists.height))
             }
 

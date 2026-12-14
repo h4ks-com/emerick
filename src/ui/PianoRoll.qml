@@ -169,18 +169,16 @@ DockPanel {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: event => {
-            const dx = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x * Theme.wheelStep
-            const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * Theme.wheelStep
+            const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift)
             if (event.modifiers & Qt.AltModifier) {
-                roll.zoomKeys(Nav.keyHeight + Math.round(dy * Theme.wheelTrackHeight))
-                roll.zoomAround(Math.exp(event.angleDelta.x * Theme.wheelZoom), event.x)
+                roll.zoomKeys(Nav.keyHeight + Math.round(delta.y * Theme.wheelTrackHeight))
+                roll.zoomAround(Wheel.zoom(event.angleDelta.x, event.inverted), event.x)
             } else if (event.modifiers & Qt.ControlModifier) {
-                roll.zoomAround(Math.exp(event.angleDelta.y * Theme.wheelZoom), event.x)
-            } else if (event.modifiers & Qt.ShiftModifier) {
-                Nav.scrollTicks = Math.max(0, roll.scrollTicks - (dy + dx) / roll.pixelsPerTick)
+                roll.zoomAround(Wheel.zoom(event.angleDelta.y, event.inverted), event.x)
             } else {
-                Nav.scrollTicks = Math.max(0, roll.scrollTicks - dx / roll.pixelsPerTick)
-                roll.scrollKeys(-dy)
+                Nav.scrollTicks = Math.max(0, roll.scrollTicks - delta.x / roll.pixelsPerTick)
+                roll.scrollKeys(-delta.y)
             }
         }
     }

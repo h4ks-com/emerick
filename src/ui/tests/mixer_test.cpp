@@ -289,3 +289,39 @@ TEST_CASE("dragging down across track pan knobs and then sideways pans every gat
     CHECK(trackOf(main, first).pan == 0.0);
     CHECK(trackOf(main, second).pan == 0.0);
 }
+
+TEST_CASE(
+    "a crowded mixer scrolls sideways with the wheel, a tilt or Shift, so the last strip and the master are "
+    "reachable") {
+    MainWindow& main = MainWindow::instance();
+    std::string last;
+    for (int count = 0; count < 24; ++count) {
+        last = main.rig.run("track.addAudio").at("id");
+    }
+    main.rig.nav.setMixerOpen(true);
+    MainWindow::settle();
+
+    QQuickItem* strips = inMixer(main, "mixer.strips");
+    const QPointF over = strips->mapToScene({strips->width() / 2, strips->height() / 2});
+    REQUIRE(strips->property("contentWidth").toDouble() > strips->width());
+    CHECK(inMixer(main, "mixer.scroll")->isVisible());
+    CHECK(strips->property("contentX").toDouble() == 0);
+
+    main.wheel(over, {0, -120}, Qt::ShiftModifier);
+    const double shifted = strips->property("contentX").toDouble();
+    CHECK(shifted > 0);
+    main.wheel(over, {-120, 0});
+    CHECK(strips->property("contentX").toDouble() > shifted);
+    main.wheel(over, {120, 0});
+    CHECK(strips->property("contentX").toDouble() == shifted);
+
+    main.wheel(over, {-120000, 0});
+    const double reach = strips->property("contentWidth").toDouble() - strips->width();
+    CHECK(strips->property("contentX").toDouble() == Catch::Approx(reach));
+    CHECK(inMixer(main, "mixer.master")->mapToItem(strips, QPointF{0, 0}).x() +
+              inMixer(main, "mixer.master")->width() <=
+          strips->width() + 1);
+
+    main.rig.nav.setMixerOpen(false);
+    MainWindow::settle();
+}

@@ -135,6 +135,11 @@ struct MainWindow {
         drag(target, std::vector{offset}, modifiers);
     }
 
+    void wheel(QPointF at, QPoint angle, Qt::KeyboardModifiers modifiers = Qt::NoModifier) const {
+        QWheelEvent event{at, window->mapToGlobal(at), {}, angle, Qt::NoButton, modifiers, Qt::NoScrollPhase, false};
+        QCoreApplication::sendEvent(window, &event);
+    }
+
     void hover(QQuickItem* target) const {
         send(QEvent::MouseMove, target->mapToScene({target->width() / 2, target->height() / 2}), Qt::NoButton,
              Qt::NoModifier);

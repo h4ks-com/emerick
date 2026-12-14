@@ -14,6 +14,7 @@
 #include "emerick/app/transport_clock.hpp"
 #include "emerick/app/voice_audition.hpp"
 #include "emerick/app/waveform.hpp"
+#include "emerick/app/wheel.hpp"
 
 namespace emerick::app {
 
@@ -41,6 +42,7 @@ void exposeToQml(QQmlEngine& engine, Registry& registry, Nav& nav, ProjectContro
                                  std::make_unique<TrackAnalysis>(registry, controller, &engine).release());
     qmlRegisterSingletonInstance("Emerick.App", 1, 0, "VoicePreview",
                                  std::make_unique<VoicePreview>(registry, controller, &engine).release());
+    qmlRegisterSingletonInstance("Emerick.App", 1, 0, "Wheel", std::make_unique<Wheel>(&engine).release());
     qmlRegisterSingletonInstance("Emerick.App", 1, 0, "Peaks", &peaks);
     QObject::connect(&controller, &ProjectController::takePeaks, &peaks, &PeakCache::addLive);
     QObject::connect(&controller, &ProjectController::audioTakeLanded, &peaks, &PeakCache::forgetLive);

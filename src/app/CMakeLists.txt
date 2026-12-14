@@ -90,6 +90,7 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/libraries.hpp
     include/emerick/app/voice_index.hpp
     include/emerick/app/voicebank.hpp
+    include/emerick/app/wheel.hpp
     include/emerick/app/voices.hpp
     include/emerick/app/zip_archive.hpp
     include/emerick/app/lua_helpers.hpp
@@ -196,6 +197,7 @@ qt_add_library(emerick_app STATIC
     voice_index.cpp
     voicebank.cpp
     voices.cpp
+    wheel.cpp
     zip_archive.cpp
 )
 target_include_directories(emerick_app PUBLIC include)
@@ -268,7 +270,8 @@ if(EMERICK_BUILD_TESTS)
         tests/transport_test.cpp
         tests/unplugged_midi_test.cpp
         tests/voice_audition_test.cpp
-        tests/voices_test.cpp)
+        tests/voices_test.cpp
+        tests/wheel_test.cpp)
     target_link_libraries(emerick_app_tests
         PRIVATE emerick_app emerick_test_clap emerick_test_vst3 emerick_gm_clap emerick_voices_clap emerick_sampler_clap Qt6::Network Qt6::Qml Qt6::QuickControls2 PkgConfig::SNDFILE libremidi miniz)
     target_compile_definitions(emerick_app_tests PRIVATE EMERICK_SAMPLER_SINE="${PROJECT_SOURCE_DIR}/src/sampler/tests/sine"

@@ -19,6 +19,17 @@ DockPanel {
         }
     }
 
+    // We use a MouseArea because a WheelHandler accepts one orientation and drops a tilt wheel's horizontal events.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        onWheel: event => {
+            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, (event.modifiers & Qt.ShiftModifier) !== 0)
+            flick.contentX = Math.max(0, Math.min(flick.contentX - delta.x, flick.contentWidth - flick.width))
+            flick.contentY = Math.max(0, Math.min(flick.contentY - delta.y, flick.contentHeight - flick.height))
+        }
+    }
+
     Flickable {
         id: flick
         objectName: "mixer.strips"
@@ -29,7 +40,10 @@ DockPanel {
         contentHeight: row.height
         interactive: false
         clip: true
-        ScrollBar.horizontal: ScrollBar {}
+        ScrollBar.horizontal: ScrollBar {
+            objectName: "mixer.scroll"
+            policy: flick.contentWidth > flick.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+        }
         ScrollBar.vertical: ScrollBar {}
 
         Row {

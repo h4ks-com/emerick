@@ -32,6 +32,15 @@ struct OnsetOptions {
 // rise of the signal's energy near the flux peak. Every channel has the same length. It finds none once cancel is set.
 std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, const OnsetOptions& options = {});
 
+struct OnsetStrength {
+    // The spectral flux of the signal, the measure detectOnsets picks its peaks from.
+    std::vector<double> values;
+    // Values per second.
+    double rate = 0;
+};
+
+OnsetStrength onsetStrength(const Channels& channels, double sampleRate);
+
 // The stretch mode that suits the signal: slice for unpitched hits, mono for one clean voice, poly otherwise.
 StretchMode recommendMode(const std::vector<Onset>& onsets, double seconds);
 

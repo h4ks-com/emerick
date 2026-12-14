@@ -27,8 +27,8 @@ struct MishitOptions {
 
 // Flags the notes that look like wrong keys or weak hits: a note the other repeats of its section play differently, a
 // note under a sixteenth of a beat long, a chord note 25 or more under the chord's median velocity, a pitch struck
-// twice within an eighth of a beat, and a note a semitone from a louder note struck with it. A note that most other
-// repeats play the same way is never flagged for being short, soft or a neighbour.
+// twice within an eighth of a beat, and a note a semitone from a louder note struck with it. Notes that most other
+// repeats play the same way count as intended for tooShort, tooSoft and neighbourKey.
 std::vector<Mishit> findMishits(const MidiClip& clip, const MishitOptions& options);
 
 }  // namespace emerick::model

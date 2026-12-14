@@ -37,6 +37,9 @@ core::Ticks gridTicks(const Registry& registry);
 model::ClipId targetClip(const ProjectController& controller, const Nav& nav, const Json& params);
 const model::MidiClip& midiClipOf(const ProjectController& controller, const model::ClipId& id);
 
+// The track params names, which holds the MIDI clips that play.
+std::vector<const model::MidiClip*> unmutedMidiClips(const model::Project& project, const Json& params);
+
 enum class AllWhenNone : std::uint8_t { no, yes };
 // The notes params names, or else the selected notes; with AllWhenNone::yes, every note when none is selected.
 std::vector<model::NoteId> targetNotes(const ProjectController& controller, const Nav& nav, const model::ClipId& clip,

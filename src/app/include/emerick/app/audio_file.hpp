@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/app/params.hpp"
 #include "emerick/core/time.hpp"
 #include "emerick/model/document.hpp"
 
@@ -32,6 +33,19 @@ struct AudioData {
 
 // Reads every channel of a WAV, AIFF or other file libsndfile opens. Throws AppError when it cannot.
 AudioData readAudio(const std::filesystem::path& path);
+
+// The path of the clip's file, which the project folder holds unless the clip names an absolute path.
+std::filesystem::path audioClipPath(const model::AudioClip& clip, const std::filesystem::path& folder);
+
+struct AudioSection {
+    AudioData audio;
+    double from = 0;
+    double to = 0;
+};
+
+// The part of the audio from the from param to the to param, in seconds and by default the whole. Throws AppError
+// unless from comes before to.
+AudioSection audioSection(const AudioData& audio, const Json& params);
 
 enum class AudioFormat : std::uint8_t { Wav, Flac, Ogg, Opus, Mp3 };
 

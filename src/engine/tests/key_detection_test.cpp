@@ -19,7 +19,6 @@ PitchClassWeights histogramOf(const std::vector<int>& pitchClasses) {
     return weights;
 }
 
-// A sine for each midi note of each chord, one second per chord.
 std::vector<std::vector<float>> progression(const std::vector<std::vector<int>>& chords) {
     std::vector<float> samples;
     for (const auto& chord : chords) {
@@ -59,7 +58,7 @@ TEST_CASE("a chord progression in G major is heard as G major") {
     CHECK((keys[0].tonic == 7 && keys[0].mode == KeyMode::major));
 }
 
-TEST_CASE("a progression in A minor is heard as A minor, not its relative major") {
+TEST_CASE("a progression in A minor is heard as A minor") {
     const auto audio = progression({{57, 60, 64}, {62, 65, 69}, {52, 56, 59}, {57, 60, 64}});
     const auto keys = rankKeys(chromagram(audio, kRate), 3);
     REQUIRE(!keys.empty());

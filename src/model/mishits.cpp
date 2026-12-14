@@ -7,12 +7,12 @@
 #include <string_view>
 #include <vector>
 
+#include "emerick/model/midi_notes.hpp"
+
 namespace emerick::model {
 
 namespace {
 
-constexpr Ticks kMinLength = core::kTicksPerQuarter / 16;
-constexpr Ticks kSameSpot = core::kTicksPerQuarter / 16;
 constexpr Ticks kDoubleStrike = core::kTicksPerQuarter / 8;
 constexpr int kSoftBy = 25;
 constexpr std::size_t kMinChord = 3;
@@ -30,7 +30,18 @@ struct Agreement {
 };
 
 bool sameSpot(const Note& a, const Note& b) {
-    return a.channel == b.channel && std::abs(a.start - b.start) <= kSameSpot;
+    return a.channel == b.channel && std::abs(a.start - b.start) <= kStruckTogether;
+}
+
+// A downbeat played a little early still belongs to the repeat it starts.
+struct Spot {
+    Ticks repeat = 0;
+    Ticks offset = 0;
+};
+
+Spot spotOf(Ticks start, Ticks section, Ticks repeats) {
+    const Ticks repeat = std::min((start + kStruckTogether) / section, repeats - 1);
+    return {.repeat = repeat, .offset = start - (repeat * section)};
 }
 
 Agreement agreementOf(const MidiClip& clip, const Note& note, Ticks section) {
@@ -38,19 +49,19 @@ Agreement agreementOf(const MidiClip& clip, const Note& note, Ticks section) {
     if (section <= 0) {
         return agreement;
     }
-    const Ticks offset = note.start % section;
-    const Ticks own = note.start / section;
-    const Ticks repeats = (clip.length + section - 1) / section;
+    const Ticks repeats = std::max<Ticks>(1, (clip.length + section - 1) / section);
+    const Spot own = spotOf(note.start, section, repeats);
     for (Ticks repeat = 0; repeat < repeats; ++repeat) {
-        if (repeat == own) {
+        if (repeat == own.repeat) {
             continue;
         }
         ++agreement.repeats;
         bool anyNote = false;
         bool samePitch = false;
         for (const Note& other : clip.notes) {
-            if (other.start / section == repeat && other.channel == note.channel &&
-                std::abs((other.start % section) - offset) <= kSameSpot) {
+            const Spot spot = spotOf(other.start, section, repeats);
+            if (spot.repeat == repeat && other.channel == note.channel &&
+                std::abs(spot.offset - own.offset) <= kStruckTogether) {
                 anyNote = true;
                 samePitch = samePitch || other.pitch == note.pitch;
             }
@@ -72,15 +83,13 @@ std::vector<MishitReason> reasonsFor(const MidiClip& clip, const Note& note, con
     if (agreement.differs()) {
         reasons.push_back(MishitReason::differsFromRepeats);
     }
-    if (agreement.consistent()) {
-        return reasons;
-    }
-    if (note.length < kMinLength) {
+    const bool intended = agreement.consistent();
+    if (!intended && note.length < kStruckTogether) {
         reasons.push_back(MishitReason::tooShort);
     }
     const auto together = clip.notes | std::views::filter([&](const Note& other) { return sameSpot(note, other); }) |
                           std::ranges::to<std::vector>();
-    if (together.size() >= kMinChord &&
+    if (!intended && together.size() >= kMinChord &&
         note.velocity <=
             medianVelocity(together | std::views::transform(&Note::velocity) | std::ranges::to<std::vector>()) -
                 kSoftBy) {
@@ -93,7 +102,7 @@ std::vector<MishitReason> reasonsFor(const MidiClip& clip, const Note& note, con
         })) {
         reasons.push_back(MishitReason::doubleStruck);
     }
-    if (std::ranges::any_of(together, [&](const Note& other) {
+    if (!intended && std::ranges::any_of(together, [&](const Note& other) {
             return std::abs(other.pitch - note.pitch) == 1 && other.velocity > note.velocity;
         })) {
         reasons.push_back(MishitReason::neighbourKey);

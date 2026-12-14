@@ -5,10 +5,14 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <memory>
+#include <ranges>
 #include <string>
+#include <vector>
 
+#include "emerick/app/action_params.hpp"
 #include "emerick/app/registry.hpp"
 #include "emerick/engine/sound_file.hpp"
 
@@ -199,6 +203,31 @@ model::AudioClip clipFromFile(const std::filesystem::path& source, const std::fi
     clip.length = tempo.framesToTicks(info->frames, info->sampleRate);
     clip.file = std::filesystem::relative(file, folder).generic_string();
     return clip;
+}
+
+std::filesystem::path audioClipPath(const model::AudioClip& clip, const std::filesystem::path& folder) {
+    const std::filesystem::path file{clip.file};
+    return file.is_absolute() ? file : folder / file;
+}
+
+AudioSection audioSection(const AudioData& audio, const Json& params) {
+    const std::size_t frames = audio.channels.empty() ? 0 : audio.channels.front().size();
+    const double seconds = static_cast<double>(frames) / audio.sampleRate;
+    const double from = optionalParam<double>(params, "from").value_or(0);
+    const double to = std::min(optionalParam<double>(params, "to").value_or(seconds), seconds);
+    if (from < 0 || from >= to) {
+        throw AppError(
+            std::format("give from and to in seconds with 0 <= from < to <= {:.2f}, the audio length", seconds));
+    }
+    const auto first = static_cast<std::ptrdiff_t>(std::lround(from * audio.sampleRate));
+    const auto last = static_cast<std::ptrdiff_t>(std::lround(to * audio.sampleRate));
+    return {.audio = {.channels = audio.channels | std::views::transform([&](const std::vector<float>& channel) {
+                                      return std::vector<float>(channel.begin() + first, channel.begin() + last);
+                                  }) |
+                                  std::ranges::to<std::vector>(),
+                      .sampleRate = audio.sampleRate},
+            .from = from,
+            .to = to};
 }
 
 std::filesystem::path freePath(const std::filesystem::path& folder, const std::filesystem::path& name) {

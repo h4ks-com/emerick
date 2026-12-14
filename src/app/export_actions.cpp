@@ -134,32 +134,6 @@ Json analyzeTrack(ProjectController& controller, const Registry& registry, const
     return renderNow(prepareTrackRender(controller, registry, params)).json.front();
 }
 
-struct AudioSection {
-    AudioData audio;
-    double from = 0;
-    double to = 0;
-};
-
-AudioSection audioSection(const AudioData& audio, const Json& params) {
-    const std::size_t frames = audio.channels.empty() ? 0 : audio.channels.front().size();
-    const double seconds = static_cast<double>(frames) / audio.sampleRate;
-    const double from = optionalParam<double>(params, "from").value_or(0);
-    const double to = std::min(optionalParam<double>(params, "to").value_or(seconds), seconds);
-    if (from < 0 || from >= to) {
-        throw AppError(
-            std::format("give from and to in seconds with 0 <= from < to <= {:.2f}, the audio length", seconds));
-    }
-    const auto first = static_cast<std::ptrdiff_t>(std::lround(from * audio.sampleRate));
-    const auto last = static_cast<std::ptrdiff_t>(std::lround(to * audio.sampleRate));
-    return {.audio = {.channels = audio.channels | std::views::transform([&](const std::vector<float>& channel) {
-                                      return std::vector<float>(channel.begin() + first, channel.begin() + last);
-                                  }) |
-                                  std::ranges::to<std::vector>(),
-                      .sampleRate = audio.sampleRate},
-            .from = from,
-            .to = to};
-}
-
 // Bars follow the project tempo and meter even for a file from outside the project.
 double barSeconds(const core::TempoMap& tempo) { return tempo.ticksToSeconds(tempo.ticksPerBar()); }
 

@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -14,7 +13,6 @@
 #include "emerick/app/note_edit.hpp"
 #include "emerick/app/path_access.hpp"
 #include "emerick/app/project_actions.hpp"
-#include "emerick/core/overloaded.hpp"
 #include "emerick/engine/key_detection.hpp"
 #include "emerick/engine/pitch.hpp"
 #include "emerick/model/midi_notes.hpp"
@@ -41,8 +39,8 @@ Json keysJson(const engine::PitchClassWeights& weights) {
                                             {"confidence", rounded(key.confidence, kConfidenceStep)}};
                             }) |
                             std::ranges::to<Json::array_t>();
-    return {{"message", std::format("{} ({:.2f})", candidates.front().at("key").get<std::string>(),
-                                    candidates.front().at("confidence").get<double>())},
+    return {{"message",
+             std::format("{} ({:.2f})", candidates.front().at("key").get<std::string>(), keys.front().confidence)},
             {"keys", candidates}};
 }
 
@@ -52,8 +50,7 @@ void addWeights(engine::PitchClassWeights& total, const engine::PitchClassWeight
 
 engine::PitchClassWeights chromaOfClip(const model::AudioClip& clip, const core::TempoMap& tempo,
                                        const std::filesystem::path& folder) {
-    const std::filesystem::path file{clip.file};
-    const AudioData audio = readAudio(file.is_absolute() ? file : folder / file);
+    const AudioData audio = readAudio(audioClipPath(clip, folder));
     const auto frameOf = [&](core::Ticks ticks) {
         return static_cast<std::size_t>(tempo.ticksToFrames(ticks, audio.sampleRate));
     };
@@ -72,20 +69,7 @@ Json audioKey(const ProjectController& controller, const Registry& registry, con
     const core::TempoMap& tempo = project.document().tempo;
     if (params.contains("path")) {
         const AudioData audio = readAudio(registry.checkedPath(param<std::string>(params, "path"), PathAccess::Read));
-        const double seconds =
-            audio.channels.empty() ? 0 : static_cast<double>(audio.channels.front().size()) / audio.sampleRate;
-        const double from = optionalParam<double>(params, "from").value_or(0);
-        const double to = std::min(optionalParam<double>(params, "to").value_or(seconds), seconds);
-        if (from < 0 || from >= to) {
-            throw AppError(std::format("give from and to in seconds with 0 <= from < to <= {:.2f}", seconds));
-        }
-        const auto first = static_cast<std::ptrdiff_t>(std::lround(from * audio.sampleRate));
-        const auto last = static_cast<std::ptrdiff_t>(std::lround(to * audio.sampleRate));
-        return keysJson(
-            engine::chromagram(audio.channels | std::views::transform([&](const std::vector<float>& channel) {
-                                   return std::vector<float>(channel.begin() + first, channel.begin() + last);
-                               }) | std::ranges::to<std::vector>(),
-                               audio.sampleRate));
+        return keysJson(engine::chromagram(audioSection(audio, params).audio.channels, audio.sampleRate));
     }
     std::vector<const model::AudioClip*> clips;
     if (params.contains("clip")) {
@@ -122,11 +106,8 @@ void addNoteWeights(engine::PitchClassWeights& total, const model::MidiClip& cli
 Json midiKey(const ProjectController& controller, const Nav& nav, const Json& params) {
     engine::PitchClassWeights total{};
     if (params.contains("track")) {
-        const model::Project& project = controller.project();
-        for (const model::Clip& clip : model::findTrack(project.document(), trackParam(project, params))->clips) {
-            if (const auto* midi = std::get_if<model::MidiClip>(&clip); midi != nullptr && !midi->muted) {
-                addNoteWeights(total, *midi);
-            }
+        for (const model::MidiClip* clip : unmutedMidiClips(controller.project(), params)) {
+            addNoteWeights(total, *clip);
         }
     } else {
         addNoteWeights(total, midiClipOf(controller, targetClip(controller, nav, params)));
@@ -155,6 +136,10 @@ void registerKeyActions(Registry& registry, ProjectController& controller, Nav& 
                       {"from", {{"type", "number"}}},
                       {"to", {{"type", "number"}}}}}},
          .run = [&controller, &registry](const Json& params) { return audioKey(controller, registry, params); },
+         .menus = {kFileMenu},
+         .dialog =
+             FileDialog{
+                 .param = "path", .mode = FileDialogMode::Open, .nameFilter = "Audio files (*.wav *.aif *.aiff)"},
          .notifies = true});
     registry.addAction(
         {.id = "midi.detectKey",
@@ -168,6 +153,7 @@ void registerKeyActions(Registry& registry, ProjectController& controller, Nav& 
          .category = "MIDI",
          .schema = {{"properties", {{"clip", {{"type", "string"}}}, {"track", {{"type", "string"}}}}}},
          .run = [&controller, &nav](const Json& params) { return midiKey(controller, nav, params); },
+         .menus = {kTrackMenu},
          .notifies = true});
 }
 

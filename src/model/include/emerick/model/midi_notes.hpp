@@ -10,6 +10,9 @@ namespace emerick::model {
 
 inline constexpr int kMaxPitch = 127;
 inline constexpr int kMaxVelocity = 127;
+inline constexpr int kSemitonesPerOctave = 12;
+// Notes starting this close together count as one struck chord, and a note shorter than this is a blip.
+inline constexpr Ticks kStruckTogether = core::kTicksPerQuarter / 16;
 
 // Moves each note-on and its note-off from the clip's events into its notes; a note still held at the clip end lasts
 // until the end.

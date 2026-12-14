@@ -23,8 +23,7 @@ HealthIssue issue(HealthProblem problem, const model::Track& track, const std::s
 
 void checkAudioClip(const model::Track& track, const model::AudioClip& clip, const core::TempoMap& tempo,
                     const HealthContext& context, std::vector<HealthIssue>& issues) {
-    const std::filesystem::path file{clip.file};
-    const std::optional<AudioFileInfo> info = readAudioInfo(file.is_absolute() ? file : context.folder / file);
+    const std::optional<AudioFileInfo> info = readAudioInfo(audioClipPath(clip, context.folder));
     if (!info) {
         issues.push_back(issue(HealthProblem::MissingFile, track, clip.id.value,
                                clip.file + " is missing, put the file back or delete the clip"));

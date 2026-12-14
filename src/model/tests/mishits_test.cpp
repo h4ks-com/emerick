@@ -86,3 +86,15 @@ TEST_CASE("a chromatic neighbour that every repeat plays is not a mistake") {
     CHECK(findMishits(clip, {}).size() == 2);
     CHECK(findMishits(clip, {.sectionLength = kBar}).empty());
 }
+
+TEST_CASE("a downbeat played early is compared with the repeat it starts") {
+    MidiClip clip{.length = 4 * kBar};
+    for (Ticks repeat = 0; repeat < 4; ++repeat) {
+        clip.notes.push_back(chordNote(repeat == 2 ? 63 : 64, (repeat * kBar) - (repeat == 2 ? 40 : 0)));
+    }
+
+    const auto found = findMishits(clip, {.sectionLength = kBar});
+
+    CHECK(found.size() == 1);
+    CHECK(reasonsOf(found, clip.notes[2]) == std::vector{MishitReason::differsFromRepeats});
+}

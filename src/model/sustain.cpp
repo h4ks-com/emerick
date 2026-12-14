@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "emerick/model/controls.hpp"
+#include "emerick/model/midi_notes.hpp"
 
 namespace emerick::model {
 
@@ -16,8 +17,7 @@ namespace {
 
 constexpr int kPedalNumber = 64;
 constexpr int kPedalDownFrom = 64;
-constexpr Ticks kChordWindow = core::kTicksPerQuarter / 16;
-constexpr int kOctave = 12;
+constexpr int kDrumChannel = 10;
 
 using Interval = std::pair<Ticks, Ticks>;
 
@@ -77,7 +77,7 @@ std::vector<Cluster> clustersOf(std::vector<Note*> notes) {
     std::ranges::stable_sort(notes, {}, &Note::start);
     std::vector<Cluster> clusters;
     for (Note* note : notes) {
-        if (clusters.empty() || note->start - clusters.back().at > kChordWindow) {
+        if (clusters.empty() || note->start - clusters.back().at > kStruckTogether) {
             clusters.push_back({.at = note->start, .notes = {}});
         }
         clusters.back().notes.push_back(note);
@@ -85,8 +85,8 @@ std::vector<Cluster> clustersOf(std::vector<Note*> notes) {
     return clusters;
 }
 
-// Splits one channel's clusters into chords and the bass line.
-void voices(const std::vector<Cluster>& clusters, std::vector<Cluster>& chords, std::vector<Cluster>& bass) {
+void splitChordsAndBass(const std::vector<Cluster>& clusters, std::vector<Cluster>& chords,
+                        std::vector<Cluster>& bass) {
     for (const Cluster& cluster : clusters) {
         if (cluster.notes.size() == 1) {
             bass.push_back(cluster);
@@ -97,7 +97,7 @@ void voices(const std::vector<Cluster>& clusters, std::vector<Cluster>& chords, 
             std::ranges::min(cluster.notes | std::views::filter([&](const Note* note) { return note != *lowest; }) |
                              std::views::transform(&Note::pitch));
         Cluster upper = cluster;
-        if ((*lowest)->pitch + kOctave <= rest) {
+        if ((*lowest)->pitch + kSemitonesPerOctave <= rest) {
             std::erase(upper.notes, *lowest);
             bass.push_back({.at = cluster.at, .notes = {*lowest}});
         }
@@ -119,9 +119,12 @@ void ringLegato(MidiClip& clip, Ticks overlap) {
         byChannel[note.channel].push_back(&note);
     }
     for (auto& [channel, notes] : byChannel) {
+        if (channel == kDrumChannel) {
+            continue;
+        }
         std::vector<Cluster> chords;
         std::vector<Cluster> bass;
-        voices(clustersOf(notes), chords, bass);
+        splitChordsAndBass(clustersOf(notes), chords, bass);
         ringIntoNext(chords, overlap, clip.length);
         ringIntoNext(bass, overlap, clip.length);
     }

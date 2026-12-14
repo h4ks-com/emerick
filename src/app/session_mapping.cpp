@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "emerick/app/audio_file.hpp"
 #include "emerick/app/automation_params.hpp"
 #include "emerick/core/overloaded.hpp"
 #include "emerick/model/midi_notes.hpp"
@@ -24,8 +25,7 @@ engine::AudioRoute toEngine(const model::AudioRoute& route) { return {route.devi
 engine::MidiRoute toEngine(const model::MidiRoute& route) { return {route.portId, route.channel}; }
 
 engine::AudioClip toEngine(const model::AudioClip& clip, const std::filesystem::path& folder) {
-    const std::filesystem::path file{clip.file};
-    return {.path = file.is_absolute() ? file : folder / file,
+    return {.path = audioClipPath(clip, folder),
             .start = clip.start,
             .length = clip.length,
             .sourceOffset = clip.sourceOffset,

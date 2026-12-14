@@ -1,16 +1,16 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <format>
 #include <functional>
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <variant>
+#include <utility>
 #include <vector>
 
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/note_edit.hpp"
-#include "emerick/core/overloaded.hpp"
 #include "emerick/model/mishits.hpp"
 #include "emerick/model/sustain.hpp"
 
@@ -18,14 +18,19 @@ namespace emerick::app {
 
 namespace {
 
-constexpr std::array<std::string_view, 2> kSustainModes{"pedal", "legato"};
-constexpr std::array<model::SustainMode, 2> kSustainModeValues{model::SustainMode::pedal, model::SustainMode::legato};
+constexpr std::array<std::pair<std::string_view, model::SustainMode>, 2> kSustainModes{
+    {{"pedal", model::SustainMode::pedal}, {"legato", model::SustainMode::legato}}};
+
+std::size_t sustainModeIndex(const std::string& name) {
+    const auto names = kSustainModes | std::views::keys | std::ranges::to<std::vector>();
+    return choiceIndex(name, names, name, "pass pedal or legato");
+}
 
 Json bakeSustain(ProjectController& controller, const Nav& nav, const Json& params) {
     const model::ClipId clip = targetClip(controller, nav, params);
     const auto mode = param<std::string>(params, "mode");
     const model::SustainOptions options{
-        .mode = kSustainModeValues.at(choiceIndex(mode, kSustainModes, mode, "pass pedal or legato")),
+        .mode = kSustainModes.at(sustainModeIndex(mode)).second,
         .overlap = std::max<core::Ticks>(
             0, optionalParam<core::Ticks>(params, "overlapTicks").value_or(model::kDefaultSustainOverlap)),
         .retriggerGap = std::max<core::Ticks>(
@@ -55,19 +60,15 @@ Json mishitsJson(const model::MidiClip& clip, const core::TempoMap& tempo, int s
 
 Json findMishits(const ProjectController& controller, const Nav& nav, const Json& params) {
     const int sectionBars = optionalParam<int>(params, "sectionBars").value_or(0);
-    if (sectionBars < 0) {
+    if (params.contains("sectionBars") && sectionBars < 1) {
         throw AppError("sectionBars must be 1 or more");
     }
     const model::Project& project = controller.project();
     const core::TempoMap& tempo = project.document().tempo;
     Json clips = Json::array();
     if (params.contains("track")) {
-        const model::Track& track = *model::findTrack(project.document(), trackParam(project, params));
-        for (const model::Clip& clip : track.clips) {
-            std::visit(core::Overloaded{
-                           [&](const model::MidiClip& midi) { clips.push_back(mishitsJson(midi, tempo, sectionBars)); },
-                           [](const model::AudioClip&) {}},
-                       clip);
+        for (const model::MidiClip* clip : unmutedMidiClips(project, params)) {
+            clips.push_back(mishitsJson(*clip, tempo, sectionBars));
         }
     } else {
         clips.push_back(mishitsJson(midiClipOf(controller, targetClip(controller, nav, params)), tempo, sectionBars));
@@ -97,10 +98,21 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
          .schema = {{"required", {"mode"}},
                     {"properties",
                      {{"clip", {{"type", "string"}}},
-                      {"mode", {{"type", "string"}, {"enum", {"pedal", "legato"}}}},
+                      {"mode",
+                       {{"type", "string"},
+                        {"enum", kSustainModes | std::views::keys | std::ranges::to<std::vector<std::string>>()}}},
                       {"overlapTicks", {{"type", "integer"}, {"minimum", 0}}},
                       {"retriggerGapTicks", {{"type", "integer"}, {"minimum", 0}}}}}},
-         .run = [&controller, &nav](const Json& params) { return bakeSustain(controller, nav, params); }});
+         .run = [&controller, &nav](const Json& params) { return bakeSustain(controller, nav, params); },
+         .menus = {kEditMenu},
+         .submenu =
+             [] {
+                 return std::vector<MenuChoice>{
+                     {.id = "pedal", .title = "Pedal to note lengths", .params = {{"mode", "pedal"}}},
+                     {.id = "legato", .title = "Legato", .params = {{"mode", "legato"}}},
+                 };
+             },
+         .notifies = true});
     registry.addAction(
         {.id = "midi.findMishits",
          .title = "Find mishit notes",
@@ -109,10 +121,11 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
              "differsFromRepeats (with sectionBars, the other repeats of the section play another pitch at the same "
              "spot), tooShort (under a sixteenth of a beat), tooSoft (25 or more under the median velocity of the "
              "chord struck with it), doubleStruck (the same pitch struck again within an eighth of a beat) and "
-             "neighbourKey (a semitone from a louder note struck with it). A note that most other repeats play the "
-             "same way is not flagged for the last three. Each entry has the note id, its start in ticks and its "
+             "neighbourKey (a semitone from a louder note struck with it). Notes that most other repeats play the "
+             "same way count as intended for tooShort, tooSoft and neighbourKey. Each entry has the note id, its start "
+             "in ticks and its "
              "position, so midi.moveNotes, midi.resizeNotes, midi.setVelocity or midi.deleteNotes can fix it. Pass "
-             "clip, or track for each of its MIDI clips, and sectionBars as the length of a repeating section.",
+             "clip, or track for each of its unmuted MIDI clips, and sectionBars as the length of a repeating section.",
          .aliases = {"wrong notes", "find mistakes", "check played notes"},
          .category = "MIDI",
          .schema = {{"properties",
@@ -120,6 +133,7 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
                       {"track", {{"type", "string"}}},
                       {"sectionBars", {{"type", "integer"}, {"minimum", 1}}}}}},
          .run = [&controller, &nav](const Json& params) { return findMishits(controller, nav, params); },
+         .menus = {kTrackMenu},
          .notifies = true});
 }
 

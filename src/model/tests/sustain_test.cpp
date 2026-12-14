@@ -88,3 +88,13 @@ TEST_CASE("legato mode keeps repeated chord pitches apart") {
     CHECK(at(clip, 64, 0).length == 980);
     CHECK(at(clip, 60, 1000).length == 100);
 }
+
+TEST_CASE("legato mode leaves the drum channel alone") {
+    MidiClip clip{.length = 4000};
+    clip.notes = {{.pitch = 36, .start = 0, .length = 100, .channel = 10},
+                  {.pitch = 38, .start = 1000, .length = 100, .channel = 10}};
+
+    const SustainResult result = bakeSustain(clip, {.mode = SustainMode::legato});
+
+    CHECK(result.notesChanged == 0);
+}

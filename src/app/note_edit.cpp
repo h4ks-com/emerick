@@ -41,6 +41,16 @@ const model::MidiClip& midiClipOf(const ProjectController& controller, const mod
         *found->clip);
 }
 
+std::vector<const model::MidiClip*> unmutedMidiClips(const model::Project& project, const Json& params) {
+    std::vector<const model::MidiClip*> clips;
+    for (const model::Clip& clip : model::findTrack(project.document(), trackParam(project, params))->clips) {
+        if (const auto* midi = std::get_if<model::MidiClip>(&clip); midi != nullptr && !midi->muted) {
+            clips.push_back(midi);
+        }
+    }
+    return clips;
+}
+
 std::vector<model::NoteId> targetNotes(const ProjectController& controller, const Nav& nav, const model::ClipId& clip,
                                        const Json& params, AllWhenNone all) {
     const model::MidiClip& midi = midiClipOf(controller, clip);

@@ -17,6 +17,7 @@ constexpr double kLowestHz = 100;
 constexpr double kHighestHz = 5000;
 constexpr double kConcertA = 440;
 constexpr int kConcertANote = 69;
+constexpr long kSemitones = static_cast<long>(kPitchClasses);
 
 constexpr PitchClassWeights kMajorProfile{6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
 constexpr PitchClassWeights kMinorProfile{6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
@@ -28,11 +29,11 @@ double correlation(const PitchClassWeights& weights, const PitchClassWeights& pr
     double weightSpread = 0;
     double profileSpread = 0;
     for (std::size_t degree = 0; degree < kPitchClasses; ++degree) {
-        const double w = weights.at((tonic + degree) % kPitchClasses) - meanWeight;
-        const double p = profile.at(degree) - meanProfile;
-        cross += w * p;
-        weightSpread += w * w;
-        profileSpread += p * p;
+        const double weightDeviation = weights.at((tonic + degree) % kPitchClasses) - meanWeight;
+        const double profileDeviation = profile.at(degree) - meanProfile;
+        cross += weightDeviation * profileDeviation;
+        weightSpread += weightDeviation * weightDeviation;
+        profileSpread += profileDeviation * profileDeviation;
     }
     return weightSpread > 0 ? cross / std::sqrt(weightSpread * profileSpread) : 0.0;
 }
@@ -71,8 +72,9 @@ PitchClassWeights chromagram(const std::vector<std::vector<float>>& channels, do
         if (hz < kLowestHz || hz > kHighestHz || power[bin] < power[bin - 1] || power[bin] <= power[bin + 1]) {
             continue;
         }
-        const long note = std::lround(kConcertANote + (12.0 * std::log2(hz / kConcertA)));
-        weights.at(static_cast<std::size_t>(((note % 12) + 12) % 12)) += std::sqrt(power[bin]);
+        const long note = std::lround(kConcertANote + (kSemitones * std::log2(hz / kConcertA)));
+        const long pitchClass = ((note % kSemitones) + kSemitones) % kSemitones;
+        weights.at(static_cast<std::size_t>(pitchClass)) += std::sqrt(power[bin]);
     }
     return weights;
 }

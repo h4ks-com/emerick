@@ -255,7 +255,7 @@ TEST_CASE("the newest unmuted take of a group is the one that plays") {
     CHECK_FALSE(activateTake(track, TakeGroupId{"other"}, first));
 }
 
-TEST_CASE("keeping a take removes the other takes of its group and leaves a plain clip that plays") {
+TEST_CASE("keeping a take removes the other takes of its group and leaves a plain clip that plays under its title") {
     Track track = takeTrack(3);
     track.clips.emplace_back(MidiClip{});
     const ClipId kept = clipId(track.clips[1]);
@@ -266,6 +266,7 @@ TEST_CASE("keeping a take removes the other takes of its group and leaves a plai
     CHECK(clipId(track.clips.front()) == kept);
     CHECK(clipTakeGroup(track.clips.front()).empty());
     CHECK_FALSE(clipMuted(track.clips.front()));
+    CHECK(clipName(track.clips.front()) == "Take 2");
 }
 
 TEST_CASE("deleting the take that plays plays the newest take left, and a group down to one take dissolves") {

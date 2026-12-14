@@ -142,24 +142,6 @@ Json editTake(ProjectController& controller, const TakeTarget& target, const std
     return groupState(track, target.group, controller.project().document().tempo);
 }
 
-// A take's title comes from its place on the track, which deleting the other takes changes, so we name the kept clip.
-Json keepTake(ProjectController& controller, const TakeTarget& target) {
-    requireMember(target);
-    const std::vector<TakeEntry> entries = takeEntries(*target.track, target.group);
-    const std::string title = std::ranges::find_if(entries, [&](const TakeEntry& entry) {
-                                  return model::clipId(*entry.clip) == target.take;
-                              })->title;
-    const model::TrackId trackId = target.track->id;
-    controller.project().editTrack(trackId, "keep take", [&](model::Track& track) {
-        model::keepTake(track, target.group, target.take).value();
-        model::setClipName(
-            *std::ranges::find_if(track.clips,
-                                  [&](const model::Clip& clip) { return model::clipId(clip) == target.take; }),
-            title);
-    });
-    return groupState(*controller.project().track(trackId), target.group, controller.project().document().tempo);
-}
-
 std::vector<MenuChoice> takeChoices(const ProjectController& controller, const Nav& nav) {
     const std::optional<TakeTarget> target = selectedTake(controller, nav);
     if (!target) {
@@ -217,8 +199,10 @@ void registerTakeActions(Registry& registry, ProjectController& controller, Nav&
          .category = "Takes",
          .appliesTo = selectionIsTake,
          .schema = {{"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
-         .run = [&controller,
-                 &nav](const Json& params) { return keepTake(controller, resolveTake(controller, nav, params, true)); },
+         .run =
+             [&controller, &nav](const Json& params) {
+                 return editTake(controller, resolveTake(controller, nav, params, true), "keep take", model::keepTake);
+             },
          .menus = {kClipContextMenu}});
     registry.addAction({.id = "take.delete",
                         .title = "Delete take",

@@ -132,11 +132,7 @@ std::vector<TakeEntry> takeEntries(const model::Track& track, const model::TakeG
     const model::Clip* active = model::activeTake(track, group);
     std::vector<TakeEntry> entries;
     for (const model::Clip* clip : model::takesOf(track, group)) {
-        const std::string& name = model::clipName(*clip);
-        const auto place = std::ranges::find_if(track.clips, [&](const model::Clip& each) { return &each == clip; });
-        entries.push_back({.clip = clip,
-                           .title = name.empty() ? "Take " + std::to_string(place - track.clips.begin() + 1) : name,
-                           .active = clip == active});
+        entries.push_back({.clip = clip, .title = model::takeTitle(track, *clip), .active = clip == active});
     }
     return entries;
 }

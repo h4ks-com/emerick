@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -283,11 +284,22 @@ std::expected<void, std::string> activateTake(Track& track, const TakeGroupId& g
     return {};
 }
 
+std::string takeTitle(const Track& track, const Clip& take) {
+    const std::string& name = clipName(take);
+    if (!name.empty()) {
+        return name;
+    }
+    const auto place = std::ranges::find_if(track.clips, [&](const Clip& clip) { return &clip == &take; });
+    return "Take " + std::to_string(place - track.clips.begin() + 1);
+}
+
+// A take's title comes from its place on the track, which removing the other takes changes, so we name the kept clip.
 std::expected<void, std::string> keepTake(Track& track, const TakeGroupId& group, const ClipId& take) {
     auto found = findTake(track, group, take);
     if (!found) {
         return std::unexpected(found.error());
     }
+    setClipName(**found, takeTitle(track, **found));
     ungroup(**found);
     std::erase_if(track.clips, [&](const Clip& clip) { return clipTakeGroup(clip) == group; });
     return {};

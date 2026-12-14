@@ -203,7 +203,8 @@ struct ClipMove {
     core::Ticks start;
 };
 
-// Moves the clip to start on track; with selection, the other selected clips keep their offsets in time and rows.
+// Moves the clip to start on track; with selection, the other selected clips keep their offsets in time and rows. The
+// earliest clip stops at bar 1, so a snapped drag of a later clip never pushes another one before it.
 Json moveClips(const Registry& registry, ProjectController& controller, const Nav& nav, const Json& params) {
     const auto id = clipParam(controller.project(), params);
     const model::ClipRef dragged = clipRef(controller, id);
@@ -211,15 +212,19 @@ Json moveClips(const Registry& registry, ProjectController& controller, const Na
     const auto rowOf = [&](const model::TrackId& track) {
         return std::ranges::find(tracks, track, &model::Track::id) - tracks.begin();
     };
-    const core::Ticks shift = optionalPosition(params, "start", controller.project().document().tempo)
-                                  .value_or(model::clipStart(*dragged.clip)) -
-                              model::clipStart(*dragged.clip);
     const auto rows =
         params.contains("track") ? rowOf(trackParam(controller.project(), params)) - rowOf(dragged.track->id) : 0;
     auto ids = selectedClips(controller, nav);
     if (!optionalParam<bool>(params, "selection").value_or(false) || !std::ranges::contains(ids, id)) {
         ids = {id};
     }
+    const core::Ticks earliest = std::ranges::min(ids | std::views::transform([&](const model::ClipId& clip) {
+                                                      return model::clipStart(clipOf(controller, clip));
+                                                  }));
+    const core::Ticks shift = std::max(optionalPosition(params, "start", controller.project().document().tempo)
+                                               .value_or(model::clipStart(*dragged.clip)) -
+                                           model::clipStart(*dragged.clip),
+                                       -earliest);
     const auto plan = ids | std::views::transform([&](const model::ClipId& clip) {
                           const model::ClipRef ref = clipRef(controller, clip);
                           const auto row = rowOf(ref.track->id) + rows;
@@ -230,11 +235,7 @@ Json moveClips(const Registry& registry, ProjectController& controller, const Na
                           if (!trackTakesClip(registry, to, *ref.clip)) {
                               throw AppError("track " + to.name + " takes no clips of this kind");
                           }
-                          const core::Ticks start = model::clipStart(*ref.clip) + shift;
-                          if (start < 0) {
-                              throw AppError("start must be at or after bar 1");
-                          }
-                          return ClipMove{clip, ref.track->id, to.id, start};
+                          return ClipMove{clip, ref.track->id, to.id, model::clipStart(*ref.clip) + shift};
                       }) |
                       std::ranges::to<std::vector>();
     controller.project().group("move clip", [&] {

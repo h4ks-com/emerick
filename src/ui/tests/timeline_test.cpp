@@ -5,13 +5,16 @@
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QSignalSpy>
 #include <QTest>
 #include <QWheelEvent>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "emerick/app/core_actions.hpp"
 #include "emerick/app/qml_exposure.hpp"
@@ -297,6 +300,32 @@ TEST_CASE("dragging one of several selected clips moves the whole selection by t
     CHECK(timeline.clip(second).start == 2 * timeline.rig.controller->ticksPerBar() + 960);
     timeline.rig.run("project.undo");
     CHECK(trackOf(timeline, second) == from);
+    Timeline::settle();
+}
+
+TEST_CASE("a snapped drag of selected clips off the grid keeps their offsets and never pushes one before bar 1") {
+    Timeline& timeline = Timeline::instance();
+    const std::vector<std::string> ids{timeline.addClip(), timeline.addClip(), timeline.addClip()};
+    for (std::size_t index = 0; index < ids.size(); ++index) {
+        timeline.rig.run("clip.move", {{"clip", ids[index]}, {"start", index + 2}});
+    }
+    timeline.rig.run("selection.set", {{"clips", ids}});
+    Timeline::settle();
+    const QSignalSpy notices{&timeline.rig.registry, &Registry::noticeRaised};
+    const auto bar = timeline.rig.controller->ticksPerBar();
+    const QPointF from = timeline.press(QString::fromStdString("clip.move:" + ids[1]));
+    const QPointF nudge{200 * timeline.rig.nav.pixelsPerTick(), 0};
+    const QPointF barLater{static_cast<double>(bar) * timeline.rig.nav.pixelsPerTick(), 0};
+
+    timeline.moveBy(from, nudge);
+    timeline.moveBy(from + nudge, barLater - nudge);
+    timeline.send(QEvent::MouseButtonRelease, from + barLater, Qt::NoButton, Qt::NoModifier);
+    Timeline::settle();
+    CHECK(notices.isEmpty());
+    CHECK(timeline.clip(ids[0]).start == bar - 1);
+    CHECK(timeline.clip(ids[1]).start == bar);
+    CHECK(timeline.clip(ids[2]).start == bar + 1);
+    timeline.rig.run("project.undo");
     Timeline::settle();
 }
 

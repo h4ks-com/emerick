@@ -29,7 +29,6 @@
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/view_state.hpp"
 #include "emerick/engine/disk_sound_files.hpp"
-#include "emerick/model/automation.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "emerick/model/json.hpp"
 #include "emerick/model/part.hpp"
@@ -107,24 +106,9 @@ std::vector<std::string> takeProblems(const engine::RecordedTake& take, double s
     return problems;
 }
 
-// A lane with one point holds that value for the whole track, so the fader stops mattering without any sign of it.
-std::optional<engine::SessionError> lonePointWarning(const model::Track& track) {
-    const model::AutomationLane* lane = model::findLane(track, "gain");
-    if (track.automationMode == model::AutomationMode::off || lane == nullptr || lane->points.size() != 1) {
-        return std::nullopt;
-    }
-    return engine::SessionError{
-        track.id.value, std::format("the gain automation has one point at {:.1f} dB, so it holds that level for the "
-                                    "whole track and the fader is ignored; delete the point or turn automation off",
-                                    lane->points.front().value)};
-}
-
 std::vector<engine::SessionError> registeredWarnings(const model::Document& document, const Registry& registry) {
     std::vector<engine::SessionError> warnings;
     for (const model::Track& track : document.tracks) {
-        if (auto lone = lonePointWarning(track)) {
-            warnings.push_back(std::move(*lone));
-        }
         if (const TrackType* type = registry.trackType(track.kind); type != nullptr && type->warnings) {
             std::ranges::move(type->warnings(track, document), std::back_inserter(warnings));
         }

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <functional>
 #include <limits>
 #include <ranges>
@@ -428,9 +429,29 @@ void registerModeActions(Registry& registry, ProjectController& controller, Nav&
                         .windowOnly = true});
 }
 
+// A lane with one point holds that value for the whole track, so the fader stops mattering without any sign of it.
+void warnAboutLonePoints(Registry& registry) {
+    registry.addWarnings([](const model::Document& document) {
+        std::vector<engine::SessionError> warnings;
+        for (const model::Track& track : document.tracks) {
+            const model::AutomationLane* lane = model::findLane(track, "gain");
+            if (track.automationMode != model::AutomationMode::off && lane != nullptr && lane->points.size() == 1) {
+                warnings.push_back(
+                    {.trackId = track.id.value,
+                     .message = std::format("the gain automation has one point at {:.1f} dB, so it holds that level "
+                                            "for the whole track and the fader is ignored; delete the point or turn "
+                                            "automation off",
+                                            lane->points.front().value)});
+            }
+        }
+        return warnings;
+    });
+}
+
 }  // namespace
 
 void registerAutomationActions(Registry& registry, ProjectController& controller, Nav& nav) {
+    warnAboutLonePoints(registry);
     registerLaneActions(registry, controller, nav);
     registerPointEdits(registry, controller, nav);
     registerModeActions(registry, controller, nav);

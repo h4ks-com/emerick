@@ -12,6 +12,7 @@ add_library(emerick_engine
     src/mix_issues.cpp
     src/note_analysis.cpp
     src/null_audio_backend.cpp
+    src/onsets.cpp
     src/pitch.cpp
     src/pitch_needle.cpp
     src/plugin.cpp
@@ -20,6 +21,8 @@ add_library(emerick_engine
     src/spectrum.cpp
     src/vst3_plugin.cpp
     src/vst3_scan.cpp
+    src/warp.cpp
+    src/warp_stretch.cpp
     src/window_meter.cpp)
 if(APPLE)
     target_sources(emerick_engine PRIVATE
@@ -32,7 +35,7 @@ endif()
 target_include_directories(emerick_engine PUBLIC include PRIVATE ${emerick_runtime_private_include})
 target_link_libraries(emerick_engine
     PUBLIC emerick_runtime
-    PRIVATE libremidi readerwriterqueue PkgConfig::SNDFILE clap-helpers vst3_sdk ${CMAKE_DL_LIBS})
+    PRIVATE libremidi readerwriterqueue PkgConfig::SNDFILE clap-helpers vst3_sdk rubberband ${CMAKE_DL_LIBS})
 emerick_target(emerick_engine)
 
 add_executable(emerick-plugin-scanner scanner/plugin_scanner.cpp)
@@ -45,8 +48,8 @@ emerick_target(emerick-plugin-scanner)
 
 if(EMERICK_BUILD_TESTS)
     emerick_test(emerick_engine_tests tests/audio_analysis_test.cpp tests/automation_test.cpp tests/bus_test.cpp tests/clap_test.cpp tests/effects_test.cpp tests/engine_test.cpp tests/fade_test.cpp tests/gm_test.cpp tests/interleaved_io_test.cpp tests/key_detection_test.cpp tests/latency_test.cpp tests/listed_devices_test.cpp
-        tests/metronome_test.cpp tests/cycle_test.cpp tests/part_test.cpp tests/part_follow_test.cpp tests/midi_chase_test.cpp tests/midi_route_test.cpp tests/note_analysis_test.cpp tests/pitch_test.cpp tests/preview_test.cpp tests/signal_tap_test.cpp
-        tests/cycle_takes_test.cpp tests/recording_test.cpp tests/spectrum_test.cpp tests/standard_effects_test.cpp tests/stream_health_test.cpp tests/take_progress_test.cpp tests/vst3_test.cpp tests/window_meter_test.cpp)
+        tests/metronome_test.cpp tests/cycle_test.cpp tests/part_test.cpp tests/part_follow_test.cpp tests/midi_chase_test.cpp tests/midi_route_test.cpp tests/note_analysis_test.cpp tests/onsets_test.cpp tests/pitch_test.cpp tests/preview_test.cpp tests/signal_tap_test.cpp
+        tests/cycle_takes_test.cpp tests/recording_test.cpp tests/spectrum_test.cpp tests/standard_effects_test.cpp tests/stream_health_test.cpp tests/take_progress_test.cpp tests/vst3_test.cpp tests/warp_test.cpp tests/window_meter_test.cpp)
     target_include_directories(emerick_engine_tests PRIVATE src ${emerick_runtime_private_include})
 
     # Test instruments as CLAP bundles: a sine synth, and copies whose entry crashes or hangs.

@@ -179,6 +179,19 @@ add_library(world STATIC ${world_sources})
 target_include_directories(world SYSTEM PUBLIC ${world_SOURCE_DIR}/src)
 target_compile_options(world PRIVATE -w -O2)
 
+# Warped audio clips stretch through Rubber Band's R3 engine. Its single-file source picks vDSP on Apple and its own
+# FFT elsewhere, and we compile it as our own target.
+FetchContent_Declare(rubberband
+    URL https://github.com/breakfastquay/rubberband/archive/refs/tags/v4.0.0.tar.gz
+    URL_HASH SHA256=24300f48a8014b7c863b573a9647e61b1b19b37875e2cdd92005e64c6424d266)
+FetchContent_MakeAvailable(rubberband)
+add_library(rubberband STATIC ${rubberband_SOURCE_DIR}/single/RubberBandSingle.cpp)
+target_include_directories(rubberband SYSTEM PUBLIC ${rubberband_SOURCE_DIR})
+target_compile_options(rubberband PRIVATE -w -O2)
+if(APPLE)
+    target_link_libraries(rubberband PRIVATE "-framework Accelerate")
+endif()
+
 # DiffSinger voicebanks hold dsconfig.yaml and dictionaries of millions of lines, which rapidyaml reads fast. Its
 # release ships as one header, which we compile once as our own target.
 set(rapidyaml_header rapidyaml.v0.16.0.singlehdr.hpp)

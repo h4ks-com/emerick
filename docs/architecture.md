@@ -196,6 +196,7 @@ The console (Cmd+\`) runs Lua in the same sandboxed host on the UI thread. `Regi
 | JSON | nlohmann_json |
 | Voicebank zips | miniz |
 | Lua | Lua 5.4 and sol2 |
+| Time stretching | Rubber Band Library (R3 engine) |
 | Syntax highlighting | tree-sitter and tree-sitter-lua |
 | Video encoding | ffmpeg, run as its own process |
 | Tests | Catch2 v3 |

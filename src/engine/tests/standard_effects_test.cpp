@@ -138,6 +138,20 @@ TEST_CASE("saturation adds harmonics to a sine, and tube adds even ones") {
     CHECK(toneDb(secondHalf(tube), 2000) - toneDb(secondHalf(tube), 1000) > -40.0);
 }
 
+TEST_CASE("the harmonics amount adds harmonics to a quiet sine without a jump in level") {
+    const std::vector<float> quiet = sine(1000, 48000, 0.14F);
+    const auto thirdOverFundamental = [&](float harmonics) {
+        const std::vector<float> out =
+            runMono(EffectType::saturation, quiet, paramsWith(EffectType::saturation, {{"harmonics", harmonics}}));
+        return toneDb(secondHalf(out), 3000) - toneDb(secondHalf(out), 1000);
+    };
+    CHECK(thirdOverFundamental(100) > thirdOverFundamental(0) + 15.0);
+    CHECK(thirdOverFundamental(100) > -30.0);
+    const std::vector<float> lifted =
+        runMono(EffectType::saturation, quiet, paramsWith(EffectType::saturation, {{"harmonics", 100}}));
+    CHECK(std::abs(toneDb(secondHalf(lifted), 1000) - toneDb(secondHalf(quiet), 1000)) < 3.0);
+}
+
 TEST_CASE("a chorus changes the signal at a mix above 0 and leaves it exactly as it was at mix 0") {
     const Channels input{sine(440, 24000), sine(440, 24000)};
     const Channels wet = run(EffectType::chorus, input, paramsWith(EffectType::chorus, {{"mix", 50}}));

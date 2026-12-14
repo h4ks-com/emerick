@@ -62,6 +62,7 @@ private:
     struct DcBlocker {
         float input = 0.0F;
         float output = 0.0F;
+        float envelope = 0.0F;
     };
 
     std::vector<DcBlocker> blockers_;
@@ -69,7 +70,9 @@ private:
     float drive_ = 1.0F;
     float output_ = 1.0F;
     float mix_ = 1.0F;
+    float harmonics_ = 0.0F;
     float dcPole_ = 0.0F;
+    float releasePole_ = 0.0F;
 };
 
 class Chorus {

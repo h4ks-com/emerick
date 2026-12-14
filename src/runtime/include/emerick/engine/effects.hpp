@@ -68,7 +68,7 @@ enum class ReverbParam : std::uint8_t { size, decay, damping, preDelay, mix };
 enum class LimiterParam : std::uint8_t { ceiling, release, gain };
 enum class GateParam : std::uint8_t { threshold, range, attack, hold, release };
 enum class FilterParam : std::uint8_t { mode, cutoff, resonance, slope };
-enum class SaturationParam : std::uint8_t { drive, character, output, mix };
+enum class SaturationParam : std::uint8_t { drive, character, output, mix, harmonics };
 enum class ChorusParam : std::uint8_t { rate, depth, delay, feedback, mix };
 enum class UtilityParam : std::uint8_t { gain, width, mono, invertLeft, invertRight, balance };
 enum class AmpParam : std::uint8_t { model, gain, bass, mids, treble, presence, master, cabinet, output };
@@ -185,6 +185,7 @@ inline constexpr std::array kSaturationParams{
                 kSaturationCharacters},
     EffectParam{"output", "Output", "dB", -24, 24, 0},
     EffectParam{"mix", "Mix", "%", 0, 100, 100},
+    EffectParam{"harmonics", "Harmonics", "%", 0, 100, 0},
 };
 
 inline constexpr std::array kChorusParams{

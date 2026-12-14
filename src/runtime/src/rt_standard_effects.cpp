@@ -21,6 +21,10 @@ constexpr double kNyquistLimit = 0.49;
 constexpr float kGateDetectorMs = 10.0F;
 constexpr double kDcBlockHz = 10.0;
 constexpr float kTubeBias = 0.3F;
+// The harmonics control lifts a quiet signal to full scale before the curve and lowers it again after, within this
+// gain.
+constexpr float kMaxHarmonicsGain = 100.0F;
+constexpr double kHarmonicsReleaseSeconds = 0.3;
 
 template <typename Choice>
 Choice choiceParam(const EffectParams& params, auto index, std::size_t count) {
@@ -120,7 +124,9 @@ void Saturation::update(const EffectParams& params, const EffectContext& context
     drive_ = dbToGain(param(params, SaturationParam::drive));
     output_ = dbToGain(param(params, SaturationParam::output));
     mix_ = param(params, SaturationParam::mix) / kPercent;
+    harmonics_ = param(params, SaturationParam::harmonics) / kPercent;
     dcPole_ = static_cast<float>(std::exp(-2.0 * std::numbers::pi * kDcBlockHz / context.sampleRate));
+    releasePole_ = static_cast<float>(std::exp(-1.0 / (kHarmonicsReleaseSeconds * context.sampleRate)));
 }
 
 void Saturation::process(std::span<float* const> channels, Frames offset, Frames frames) {
@@ -139,7 +145,11 @@ void Saturation::process(std::span<float* const> channels, Frames offset, Frames
         DcBlocker& blocker = blockers_[channel];
         float* samples = channels[channel] + offset;
         for (Frames frame = 0; frame < frames; ++frame) {
-            const float shaped = shape(samples[frame] * drive_);
+            const float input = samples[frame];
+            blocker.envelope = std::max(std::abs(input), blocker.envelope * releasePole_);
+            const float lift =
+                std::clamp(1.0F / std::max(blocker.envelope, 1.0F / kMaxHarmonicsGain), 1.0F, kMaxHarmonicsGain);
+            const float shaped = std::lerp(shape(input * drive_), shape(input * drive_ * lift) / lift, harmonics_);
             blocker.output = shaped - blocker.input + (dcPole_ * blocker.output);
             blocker.input = shaped;
             samples[frame] = std::lerp(samples[frame], blocker.output * output_, mix_);

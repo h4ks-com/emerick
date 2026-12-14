@@ -87,7 +87,7 @@ run("insert.setParam", { insert = eq, param = "lowCutFreq", value = 40 })
 | limiter | ceiling, release, gain |
 | gate | threshold, range, attack, hold, release |
 | filter | mode, cutoff, resonance, slope |
-| saturation | drive, character, output, mix |
+| saturation | drive, character, output, mix, harmonics |
 | chorus | rate, depth, delay, feedback, mix |
 | utility | gain, width, mono, invertLeft, invertRight, balance |
 - Plugin effects go in with `insert.addPlugin` (see `plugins.list`); their params take names or choice text the same way.

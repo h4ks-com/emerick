@@ -219,20 +219,33 @@ TEST_CASE("set pitch offset with a path merges into the clip's curve, and cleari
     CHECK_THROWS_AS(rig.run("vocal.clearPitchOffset", {{"clip", clip}, {"from", 0}}), app::AppError);
 }
 
-TEST_CASE("the clip menu clears the selected vocal clip's pitch offset and hides it on other clips") {
+TEST_CASE("the clip menu clears the pitch offset of every selected vocal clip and hides it on other clips") {
     EditorRig rig;
     rig.addNotes({{0, 60, "la"}});
-    const Json clip = rig.added.at("clip");
-    rig.run("vocal.setPitchOffset", {{"clip", clip}, {"points", {{{"tick", 0}, {"cents", 30}}}}});
+    const std::string first = rig.added.at("clip");
+    const std::string second =
+        rig.run("midi.addClip", {{"track", rig.added.at("track")}, {"at", 2 * kBar}, {"length", kBar}}).at("id");
+    for (const std::string& clip : {first, second}) {
+        rig.run("vocal.setPitchOffset", {{"clip", clip}, {"points", {{{"tick", 0}, {"cents", 30}}}}});
+    }
     const std::string keys = rig.run("track.addMidi").at("id");
     const std::string plain = rig.run("midi.addClip", {{"track", keys}, {"at", 0}, {"length", kBar}}).at("id");
+    const auto pointsOf = [&](const std::string& id) {
+        return vocal::pitchPointsOf(
+            std::get<model::MidiClip>(*rig.controller->project().findClip(model::ClipId{id})->clip));
+    };
 
     rig.nav.setSelectedClips({QString::fromStdString(plain)});
     CHECK_FALSE(rig.registry.appliesTo("vocal.clearPitchOffset", {}));
-    rig.nav.setSelectedClips({QString::fromStdString(clip.get<std::string>())});
+    rig.nav.setSelectedClips({QString::fromStdString(first), QString::fromStdString(second)});
     REQUIRE(rig.registry.appliesTo("vocal.clearPitchOffset", {}));
     rig.run("vocal.clearPitchOffset");
-    CHECK(vocal::pitchPointsOf(rig.clip()).empty());
+    CHECK(pointsOf(first).empty());
+    CHECK(pointsOf(second).empty());
+    CHECK(rig.controller->project().undoName() == "clear pitch offset");
+    rig.run("project.undo");
+    CHECK_FALSE(pointsOf(first).empty());
+    CHECK_FALSE(pointsOf(second).empty());
 }
 
 TEST_CASE("play phrase plays from the start of the phrase under the playhead, or under the selected notes") {

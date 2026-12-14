@@ -223,9 +223,28 @@ Json playPhrase(app::ProjectController& controller, const app::Nav& nav, Renders
     return result;
 }
 
-Json withSelectedClip(const app::ProjectController& controller, const app::Nav& nav, Json params) {
-    params["clip"] = app::targetClips(controller, nav, params).front().value;
-    return params;
+std::vector<model::ClipId> vocalClips(const app::ProjectController& controller, const app::Nav& nav,
+                                      const Json& params) {
+    std::vector<model::ClipId> clips =
+        app::targetClips(controller, nav, params) |
+        std::views::filter([&](const model::ClipId& clip) { return vocalClipWithId(controller, clip).has_value(); }) |
+        std::ranges::to<std::vector>();
+    if (clips.empty()) {
+        throw AppError("pass a clip of a vocal track");
+    }
+    return clips;
+}
+
+Json clearPitchOffsets(app::ProjectController& controller, const app::Nav& nav, const Json& params) {
+    Json cleared = Json::array();
+    controller.project().group("clear pitch offset", [&] {
+        for (const model::ClipId& clip : vocalClips(controller, nav, params)) {
+            Json one = params;
+            one["clip"] = clip.value;
+            cleared.push_back(clearPitchOffset(controller, one));
+        }
+    });
+    return cleared.size() == 1 ? cleared.front() : Json{{"clips", cleared}};
 }
 
 void registerPitchActions(app::Registry& registry, app::ProjectController& controller, const app::Nav& nav) {
@@ -261,18 +280,12 @@ void registerPitchActions(app::Registry& registry, app::ProjectController& contr
         {.id = "vocal.clearPitchOffset",
          .title = "Clear vocal pitch offset",
          .description =
-             "Removes the pitch offset curve of a vocal clip, else of the selected clip, or with from and to, ticks "
-             "from the clip start, only over that range, as one undo step.",
+             "Removes the pitch offset curve of a vocal clip, else of every selected vocal clip, or with from and to, "
+             "ticks from the clip start, only over that range, as one undo step.",
          .category = "Vocal",
-         .appliesTo =
-             [&controller, &nav](const Json& params) {
-                 return vocalClipWithId(controller, app::targetClips(controller, nav, params).front()).has_value();
-             },
+         .appliesTo = [&controller, &nav](const Json& params) { return !vocalClips(controller, nav, params).empty(); },
          .schema = {{"properties", {{"clip", clipSchema}, {"from", tickSchema}, {"to", tickSchema}}}},
-         .run =
-             [&controller, &nav](const Json& params) {
-                 return clearPitchOffset(controller, withSelectedClip(controller, nav, params));
-             },
+         .run = [&controller, &nav](const Json& params) { return clearPitchOffsets(controller, nav, params); },
          .menus = {app::kClipContextMenu}});
 }
 

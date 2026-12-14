@@ -246,6 +246,10 @@ public:
     // Points (progress, gain) along a fade in of the shape and curve, from 0 to 1, for a clip to draw.
     Q_INVOKABLE static QVariantList fadeCurve(const QString& shape, double curve);
     Q_INVOKABLE static double curveThroughMidpoint(const QString& shape, double gain);
+    // The onsets of the audio clip's file where they play through markers, each {id, srcSec, tick}; none when the
+    // file cannot be read.
+    Q_INVOKABLE QVariantList clipOnsets(const QString& clip, const QVariantList& markers);
+    Q_INVOKABLE double msBetween(qint64 from, qint64 to) const;
     // Each instrument track's live CLAP instrument; a save writes their current states into the project.
     [[nodiscard]] Instruments& instruments() { return instruments_; }
     [[nodiscard]] const Instruments& instruments() const { return instruments_; }

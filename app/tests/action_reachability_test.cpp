@@ -38,9 +38,9 @@ const std::set<std::string> kUnreachable = {
 
 // Listings for agents, the raw plugin state they pass as base64 and the raw curves they pass as points, which menus
 // leave out.
-const std::set<std::string> kAgentOnly = {"audio.compare", "audio.onsets", "clip.setWarpMarkers", "dexed.programs",
-                                          "insert.state", "insert.setState", "project.document", "take.list",
-                                          "track.presets", "vocal.phrases", "vocal.setPitchOffset", "vocal.spell"};
+const std::set<std::string> kAgentOnly = {"audio.compare",   "audio.onsets",         "dexed.programs", "insert.state",
+                                          "insert.setState", "project.document",     "take.list",      "track.presets",
+                                          "vocal.phrases",   "vocal.setPitchOffset", "vocal.spell"};
 
 std::string qmlSource() {
     std::string source;

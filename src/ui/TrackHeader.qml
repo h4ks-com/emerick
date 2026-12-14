@@ -23,6 +23,11 @@ Rectangle {
     property bool records: true
     // A track with an instrument shows a button that opens its plugin's editor.
     property bool instrument: false
+    // An audio track shows the warp view button, and the stretch mode of its first clip while the view is on.
+    property bool audio: false
+    property string stretchMode
+    readonly property bool warpView: Nav.warpTracks.indexOf(trackId) >= 0
+    readonly property var stretchModes: Registry.actionInfo("clip.setStretchMode").choices
     // The row a drag would move this track to, or -1 while no drag runs.
     property int dropIndex: -1
     property Item trackList
@@ -213,6 +218,27 @@ Rectangle {
                 iconName: "sliders"
                 iconColor: Theme.inkDim
                 visible: header.instrument && !Registry.readOnly
+                implicitWidth: Theme.headerButton
+                implicitHeight: Theme.headerButton
+                Layout.preferredWidth: Theme.headerButton
+            }
+            AutomationPicker {
+                actionId: "clip.setStretchMode"
+                trackId: header.trackId
+                enabled: !Registry.readOnly
+                visible: header.audio && header.warpView
+                current: header.stretchModes.find(mode => mode.id === header.stretchMode)?.title ?? ""
+                choices: header.stretchModes
+                ToolTip.text: "Set stretch mode"
+            }
+            ChromeButton {
+                objectName: "track.toggleWarpView:" + header.trackId
+                actionId: "track.toggleWarpView"
+                params: ({track: header.trackId})
+                iconName: "waveform"
+                iconColor: header.warpView ? Theme.ink : Theme.inkDim
+                active: header.warpView
+                visible: header.audio
                 implicitWidth: Theme.headerButton
                 implicitHeight: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton

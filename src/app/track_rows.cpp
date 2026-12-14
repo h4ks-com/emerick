@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <iterator>
@@ -50,6 +51,57 @@ QVariantList noteList(const model::MidiClip& clip, core::Ticks from) {
            std::ranges::to<QVariantList>();
 }
 
+// The second of the file a warped clip plays at a second of the timeline: linear between its markers, and at the file's
+// speed outside them, as its render plays.
+double warpedSourceSeconds(const model::AudioClip& clip, const core::TempoMap& tempo, double seconds) {
+    const auto timeline = [&](const model::WarpMarker& marker) {
+        return tempo.ticksToSeconds(clip.start + marker.tick);
+    };
+    const auto after = std::ranges::find_if(clip.warp, [&](const auto& marker) { return timeline(marker) > seconds; });
+    if (after == clip.warp.begin() || after == clip.warp.end()) {
+        const model::WarpMarker& nearest = after == clip.warp.begin() ? clip.warp.front() : clip.warp.back();
+        return nearest.srcSec + seconds - timeline(nearest);
+    }
+    const model::WarpMarker& before = *std::prev(after);
+    const double share = (seconds - timeline(before)) / (timeline(*after) - timeline(before));
+    return before.srcSec + share * (after->srcSec - before.srcSec);
+}
+
+// The stretch of a warped clip between each pair of neighbors among its start, its markers and its end, with the span
+// of the file each stretch plays, in frames at the sample rate, so the view draws the waveform as it will play.
+QVariantList warpSegments(const model::AudioClip& clip, const RowContext& context) {
+    const core::TempoMap& tempo = context.tempo;
+    const core::Ticks end = clip.start + clip.length;
+    std::vector<core::Ticks> edges{clip.start};
+    for (const model::WarpMarker& marker : clip.warp) {
+        if (const core::Ticks at = clip.start + marker.tick; at > edges.back() && at < end) {
+            edges.push_back(at);
+        }
+    }
+    edges.push_back(end);
+    QVariantList segments;
+    for (std::size_t index = 1; index < edges.size(); ++index) {
+        const double first = tempo.ticksToSeconds(edges[index - 1]);
+        const double last = tempo.ticksToSeconds(edges[index]);
+        const double from = warpedSourceSeconds(clip, tempo, first);
+        const double played = warpedSourceSeconds(clip, tempo, last) - from;
+        segments.append(QVariantMap{{"start", QVariant::fromValue(edges[index - 1])},
+                                    {"end", QVariant::fromValue(edges[index])},
+                                    {"offset", QVariant::fromValue(std::llround(from * context.sampleRate))},
+                                    {"frames", QVariant::fromValue(std::llround(played * context.sampleRate))},
+                                    {"ratio", played > 0 ? (last - first) / played : 1.0}});
+    }
+    return segments;
+}
+
+QVariantList warpMarkerList(const model::AudioClip& clip) {
+    return clip.warp | std::views::transform([&](const model::WarpMarker& marker) {
+               return QVariant{
+                   QVariantMap{{"srcSec", marker.srcSec}, {"tick", QVariant::fromValue(clip.start + marker.tick)}}};
+           }) |
+           std::ranges::to<QVariantList>();
+}
+
 QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& context) {
     const core::TempoMap& tempo = context.tempo;
     const core::Ticks start = model::clipStart(clip);
@@ -79,7 +131,12 @@ QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& conte
                                          {"gainDb", audio.gainDb},
                                          {"file", qs((file.is_absolute() ? file : context.folder / file).string())},
                                          {"sourceOffset", QVariant::fromValue(audio.sourceOffset)},
-                                         {"frames", QVariant::fromValue(frames)}});
+                                         {"frames", QVariant::fromValue(frames)},
+                                         {"warp", warpMarkerList(audio)},
+                                         {"stretchMode", qs(std::string{model::stretchModeId(audio.stretchMode)})}});
+                if (!audio.warp.empty()) {
+                    entry.insert("segments", warpSegments(audio, context));
+                }
             },
             [&](const model::MidiClip& midi) {
                 entry.insert(QVariantMap{{"type", "midi"}, {"notes", noteList(midi)}, {"looped", model::looped(midi)}});

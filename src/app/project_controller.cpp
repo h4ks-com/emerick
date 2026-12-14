@@ -28,6 +28,7 @@
 #include "emerick/app/project_view.hpp"
 #include "emerick/app/session_mapping.hpp"
 #include "emerick/app/view_state.hpp"
+#include "emerick/app/warp_plan.hpp"
 #include "emerick/engine/disk_sound_files.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "emerick/model/json.hpp"
@@ -1105,6 +1106,38 @@ QVariantList ProjectController::fadeCurve(const QString& shape, double curve) { 
 
 double ProjectController::curveThroughMidpoint(const QString& shape, double gain) {
     return fadeCurveThroughMidpoint(shape, gain);
+}
+
+QVariantList ProjectController::clipOnsets(const QString& clip, const QVariantList& markers) {
+    const auto found = project_.findClip(model::ClipId{clip.toStdString()});
+    const auto* audio = found ? std::get_if<model::AudioClip>(found->clip) : nullptr;
+    if (audio == nullptr) {
+        return {};
+    }
+    model::AudioClip warped = *audio;
+    warped.warp = markers | std::views::transform([&](const QVariant& marker) {
+                      const QVariantMap entry = marker.toMap();
+                      return model::WarpMarker{.srcSec = entry.value("srcSec").toDouble(),
+                                               .tick = entry.value("tick").toLongLong() - audio->start};
+                  }) |
+                  std::ranges::to<std::vector>();
+    try {
+        const auto analysis = warpRenders_.onsets(clipFile(warped, folder_), kDefaultOnsetSensitivity);
+        return app::clipOnsets(warped, *analysis, project_.document().tempo, sampleRate()) |
+               std::views::transform([](const ClipOnset& onset) {
+                   return QVariant{QVariantMap{{"id", QString::fromStdString(onset.id)},
+                                               {"srcSec", onset.srcSec},
+                                               {"tick", QVariant::fromValue(onset.tick)}}};
+               }) |
+               std::ranges::to<QVariantList>();
+    } catch (const AppError&) {
+        return {};
+    }
+}
+
+double ProjectController::msBetween(qint64 from, qint64 to) const {
+    const core::TempoMap& tempo = project_.document().tempo;
+    return (tempo.ticksToSeconds(to) - tempo.ticksToSeconds(from)) * 1000.0;
 }
 
 void keepViewWithProject(ProjectController& controller, Nav& nav) {

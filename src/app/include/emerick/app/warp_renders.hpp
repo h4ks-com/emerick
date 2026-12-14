@@ -21,6 +21,8 @@
 
 namespace emerick::app {
 
+inline constexpr double kDefaultOnsetSensitivity = 0.5;
+
 // The onsets of an audio file and the stretch mode they suggest.
 struct AudioOnsets {
     std::vector<engine::Onset> onsets;

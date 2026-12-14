@@ -24,8 +24,6 @@ namespace emerick::app {
 
 namespace {
 
-constexpr double kRenderSensitivity = 0.5;
-
 std::string fileStamp(const std::filesystem::path& file) {
     std::error_code failed;
     const auto size = std::filesystem::file_size(file, failed);
@@ -223,9 +221,9 @@ std::shared_ptr<const AudioOnsets> WarpRenders::onsets(const std::filesystem::pa
 
 void WarpRenders::render(const Job& job) {
     const AudioData audio = readAudio(job.source);
-    const engine::StretchMode mode = engineMode(job.mode, job.mode == model::StretchMode::automatic
-                                                              ? onsets(job.source, kRenderSensitivity)->recommended
-                                                              : engine::StretchMode::poly);
+    const engine::StretchMode mode = engineMode(
+        job.mode, job.mode == model::StretchMode::automatic ? onsets(job.source, kDefaultOnsetSensitivity)->recommended
+                                                            : engine::StretchMode::poly);
     const engine::Channels rendered =
         engine::renderWarped(audio.channels, job.points, job.frames, mode, job.sampleRate, cancel_);
     if (cancel_) {

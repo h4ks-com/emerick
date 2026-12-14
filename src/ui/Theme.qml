@@ -164,6 +164,14 @@ QtObject {
     readonly property int loopNotch: 4
     readonly property color fadeShade: Qt.rgba(0, 0, 0, 0.3)
     readonly property color fadeLine: Qt.rgba(1, 1, 1, 0.7)
+    // The warp view tints a slowed segment blue and a sped up one orange, deeper by the octaves of its stretch.
+    readonly property color warpOnset: Qt.rgba(1, 1, 1, 0.3)
+    readonly property color warpMarker: tape
+    readonly property color warpSlow: "#4F8EF7"
+    readonly property color warpFast: "#F28C38"
+    readonly property real warpTintMax: 0.45
+    readonly property int warpGrip: 7
+    readonly property real warpMinGapSeconds: 0.005
     readonly property int clipInset: 2
     readonly property color barLine: Qt.rgba(1, 1, 1, 0.07)
     readonly property color beatLine: Qt.rgba(1, 1, 1, 0.03)

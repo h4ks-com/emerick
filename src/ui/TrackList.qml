@@ -431,6 +431,7 @@ Rectangle {
                             clip: row.clips[index] ?? {id: "", type: "", start: 0, length: 0}
                             timeline: area
                             rowIndex: row.index
+                            trackId: row.trackId
                             trackName: row.name
                             trackColor: row.trackColor
                             muted: row.mute
@@ -484,6 +485,8 @@ Rectangle {
                 pan: row.pan
                 records: !row.busRoutes
                 instrument: row.instrumentId !== ""
+                audio: row.clipType === "audio"
+                stretchMode: row.clips.find(clip => clip.type === "audio")?.stretchMode ?? "auto"
                 automationMode: row.automationMode
                 automationParams: row.automationParams
                 automationParam: row.automationParam

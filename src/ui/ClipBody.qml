@@ -16,6 +16,8 @@ Item {
                                       ? Math.min(Math.ceil((clipItem.end - clipItem.start) / loopPeriod) - 1,
                                                  Math.floor((clipItem.viewTo - clipItem.start) / loopPeriod))
                                       : -1
+    readonly property bool warpView: clipItem.audio && Nav.warpTracks.indexOf(clipItem.trackId) >= 0
+    readonly property int segmentCount: clipItem.audio ? (clipItem.clip.segments ?? []).length : 0
 
     component FadeHandle: Rectangle {
         id: handle
@@ -168,7 +170,7 @@ Item {
             clip: true
 
             Loader {
-                active: content.clipItem.audio
+                active: content.clipItem.audio && content.segmentCount === 0
                 width: content.clipItem.clip.length * content.clipItem.pixelsPerTick
                 height: parent.height
                 sourceComponent: Waveform {
@@ -180,6 +182,38 @@ Item {
                     color: Theme.clipInk
                     visibleLeft: (content.clipItem.viewFrom - content.clipItem.start) * content.clipItem.pixelsPerTick
                     visibleRight: (content.clipItem.viewTo - content.clipItem.start) * content.clipItem.pixelsPerTick
+                }
+            }
+
+            // A warped clip draws each stretch between its markers from the part of the file it plays, so the
+            // waveform follows a marker drag before the render lands. The repeater counts the stretches, so a drag
+            // keeps its items.
+            Repeater {
+                model: content.segmentCount
+                Waveform {
+                    id: stretch
+                    required property int index
+                    readonly property var segment: content.clipItem.clip.segments[index]
+                                                   ?? {start: 0, end: 0, offset: 0, frames: 0, ratio: 1}
+                    objectName: "waveform:" + content.clipItem.clipId + ":" + index
+                    x: (segment.start - content.clipItem.start) * content.clipItem.pixelsPerTick
+                    width: (segment.end - segment.start) * content.clipItem.pixelsPerTick
+                    height: parent.height
+                    peaks: Peaks
+                    file: content.clipItem.clip.file
+                    offset: segment.offset
+                    frames: segment.frames
+                    color: Theme.clipInk
+                    visibleLeft: (content.clipItem.viewFrom - segment.start) * content.clipItem.pixelsPerTick
+                    visibleRight: (content.clipItem.viewTo - segment.start) * content.clipItem.pixelsPerTick
+
+                    Rectangle {
+                        objectName: "clip.warpTint:" + content.clipItem.clipId + ":" + stretch.index
+                        anchors.fill: parent
+                        visible: content.warpView && stretch.segment.ratio !== 1
+                        color: stretch.segment.ratio > 1 ? Theme.warpSlow : Theme.warpFast
+                        opacity: Math.min(Theme.warpTintMax, Math.abs(Math.log2(stretch.segment.ratio)))
+                    }
                 }
             }
 
@@ -409,6 +443,17 @@ Item {
             if (accepted && track !== "") {
                 Registry.runAction("track.select", {track: track})
             }
+        }
+    }
+
+    Loader {
+        active: content.warpView
+        clip: true
+        y: Theme.clipInset + Theme.clipLabelHeight
+        width: parent.width
+        height: parent.height - y - Theme.clipInset
+        sourceComponent: WarpLayer {
+            clipItem: content.clipItem
         }
     }
 

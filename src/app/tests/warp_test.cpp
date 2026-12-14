@@ -121,6 +121,10 @@ TEST_CASE("clip set warp markers, stretch mode and clear warp each make one undo
     warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "slice"}});
     CHECK(warp.clipState().at("stretchMode") == "slice");
     CHECK_THROWS(warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "granular"}}));
+    warp.rig.run("clip.setStretchMode", {{"track", warp.track}, {"mode", "mono"}});
+    CHECK(warp.clipState().at("stretchMode") == "mono");
+    CHECK(warp.rig.registry.currentChoice("clip.setStretchMode", {{"track", QString::fromStdString(warp.track)}}) ==
+          "mono");
 
     warp.rig.run("clip.clearWarp", {{"clip", warp.clip}});
     CHECK_FALSE(warp.clipState().contains("warpMarkers"));

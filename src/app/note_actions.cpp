@@ -143,7 +143,16 @@ double numberParam(const Registry& registry, const Json& params, const std::stri
     return optionalParam<double>(params, key).value_or(registry.settingValue(setting).get<double>());
 }
 
+// The Q key quantizes audio as well, so selected audio clips go to audio.quantize.
+bool quantizesAudio(const ProjectController& controller, const Nav& nav, const Json& params) {
+    return !params.contains("clip") && !params.contains("notes") && !selectedClips(controller, nav).empty() &&
+           targetClipsAre(controller, nav, params, ClipType::audio);
+}
+
 Json quantize(const Registry& registry, ProjectController& controller, const Nav& nav, const Json& params) {
+    if (quantizesAudio(controller, nav, params)) {
+        return registry.run("audio.quantize", params);
+    }
     const model::ClipId clip = targetClip(controller, nav, params);
     const auto ids = targetNotes(controller, nav, clip, params, AllWhenNone::yes);
     const auto grid = optionalParam<core::Ticks>(params, "grid").value_or(gridTicks(registry));
@@ -313,7 +322,8 @@ void registerNoteEdits(Registry& registry, ProjectController& controller, Nav& n
                         "Strength 1 puts them on the grid and 0.5 moves them halfway; grid is in ticks and defaults to "
                         "the piano roll grid. Swing from 0 to 100 places every second grid step at swing / 50 steps "
                         "into its pair: 50 is straight, 66.67 the triplet and 75 the dotted position, below 50 pushes "
-                        "it early; it defaults to the Quantize swing setting. Strength applies after swing.",
+                        "it early; it defaults to the Quantize swing setting. Strength applies after swing. With only "
+                        "audio clips selected it runs audio.quantize on them.",
          .aliases = {"quantise", "snap notes to grid", "fix timing", "swing", "shuffle"},
          .category = "MIDI",
          .shortcut = "Q",

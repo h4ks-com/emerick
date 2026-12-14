@@ -24,7 +24,6 @@ namespace emerick::app {
 
 namespace {
 
-constexpr double kDefaultSensitivity = 0.5;
 constexpr double kDefaultOutlierMs = 30.0;
 constexpr double kDefaultAlignWindowMs = 50.0;
 constexpr double kMsPerSecond = 1000.0;
@@ -57,6 +56,20 @@ std::vector<ClipAt> targetAudioClips(const ProjectController& controller, const 
            std::ranges::to<std::vector>();
 }
 
+// The audio clips on the track params name, or else the target audio clips.
+std::vector<ClipAt> trackOrTargetAudioClips(const ProjectController& controller, const Nav& nav, const Json& params) {
+    if (!params.contains("track") || params.contains("clip")) {
+        return targetAudioClips(controller, nav, params);
+    }
+    const model::Track* track = controller.project().track(targetTrack(controller, nav, params));
+    return track->clips |
+           std::views::filter([](const model::Clip& clip) { return std::holds_alternative<model::AudioClip>(clip); }) |
+           std::views::transform([&](const model::Clip& clip) {
+               return ClipAt{.track = track->id, .clip = std::get<model::AudioClip>(clip)};
+           }) |
+           std::ranges::to<std::vector>();
+}
+
 void editAudioClip(ProjectController& controller, const ClipAt& at, const std::string& name,
                    const std::function<void(model::AudioClip&)>& edit) {
     controller.project().editTrack(at.track, name, [&](model::Track& track) {
@@ -77,7 +90,7 @@ Grid gridParam(const Registry& registry, const Json& params) {
 }
 
 double sensitivityParam(const Json& params) {
-    return std::clamp(optionalParam<double>(params, "sensitivity").value_or(kDefaultSensitivity), 0.0, 1.0);
+    return std::clamp(optionalParam<double>(params, "sensitivity").value_or(kDefaultOnsetSensitivity), 0.0, 1.0);
 }
 
 std::vector<ClipOnset> onsetsOf(ProjectController& controller, const model::AudioClip& clip, double sensitivity) {
@@ -439,15 +452,17 @@ void registerWarpActions(Registry& registry, ProjectController& controller, Nav&
          .title = "Set stretch mode",
          .description = "Sets how warped audio clips stretch: poly for chords and mixes, mono for one voice, slice to "
                         "move hits without stretching, speed to resample with the pitch following, or auto to pick "
-                        "from the audio.",
+                        "from the audio. It sets the clip, the selected audio clips, or with track every audio clip on "
+                        "that track.",
          .aliases = {"flex mode", "warp mode", "time stretch algorithm"},
          .category = "Audio",
          .appliesTo = onAudioClips,
-         .schema = {{"required", {"mode"}}, {"properties", {{"clip", clipSchema}, {"mode", modeSchema()}}}},
+         .schema = {{"required", {"mode"}},
+                    {"properties", {{"clip", clipSchema}, {"track", {{"type", "string"}}}, {"mode", modeSchema()}}}},
          .run =
              [&controller, &nav](const Json& params) {
                  const model::StretchMode mode = modeParam(params);
-                 const std::vector<ClipAt> clips = targetAudioClips(controller, nav, params);
+                 const std::vector<ClipAt> clips = trackOrTargetAudioClips(controller, nav, params);
                  controller.project().group("set stretch mode", [&] {
                      for (const ClipAt& at : clips) {
                          editAudioClip(controller, at, "set stretch mode",
@@ -470,9 +485,27 @@ void registerWarpActions(Registry& registry, ProjectController& controller, Nav&
              },
          .current =
              [&controller, &nav](const Json& params) {
-                 const auto ids = targetClips(controller, nav, params);
-                 return ids.empty() ? std::string{} : clipResult(controller, ids.front()).value("stretchMode", "");
+                 const auto clips = trackOrTargetAudioClips(controller, nav, params);
+                 return clips.empty() ? std::string{}
+                                      : std::string{model::stretchModeId(clips.front().clip.stretchMode)};
              }});
+    registry.addAction(
+        {.id = "track.toggleWarpView",
+         .title = "Toggle warp view",
+         .description = "Shows or hides the warp view of the audio track, or the selected track: the onsets and warp "
+                        "markers of its clips, which a click and a drag edit.",
+         .aliases = {"flex view", "show warp markers", "show onsets", "show transients"},
+         .category = "Audio",
+         .schema = {{"properties", {{"track", {{"type", "string"}}}}}},
+         .run = [&controller, &nav](const Json& params) {
+             const QString id = QString::fromStdString(targetTrack(controller, nav, params).value);
+             QStringList shown = nav.warpTracks();
+             if (!shown.removeOne(id)) {
+                 shown.append(id);
+             }
+             nav.setWarpTracks(shown);
+             return Json{{"track", id.toStdString()}, {"warpView", shown.contains(id)}};
+         }});
     Json compareProperties = gridSchema();
     compareProperties["clip"] = clipSchema;
     registry.addAction(

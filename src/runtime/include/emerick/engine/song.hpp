@@ -61,6 +61,8 @@ struct Song {
     std::vector<SongPart> parts;
     std::vector<SongParam> params;
     std::vector<SongTrack> tracks;
+    // Built-in effects on the first two outputs before the master gain, once for the whole game mix.
+    std::vector<Insert> masterInserts;
 };
 
 std::string songJson(const Song& song);

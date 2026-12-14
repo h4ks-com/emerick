@@ -47,13 +47,16 @@ Song fullSong() {
                        .follows = {}}},
             .params = {{.id = "danger", .name = "Danger", .minimum = -1, .maximum = 2, .defaultValue = 0.5}},
             .tracks = {{.name = "Lead", .toMaster = false, .track = lead},
-                       {.name = "Drums", .toMaster = true, .track = bus}}};
+                       {.name = "Drums", .toMaster = true, .track = bus}},
+            .masterInserts = {}};
 }
 
 }  // namespace
 
 TEST_CASE("a song reads back from its manifest as it was written") {
-    const Song song = fullSong();
+    Song song = fullSong();
+    song.masterInserts = {
+        {.id = "glue", .type = EffectType::limiter, .bypass = false, .params = {}, .plugin = nullptr}};
     const std::string json = songJson(song);
     const Song read = parseSong(json);
 
@@ -62,6 +65,9 @@ TEST_CASE("a song reads back from its manifest as it was written") {
     CHECK(read.tracks.front().track.automation.front().param == 4);
     CHECK(read.tracks.front().track.audioClips.front().tail == 4800);
     CHECK(read.parts.back().triggers.front().via == "calm");
+    REQUIRE(read.masterInserts.size() == 1);
+    CHECK(read.masterInserts.front().type == EffectType::limiter);
+    CHECK(songSession(read, "out").masterInserts.size() == 1);
     CHECK(songAudioFiles(read) == std::vector<std::string>{"lead.boss.flac", "lead.calm.flac"});
 }
 

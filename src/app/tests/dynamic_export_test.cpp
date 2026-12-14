@@ -103,6 +103,8 @@ Fixture addFixture(const ExportRig& rig) {
     burst.resize(kBarFrames / 8);
     addClip(rig, echo, "burst", 1, burst);
     rig.run("insert.add", {{"track", echo}, {"plugin", "org.emerick.test.echo"}});
+    const std::string master = rig.run("insert.add", {{"track", "master"}, {"type", "utility"}}).at("id");
+    rig.run("insert.setParam", {{"insert", master}, {"param", "gain"}, {"value", -4.0}});
     return {.lead = lead, .gain = gain};
 }
 

@@ -364,22 +364,26 @@ std::optional<TimeRange> optionalRange(const Song& song, const std::optional<std
 }  // namespace
 
 std::string songJson(const Song& song) {
-    const Json json{{"format", kSongFormat},
-                    {"sampleRate", song.sampleRate},
-                    {"masterGain", song.masterGain},
-                    {"panLaw", nameOf(kPanLaws, song.panLaw)},
-                    {"parts", song.parts | std::views::transform([&](const SongPart& part) {
-                                  return partJson(part, song.tempo);
-                              }) | std::ranges::to<Json::array_t>()},
-                    {"gameParams", song.params | std::views::transform([](const SongParam& param) {
-                                       return Json{{"id", param.id},
-                                                   {"name", param.name},
-                                                   {"minimum", param.minimum},
-                                                   {"maximum", param.maximum},
-                                                   {"default", param.defaultValue}};
-                                   }) | std::ranges::to<Json::array_t>()},
-                    {"tracks", song.tracks | std::views::transform(trackJson) | std::ranges::to<Json::array_t>()},
-                    {"audio", songAudioFiles(song)}};
+    Json json{{"format", kSongFormat},
+              {"sampleRate", song.sampleRate},
+              {"masterGain", song.masterGain},
+              {"panLaw", nameOf(kPanLaws, song.panLaw)},
+              {"parts", song.parts | std::views::transform([&](const SongPart& part) {
+                            return partJson(part, song.tempo);
+                        }) | std::ranges::to<Json::array_t>()},
+              {"gameParams", song.params | std::views::transform([](const SongParam& param) {
+                                 return Json{{"id", param.id},
+                                             {"name", param.name},
+                                             {"minimum", param.minimum},
+                                             {"maximum", param.maximum},
+                                             {"default", param.defaultValue}};
+                             }) | std::ranges::to<Json::array_t>()},
+              {"tracks", song.tracks | std::views::transform(trackJson) | std::ranges::to<Json::array_t>()},
+              {"audio", songAudioFiles(song)}};
+    if (!song.masterInserts.empty()) {
+        json["masterInserts"] =
+            Json(song.masterInserts | std::views::transform(insertJson) | std::ranges::to<Json::array_t>());
+    }
     return json.dump(2);
 }
 
@@ -413,6 +417,8 @@ Song parseSong(std::string_view text) {
     }
     song.tracks =
         json.value("tracks", Json::array()) | std::views::transform(parseTrack) | std::ranges::to<std::vector>();
+    song.masterInserts = json.value("masterInserts", Json::array()) | std::views::transform(parseInsert) |
+                         std::ranges::to<std::vector>();
     checkSong(song);
     return song;
 }
@@ -432,6 +438,7 @@ Session songSession(const Song& song, const std::string& device) {
     session.tempo = song.tempo;
     session.panLaw = song.panLaw;
     session.masterGain = song.masterGain;
+    session.masterInserts = song.masterInserts;
     for (const SongTrack& entry : song.tracks) {
         Track track = entry.track;
         track.audioOut = entry.toMaster ? AudioRoute{device, {1, 2}} : AudioRoute{};

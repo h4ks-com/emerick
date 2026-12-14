@@ -131,6 +131,8 @@ engine::Session freezeSession(engine::Session session, const std::vector<Frozen>
             track.chainOut = {OfflineRender::kDevice, {channel, channel + 1}};
         }
     }
+    session.masterGain = 1.0F;
+    session.masterInserts.clear();
     session.cycle = {};
     session.parts.clear();
     return session;
@@ -357,7 +359,8 @@ Json exportDynamicSong(ProjectController& controller, const Registry& registry, 
                                                              .defaultValue = param.defaultValue};
                                 }) |
                                 std::ranges::to<std::vector>(),
-                      .tracks = {}};
+                      .tracks = {},
+                      .masterInserts = mixed.masterInserts};
     for (const engine::Track& track : mixed.tracks) {
         const auto index = std::ranges::find(frozen, track.id, &Frozen::trackId) - frozen.begin();
         const model::Track* source = model::findTrack(live, model::TrackId{track.id});

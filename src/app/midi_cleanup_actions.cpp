@@ -11,6 +11,7 @@
 
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/note_edit.hpp"
+#include "emerick/app/project_actions.hpp"
 #include "emerick/model/mishits.hpp"
 #include "emerick/model/sustain.hpp"
 

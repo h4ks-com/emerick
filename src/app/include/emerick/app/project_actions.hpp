@@ -89,8 +89,15 @@ void registerClipLoopActions(Registry& registry, ProjectController& controller, 
 // The piano roll and every note action. Without a clip param they act on the piano roll's clip, and without notes on
 // its selected notes.
 void registerNoteActions(Registry& registry, ProjectController& controller, Nav& nav);
-// The clip named by params, or the selected clips when params names none.
+// The clip named by params, or the selected clips when params names none. Whole-clip actions follow this rule and act
+// on the selection first.
 std::vector<model::ClipId> targetClips(const ProjectController& controller, const Nav& nav, const Json& params);
+// The MIDI clips of targetClips, or else, with no clip named or selected, the clip the open piano roll edits.
+// Whole-clip MIDI actions follow this rule and act on the selection first.
+std::vector<model::ClipId> targetMidiClipIds(const ProjectController& controller, const Nav& nav, const Json& params);
+// The unmuted MIDI clips of the track params names, or else the clips targetMidiClipIds finds.
+std::vector<const model::MidiClip*> targetMidiClips(const ProjectController& controller, const Nav& nav,
+                                                    const Json& params);
 Json clipResult(const ProjectController& controller, const model::ClipId& id);
 Json clipResults(const ProjectController& controller, const std::vector<model::ClipId>& ids);
 

@@ -33,18 +33,12 @@ struct NoteDefaults {
 // The piano roll grid in ticks, from the midi.grid setting's note value.
 core::Ticks gridTicks(const Registry& registry);
 
-// The clip params names, or else the clip the piano roll edits.
+// The clip params names, or else the clip the piano roll edits. Note actions follow this rule and act on the open clip.
 model::ClipId targetClip(const ProjectController& controller, const Nav& nav, const Json& params);
 const model::MidiClip& midiClipOf(const ProjectController& controller, const model::ClipId& id);
 
 // The track params names, which holds the MIDI clips that play.
 std::vector<const model::MidiClip*> unmutedMidiClips(const model::Project& project, const Json& params);
-// The clip params names, or else the selected MIDI clips, or else, with no clip selected, the clip the piano roll edits
-// while it is open.
-std::vector<model::ClipId> targetMidiClipIds(const ProjectController& controller, const Nav& nav, const Json& params);
-// The unmuted MIDI clips of the track params names, or else the clips targetMidiClipIds finds.
-std::vector<const model::MidiClip*> targetMidiClips(const ProjectController& controller, const Nav& nav,
-                                                    const Json& params);
 
 enum class AllWhenNone : std::uint8_t { no, yes };
 // The notes params names, or else the selected notes; with AllWhenNone::yes, every note when none is selected.

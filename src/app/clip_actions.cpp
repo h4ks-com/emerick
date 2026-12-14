@@ -12,6 +12,7 @@
 #include "emerick/app/action_params.hpp"
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/midi_import.hpp"
+#include "emerick/app/note_edit.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/project_state.hpp"
 #include "emerick/core/overloaded.hpp"
@@ -39,6 +40,33 @@ std::vector<model::ClipId> targetClips(const ProjectController& controller, cons
         throw AppError("select a clip first");
     }
     return selected;
+}
+
+std::vector<model::ClipId> targetMidiClipIds(const ProjectController& controller, const Nav& nav, const Json& params) {
+    const bool picked = params.contains("clip") || !selectedClips(controller, nav).empty();
+    if (!picked && nav.pianoRollOpen() && !nav.pianoRollClip().isEmpty()) {
+        return {clipParam(controller.project(), Json{{"clip", nav.pianoRollClip().toStdString()}})};
+    }
+    std::vector<model::ClipId> clips = picked ? targetClips(controller, nav, params) : std::vector<model::ClipId>{};
+    if (!params.contains("clip")) {
+        std::erase_if(clips, [&](const model::ClipId& id) {
+            return clipTypeOf(*controller.project().findClip(id)->clip) != ClipType::midi;
+        });
+    }
+    if (clips.empty()) {
+        throw AppError("select a MIDI clip or open one in the piano roll first");
+    }
+    return clips;
+}
+
+std::vector<const model::MidiClip*> targetMidiClips(const ProjectController& controller, const Nav& nav,
+                                                    const Json& params) {
+    if (params.contains("track")) {
+        return unmutedMidiClips(controller.project(), params);
+    }
+    return targetMidiClipIds(controller, nav, params) |
+           std::views::transform([&](const model::ClipId& id) { return &midiClipOf(controller, id); }) |
+           std::ranges::to<std::vector>();
 }
 
 namespace {

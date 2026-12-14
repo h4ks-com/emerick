@@ -342,10 +342,20 @@ Json tracksJson(const AnalysisRange& range, const std::vector<std::string>& trac
     return json;
 }
 
+// A bus plays every track that feeds it, so measuring a bus waits on every analyzable track.
+std::vector<model::TrackId> tracksPlayedFor(const Registry& registry, const model::Document& document,
+                                            const std::vector<model::TrackId>& ids) {
+    const bool measuresBus = std::ranges::any_of(ids, [&](const model::TrackId& id) {
+        const auto track = std::ranges::find(document.tracks, id, &model::Track::id);
+        return track != document.tracks.end() && track->kind == "bus";
+    });
+    return measuresBus ? analyzableTracks(registry, document) : ids;
+}
+
 RenderJob prepareAnalysis(ProjectController& controller, const Registry& registry, const Json& params,
                           const std::vector<model::TrackId>& ids) {
     return prepareMeasurement(
-        controller, registry, liveDocument(controller, analyzableTracks(registry, controller.project().document())),
+        controller, registry, liveDocument(controller, tracksPlayedFor(registry, controller.project().document(), ids)),
         params,
         {.trackIds = trackIdsOf(ids),
          .withMix = false,

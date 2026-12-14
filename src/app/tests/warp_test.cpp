@@ -343,6 +343,23 @@ TEST_CASE("a muted warped track's analysis waits for and measures its render") {
     CHECK((peak.is_null() || peak.get<double>() < -40.0));
 }
 
+TEST_CASE("analyzing a track waits only for its own warp renders") {
+    WarpRig warp({0.5, 1.0});
+    const std::string broken = warp.rig.run("track.addAudio", {{"name", "Broken"}}).at("id");
+    writeWav(warp.rig.path("broken.wav"), {plucks({0.5, 1.0}, 3.0)}, kRate);
+    const std::string brokenClip =
+        warp.rig.run("clip.import", {{"track", broken}, {"path", warp.rig.path("broken.wav").string()}, {"at", 0}})
+            .at("id");
+    const auto& brokenAudio = std::get<emerick::model::AudioClip>(
+        *warp.rig.controller->project().findClip(emerick::model::ClipId{brokenClip})->clip);
+    std::ofstream(audioClipPath(brokenAudio, warp.rig.controller->folder()), std::ios::trunc) << "not audio";
+    warp.rig.run("clip.setStretchMode", {{"clip", brokenClip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", brokenClip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    warp.rig.run("track.setMute", {{"track", broken}, {"value", true}});
+
+    CHECK_NOTHROW(warp.rig.run("track.analyze", {{"track", warp.track}, {"from", 0}, {"to", 1920}}));
+}
+
 TEST_CASE("audio quantize warns about an existing marker it drops") {
     emerick::model::AudioClip clip;
     clip.length = 7680;

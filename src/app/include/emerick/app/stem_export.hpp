@@ -28,7 +28,6 @@ class ProjectController;
 // The project with each instrument's state as it plays now, which a render plays with fresh instances, once every
 // registry render wait returns for the tracks the render plays.
 model::Document liveDocument(ProjectController& controller, const std::vector<model::TrackId>& tracks);
-// The tracks a mix plays: the unmuted ones and the muted ones whose mute automation can unmute them.
 std::vector<model::TrackId> audibleTracks(const model::Document& document);
 PlaybackContext playbackContext(ProjectController& controller, const model::Document& document);
 

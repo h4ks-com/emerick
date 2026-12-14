@@ -77,6 +77,14 @@ TEST_CASE("a peak range reads the coarsest level that covers it and matches the 
     CHECK_FALSE(peakRange(peaks, kFrames + kFramesPerPeak.back(), kFrames + 2 * kFramesPerPeak.back()).has_value());
 }
 
+TEST_CASE("a peak range before the first frame is empty") {
+    const QTemporaryDir dir;
+    const TestFile file = writeTestFile(dir);
+    const PeakLevels peaks = loadPeaks(file.path);
+    CHECK_FALSE(peakRange(peaks, -2 * kFramesPerPeak.back(), -kFramesPerPeak.back()).has_value());
+    CHECK_FALSE(peakRange(peaks, -kFramesPerPeak.front(), 0).has_value());
+}
+
 TEST_CASE("the peak file is reused until the audio changes") {
     const QTemporaryDir dir;
     const TestFile file = writeTestFile(dir);

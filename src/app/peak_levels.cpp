@@ -76,6 +76,9 @@ void writePeakFile(QIODevice& output, const PeakFile& file) {
 }
 
 std::optional<PeakRange> peakRange(const PeakLevels& peaks, core::Frames from, core::Frames to) {
+    if (to <= 0) {
+        return std::nullopt;
+    }
     std::size_t level = 0;
     while (level + 1 < kFramesPerPeak.size() && kFramesPerPeak.at(level + 1) <= to - from) {
         ++level;

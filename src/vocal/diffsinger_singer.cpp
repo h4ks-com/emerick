@@ -12,9 +12,9 @@
 #include "cmudict.hpp"
 #include "diffsinger_models.hpp"
 #include "emerick/core/join.hpp"
+#include "emerick/engine/resample.hpp"
 #include "emerick/vocal/diffsinger_timing.hpp"
 #include "emerick/vocal/pitch_line.hpp"
-#include "emerick/vocal/resample.hpp"
 
 namespace emerick::vocal {
 
@@ -220,7 +220,7 @@ SungPhrase DiffSinger::sungPhrase(const Phrase& phrase, const std::vector<float>
          index < length && index - offset < std::ssize(waveform); ++index) {
         placed[static_cast<std::size_t>(index)] = waveform[static_cast<std::size_t>(index - offset)];
     }
-    SungPhrase sung{.samples = resampled(placed, rate, phrase.sampleRate),
+    SungPhrase sung{.samples = engine::resampled(placed, rate, phrase.sampleRate),
                     .sampleRate = phrase.sampleRate,
                     .pitch = notePitchLine(phrase),
                     .phonemes = {},

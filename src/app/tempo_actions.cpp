@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -18,6 +19,7 @@
 #include "emerick/app/warp_renders.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/onsets.hpp"
+#include "emerick/engine/resample.hpp"
 #include "emerick/engine/tempo_detection.hpp"
 #include "emerick/model/clip_warp.hpp"
 #include "emerick/model/midi_notes.hpp"
@@ -81,22 +83,22 @@ TimelineAudio timelineAudio(ProjectController& controller, const TrackAudioClips
     if (target.clips.empty()) {
         throw AppError("the track has no unmuted audio clips");
     }
-    for (const RenderWait& wait : controller.registry().renderWaits()) {
-        wait(controller.project().document(), {target.track});
-    }
+    waitForRenders(controller, [&](const model::TrackId&, const model::ClipId& id) {
+        return std::ranges::contains(target.clips, id, &model::AudioClip::id);
+    });
     const core::TempoMap& tempo = controller.project().document().tempo;
+    const double rate = controller.sampleRate();
     std::vector<float> mono;
-    double rate = 0;
     for (const model::AudioClip* clip : target.clips) {
         const std::optional<std::filesystem::path> render =
             controller.warpRenders().renderedFile(*clip, controller.folder());
         const AudioData file = readAudio(render.value_or(audioClipPath(*clip, controller.folder())));
-        if (rate != 0 && file.sampleRate != rate) {
-            throw AppError("the clips' files have different sample rates");
-        }
-        rate = file.sampleRate;
+        const AudioData atRate{.channels = {engine::resampled(engine::monoMix(file.channels),
+                                                              static_cast<int>(std::lround(file.sampleRate)),
+                                                              static_cast<int>(std::lround(rate)))},
+                               .sampleRate = rate};
         const std::vector<float> played =
-            engine::monoMix(sourceSpan(file, render ? 0 : clip->sourceOffset, model::clipFrames(*clip, tempo, rate)));
+            sourceSpan(atRate, render ? 0 : clip->sourceOffset, model::clipFrames(*clip, tempo, rate)).front();
         const auto at = static_cast<std::size_t>(tempo.ticksToFrames(clip->start, rate));
         mono.resize(std::max(mono.size(), at + played.size()), 0.0F);
         const std::span<float> into = std::span(mono).subspan(at);

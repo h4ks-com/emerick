@@ -11,8 +11,8 @@
 #include <numbers>
 #include <ranges>
 
+#include "emerick/engine/resample.hpp"
 #include "emerick/engine/sound_file.hpp"
-#include "emerick/vocal/resample.hpp"
 
 namespace emerick::vocal {
 
@@ -56,7 +56,7 @@ WorldFrames analyzeRecording(const std::filesystem::path& file, int sampleRate) 
         recorded | std::views::transform([](double sample) { return static_cast<float>(sample); }) |
         std::ranges::to<std::vector>();
     const std::vector<double> samples =
-        resampled(narrowed, recordedRate, sampleRate) | std::ranges::to<std::vector<double>>();
+        engine::resampled(narrowed, recordedRate, sampleRate) | std::ranges::to<std::vector<double>>();
     const int length = static_cast<int>(samples.size());
 
     DioOption dio{};

@@ -82,6 +82,8 @@ void registerFadeActions(Registry& registry, ProjectController& controller, Nav&
 // Onsets, warp markers and stretch modes of audio clips, audio quantize and alignment, and the warp renders that
 // offline renders wait for.
 void registerWarpActions(Registry& registry, ProjectController& controller, Nav& nav);
+// Throws AppError naming each warped clip in scope that has no render once its render finished or failed.
+void waitForRenders(ProjectController& controller, const ClipScope& scope);
 // Looping MIDI clips from the toggle and from the loop handle's drag.
 void registerClipLoopActions(Registry& registry, ProjectController& controller, Nav& nav);
 // The piano roll and every note action. Without a clip param they act on the piano roll's clip, and without notes on

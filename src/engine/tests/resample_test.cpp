@@ -1,4 +1,4 @@
-#include "emerick/vocal/resample.hpp"
+#include "emerick/engine/resample.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -6,7 +6,7 @@
 #include <numbers>
 #include <vector>
 
-using namespace emerick::vocal;
+using namespace emerick::engine;
 using Catch::Approx;
 
 namespace {

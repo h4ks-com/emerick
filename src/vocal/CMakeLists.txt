@@ -20,7 +20,6 @@ add_library(emerick_vocal
     onnx_model.cpp
     oto.cpp
     readings.cpp
-    resample.cpp
     utau_singer.cpp
     world_voice.cpp
     yaml_reading.cpp)
@@ -47,7 +46,6 @@ if(EMERICK_BUILD_TESTS)
         tests/phrases_test.cpp
         tests/pitch_line_test.cpp
         tests/readings_test.cpp
-        tests/resample_test.cpp
         tests/utau_singer_test.cpp)
     target_include_directories(emerick_vocal_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(emerick_vocal_tests PRIVATE emerick_vocal Qt6::Core PkgConfig::SNDFILE onnxruntime)

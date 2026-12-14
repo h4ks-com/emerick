@@ -17,8 +17,8 @@
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/registry.hpp"
 #include "emerick/app/sha256.hpp"
+#include "emerick/engine/resample.hpp"
 #include "emerick/model/json.hpp"
-#include "emerick/vocal/resample.hpp"
 
 namespace emerick::vocal {
 
@@ -120,7 +120,7 @@ void storeRender(const std::filesystem::path& folder, const std::string& key, co
         throw app::AppError(error.what());
     }
     const std::filesystem::path partialAudio = folder / (key + ".part.wav");
-    app::writeWav(partialAudio, {resampled(sung.samples, sung.sampleRate, sampleRate)}, sampleRate);
+    app::writeWav(partialAudio, {engine::resampled(sung.samples, sung.sampleRate, sampleRate)}, sampleRate);
     replace(partialAudio, renderFile(folder, key));
 }
 

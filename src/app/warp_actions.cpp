@@ -305,7 +305,8 @@ void reconvertWarpedTracks(ProjectController& controller) {
     }
 }
 
-// Throws AppError naming each warped clip in scope that has no render once its render finished or failed.
+}  // namespace
+
 void waitForRenders(ProjectController& controller, const ClipScope& scope) {
     WarpRenders& renders = controller.warpRenders();
     syncRenders(controller);
@@ -317,6 +318,8 @@ void waitForRenders(ProjectController& controller, const ClipScope& scope) {
         throw AppError(core::join(errors | std::views::transform(&engine::SessionError::message), "; "));
     }
 }
+
+namespace {
 
 Json compareAudio(ProjectController& controller, const Registry& registry, const Json& params) {
     const ClipAt at = audioClipAt(controller, clipParam(controller.project(), params));

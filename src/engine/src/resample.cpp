@@ -1,11 +1,11 @@
-#include "emerick/vocal/resample.hpp"
+#include "emerick/engine/resample.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
 
-namespace emerick::vocal {
+namespace emerick::engine {
 
 namespace {
 
@@ -45,4 +45,4 @@ std::vector<float> resampled(std::span<const float> samples, int fromRate, int t
     return result;
 }
 
-}  // namespace emerick::vocal
+}  // namespace emerick::engine

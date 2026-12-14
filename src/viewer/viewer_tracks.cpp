@@ -235,7 +235,7 @@ QVariant ViewerTracks::data(const QModelIndex& index, int role) const {
         case Role::sends:
             return app::sendList(track, document, &model::Send::levelDb);
         case Role::inserts:
-            return app::insertList(track);
+            return app::insertList(track.inserts);
         case Role::outputBusName: {
             const model::Track* bus = model::findTrack(document, track.outputBus);
             return bus != nullptr ? app::qs(bus->name) : QString{};
@@ -323,6 +323,8 @@ QHash<int, QByteArray> ViewerTracks::roleNames() const {
     }
     return names;
 }
+
+QVariantList ViewerTracks::masterInserts() const { return app::insertList(project_.document().master.inserts); }
 
 QVariantMap ViewerTracks::clip(const QString& id) const {
     const model::Document& document = project_.document();

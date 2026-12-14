@@ -10,6 +10,8 @@ ColumnLayout {
     id: list
     required property string trackId
     required property var inserts
+    // Whether the picker offers plugin effects; the master plays built-in effects only.
+    property bool plugins: true
     // Where the picker adds its effect; -1 adds it at the end.
     property int addIndex: -1
     spacing: Theme.space1
@@ -249,24 +251,29 @@ ColumnLayout {
                 onObjectAdded: (index, object) => picker.insertItem(index, object)
                 onObjectRemoved: (index, object) => picker.removeItem(object)
             }
-            GlassMenu {
-                id: plugins
-                objectName: "insert.addPlugin:" + list.trackId
-                title: "Plugins"
-                enabled: pluginChoices.count > 0
-                Instantiator {
-                    id: pluginChoices
-                    model: Registry.actionInfo("insert.addPlugin").choices ?? []
-                    delegate: ActionMenuItem {
-                        required property var modelData
-                        objectName: "insert.addPlugin:" + list.trackId + ":" + modelData.id
-                        actionId: "insert.addPlugin"
-                        title: modelData.title
-                        params: list.addParams(modelData.params)
+            Instantiator {
+                model: list.plugins ? 1 : 0
+                delegate: GlassMenu {
+                    id: plugins
+                    objectName: "insert.addPlugin:" + list.trackId
+                    title: "Plugins"
+                    enabled: pluginChoices.count > 0
+                    Instantiator {
+                        id: pluginChoices
+                        model: Registry.actionInfo("insert.addPlugin").choices ?? []
+                        delegate: ActionMenuItem {
+                            required property var modelData
+                            objectName: "insert.addPlugin:" + list.trackId + ":" + modelData.id
+                            actionId: "insert.addPlugin"
+                            title: modelData.title
+                            params: list.addParams(modelData.params)
+                        }
+                        onObjectAdded: (index, object) => plugins.insertItem(index, object)
+                        onObjectRemoved: (index, object) => plugins.removeItem(object)
                     }
-                    onObjectAdded: (index, object) => plugins.insertItem(index, object)
-                    onObjectRemoved: (index, object) => plugins.removeItem(object)
                 }
+                onObjectAdded: (index, object) => picker.addMenu(object)
+                onObjectRemoved: (index, object) => picker.removeMenu(object)
             }
         }
     }

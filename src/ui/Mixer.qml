@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 import Emerick.App
 
-// A channel strip per track, left to right in track order, then a strip per bus, then the master's fader and meter.
+// A channel strip per track, left to right in track order, then a strip per bus, then the master's inserts, fader and
+// meter.
 DockPanel {
     id: panel
     objectName: "mixer"
@@ -60,57 +60,29 @@ DockPanel {
             }
             Strips { buses: true }
 
-            Rectangle {
+            MixerStrip {
                 objectName: "mixer.master"
-                width: Registry.settings["view.stripWidth"]
+                trackId: "master"
+                name: "Master"
+                colorIndex: 0
+                mute: false
+                solo: false
+                armed: false
+                monitor: false
+                gainDb: Project.masterGainDb
+                trimDb: 0
+                pan: 0
+                midiRoutes: false
+                busRoutes: false
+                playsAudio: true
+                audioOut: ({device: "", channels: []})
+                midiOut: ({})
+                sends: []
+                inserts: Tracks.masterInserts
+                outputBusName: ""
+                instrument: ({})
                 height: row.stripHeight
-                border.width: Theme.hairline
-                border.color: Theme.rule
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.lift }
-                    GradientStop { position: 1; color: Theme.slate }
-                }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.space1
-                    spacing: Theme.space1
-
-                    RowLayout {
-                        spacing: Theme.space1
-                        Layout.fillHeight: true
-                        Layout.alignment: Qt.AlignHCenter
-                        GainSlider {
-                            enabled: !Registry.readOnly
-                            orientation: Qt.Vertical
-                            trackId: "master"
-                            gainDb: Project.masterGainDb
-                            ToolTip.text: "Set master gain   " + value.toFixed(1) + " dB"
-                            Layout.fillHeight: true
-                            Layout.preferredWidth: Theme.faderCapWidth
-                        }
-                        LevelMeter {
-                            trackId: "master"
-                            Layout.fillHeight: true
-                            Layout.topMargin: Theme.faderCapHeight / 2
-                            Layout.bottomMargin: Theme.faderCapHeight / 2
-                        }
-                    }
-                    GainReadout {
-                        enabled: !Registry.readOnly
-                        trackId: "master"
-                        gainDb: Project.masterGainDb
-                        Layout.fillWidth: true
-                    }
-                    Label {
-                        text: "Master"
-                        color: Theme.ink
-                        font.pixelSize: Theme.textLabel
-                        font.weight: Font.Medium
-                        horizontalAlignment: Text.AlignHCenter
-                        Layout.fillWidth: true
-                    }
-                }
+                listsHeight: row.listsHeight
             }
         }
     }

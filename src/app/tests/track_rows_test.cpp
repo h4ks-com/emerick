@@ -105,7 +105,7 @@ TEST_CASE("a track's mixer rows name its instrument's sound, its inserts and its
     CHECK(app::instrumentEntry(upright)["sound"] == "Jazz / Upright");
     CHECK(app::instrumentEntry(bus).isEmpty());
 
-    const QVariantList inserts = app::insertList(keys);
+    const QVariantList inserts = app::insertList(keys.inserts);
     CHECK(inserts.at(0).toMap()["title"] == "Reverb");
     CHECK(inserts.at(1).toMap()["title"] == "Big Verb");
     CHECK(inserts.at(1).toMap()["plugin"].toMap()["format"] == "vst3");

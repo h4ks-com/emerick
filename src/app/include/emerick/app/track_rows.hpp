@@ -50,7 +50,7 @@ QVariantMap midiRouteEntry(const model::MidiRoute& route);
 // Each send with its bus's name and the level the given function reads, which follows automation in the app.
 QVariantList sendList(const model::Track& track, const model::Document& document,
                       const std::function<double(const model::Send&)>& level);
-QVariantList insertList(const model::Track& track);
+QVariantList insertList(const std::vector<model::Insert>& inserts);
 // The MIDI clip's points on a controller lane, flat as at, value, at, value, or empty for any other lane.
 QList<double> controlPointList(const model::MidiClip& clip, const QString& lane);
 

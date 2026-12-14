@@ -17,6 +17,7 @@ namespace emerick::viewer {
 class ViewerTracks : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(QVariantList masterInserts READ masterInserts NOTIFY revisionChanged)
 
 public:
     enum class Role : std::uint16_t {
@@ -66,6 +67,7 @@ public:
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     [[nodiscard]] int revision() const { return revision_; }
+    [[nodiscard]] QVariantList masterInserts() const;
     // The clip as a track row lists it, with its track's id, name and color, or an empty map when it is gone.
     Q_INVOKABLE QVariantMap clip(const QString& id) const;
     Q_INVOKABLE QList<double> controlPoints(const QString& clip, const QString& lane) const;

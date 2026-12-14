@@ -1,4 +1,5 @@
 #include <QTest>
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -220,7 +221,36 @@ TEST_CASE("the mixer opens showing whole strips whose faders line up, with the m
         QQuickItem* strip = inMixer(main, "track.select:" + qid(track) + ":strip");
         CHECK(master->mapToItem(mixer, {0, 0}).x() > strip->mapToItem(mixer, {0, 0}).x());
     }
+    QQuickItem* masterFader = inMixer(main, "track.setGain:master");
+    CHECK(sceneY(masterFader) == Catch::Approx(sceneY(plainFader)));
+    CHECK(masterFader->height() == Catch::Approx(plainFader->height()));
 
+    main.rig.nav.setMixerOpen(false);
+    MainWindow::settle();
+}
+
+TEST_CASE("the master strip adds a built-in effect from its empty slot, opens its editor and offers no plugins") {
+    MainWindow& main = MainWindow::instance();
+    main.rig.nav.setMixerOpen(true);
+    MainWindow::settle();
+
+    QQuickItem* slot = inMixer(main, "insert.add:master");
+    main.click(slot);
+    auto* picker = slot->property("menu").value<QObject*>();
+    REQUIRE(picker != nullptr);
+    REQUIRE(processUntil([&] { return picker->property("opened").toBool(); }));
+    CHECK_FALSE(std::ranges::contains(itemTitles(picker), QString{"Plugins"}));
+    QMetaObject::invokeMethod(menuItem(picker, "Limiter")->property("action").value<QObject*>(), "trigger");
+    REQUIRE(processUntil([&] { return !picker->property("visible").toBool(); }));
+    const auto& inserts = main.rig.controller->project().document().master.inserts;
+    REQUIRE(inserts.size() == 1);
+    const QString limiter = qid(inserts.front().id.value);
+    CHECK(main.rig.nav.editingInserts() == QStringList{limiter});
+    MainWindow::settle();
+    CHECK(inMixer(main, "insert.edit:" + limiter)->property("text").toString() == "Limiter");
+
+    main.rig.run("project.undo");
+    main.rig.nav.setEditingInserts({});
     main.rig.nav.setMixerOpen(false);
     MainWindow::settle();
 }

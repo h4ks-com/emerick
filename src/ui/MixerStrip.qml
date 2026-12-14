@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Emerick.App
 
 // One track's channel strip: its output, inserts, sends, trim and pan knobs, gain fader with level meter, mute, solo
-// and arm, and its name.
+// and arm, and its name. The master strip keeps the room of the controls it lacks, so its fader lines up too.
 Rectangle {
     id: strip
     required property string trackId
@@ -27,6 +27,7 @@ Rectangle {
     required property string outputBusName
     // The track's instrument as {name, format, sound}, empty on a track without one.
     required property var instrument
+    readonly property bool master: trackId === "master"
     readonly property bool selected: Nav.selectedTrack === trackId
     readonly property string outputText: {
         if (outputBusName !== "") {
@@ -61,6 +62,7 @@ Rectangle {
     }
 
     TapHandler {
+        enabled: !strip.master
         onTapped: Registry.runAction("track.select", {track: strip.trackId})
     }
 
@@ -154,9 +156,11 @@ Rectangle {
                 InsertList {
                     trackId: strip.trackId
                     inserts: strip.inserts
+                    plugins: !strip.master
                     Layout.fillWidth: true
                 }
                 SendList {
+                    visible: !strip.master
                     trackId: strip.trackId
                     sends: strip.sends
                     compact: true
@@ -167,6 +171,8 @@ Rectangle {
 
         RowLayout {
             spacing: Theme.space2
+            opacity: strip.master ? 0 : 1
+            enabled: !strip.master
             Layout.alignment: Qt.AlignHCenter
             TrimKnob {
                 opacity: strip.playsAudio ? 1 : 0
@@ -227,6 +233,8 @@ Rectangle {
 
         RowLayout {
             spacing: Theme.space1
+            opacity: strip.master ? 0 : 1
+            enabled: !strip.master
             Layout.alignment: Qt.AlignHCenter
             FlagButton {
                 enabled: !Registry.readOnly
@@ -255,6 +263,7 @@ Rectangle {
         }
 
         Rectangle {
+            opacity: strip.master ? 0 : 1
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.colorStripe
             radius: height / 2

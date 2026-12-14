@@ -303,7 +303,7 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
                 return controller_.automatedValue(track, sendParamId(send.bus)).value_or(send.levelDb);
             });
         case Role::inserts:
-            return insertList(track);
+            return insertList(track.inserts);
         case Role::outputBusName: {
             const model::Track* bus = project_.track(track.outputBus);
             return bus != nullptr ? qs(bus->name) : QString{};

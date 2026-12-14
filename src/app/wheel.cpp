@@ -1,10 +1,11 @@
 #include "emerick/app/wheel.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace emerick::app {
 
-QPointF wheelScroll(QPointF pixelDelta, QPointF angleDelta, bool shift) {
+QPointF Wheel::scroll(QPointF pixelDelta, QPointF angleDelta, bool shift) {
     const auto axis = [](double pixels, double angle) { return pixels != 0 ? pixels : angle * kWheelPixelsPerAngle; };
     const QPointF delta{axis(pixelDelta.x(), angleDelta.x()), axis(pixelDelta.y(), angleDelta.y())};
     if (shift) {
@@ -13,14 +14,14 @@ QPointF wheelScroll(QPointF pixelDelta, QPointF angleDelta, bool shift) {
     return delta;
 }
 
-double wheelZoom(double angleDelta, bool inverted) {
+double Wheel::zoom(double angleDelta, bool inverted) {
     return std::exp((inverted ? -angleDelta : angleDelta) * kWheelZoomPerAngle);
 }
 
-QPointF Wheel::scroll(QPointF pixelDelta, QPointF angleDelta, bool shift) {
-    return wheelScroll(pixelDelta, angleDelta, shift);
-}
+int Wheel::sizeSteps(double pixels) { return static_cast<int>(std::lround(pixels * kWheelStepsPerPixel)); }
 
-double Wheel::zoom(double angleDelta, bool inverted) { return wheelZoom(angleDelta, inverted); }
+double Wheel::scrolled(double position, double delta, double content, double visible) {
+    return std::clamp(position - delta, 0.0, std::max(0.0, content - visible));
+}
 
 }  // namespace emerick::app

@@ -172,7 +172,7 @@ DockPanel {
             const shift = (event.modifiers & Qt.ShiftModifier) !== 0
             const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift)
             if (event.modifiers & Qt.AltModifier) {
-                roll.zoomKeys(Nav.keyHeight + Math.round(delta.y * Theme.wheelTrackHeight))
+                roll.zoomKeys(Nav.keyHeight + Wheel.sizeSteps(delta.y))
                 roll.zoomAround(Wheel.zoom(event.angleDelta.x, event.inverted), event.x)
             } else if (event.modifiers & Qt.ControlModifier) {
                 roll.zoomAround(Wheel.zoom(event.angleDelta.y, event.inverted), event.x)

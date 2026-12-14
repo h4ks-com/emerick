@@ -19,14 +19,18 @@ DockPanel {
         }
     }
 
+    function scrollBy(dx, dy) {
+        flick.contentX = Wheel.scrolled(flick.contentX, dx, flick.contentWidth, flick.width)
+        flick.contentY = Wheel.scrolled(flick.contentY, dy, flick.contentHeight, flick.height)
+    }
+
     // We use a MouseArea because a WheelHandler accepts one orientation and drops a tilt wheel's horizontal events.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: event => {
             const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, (event.modifiers & Qt.ShiftModifier) !== 0)
-            flick.contentX = Math.max(0, Math.min(flick.contentX - delta.x, flick.contentWidth - flick.width))
-            flick.contentY = Math.max(0, Math.min(flick.contentY - delta.y, flick.contentHeight - flick.height))
+            panel.scrollBy(delta.x, delta.y)
         }
     }
 

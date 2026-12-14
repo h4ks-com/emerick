@@ -139,8 +139,8 @@ Rectangle {
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 acceptedModifiers: Qt.NoModifier
-                onWheel: event => lists.contentY = Math.max(0, Math.min(lists.contentY - Wheel.scroll(event.pixelDelta, event.angleDelta, false).y,
-                                                                       lists.contentHeight - lists.height))
+                onWheel: event => lists.contentY = Wheel.scrolled(lists.contentY, Wheel.scroll(event.pixelDelta, event.angleDelta, false).y,
+                                                                lists.contentHeight, lists.height)
             }
 
             // A strip without audio keeps the sends' room, so its pan knob and fader line up with the other strips'.

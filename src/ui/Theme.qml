@@ -150,7 +150,6 @@ QtObject {
     readonly property real numberSettingStep: 0.1
     readonly property int numberSettingDecimals: 2
     readonly property int gainReadoutWidth: 64
-    readonly property real wheelTrackHeight: 0.1
     readonly property real followLead: 0.1
     readonly property real followEdge: 0.95
     readonly property int timelineTailBars: 16

@@ -197,7 +197,7 @@ Rectangle {
             const shift = (event.modifiers & Qt.ShiftModifier) !== 0
             const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift)
             if (event.modifiers & Qt.AltModifier) {
-                Nav.trackHeight = Nav.trackHeight + Math.round(delta.y * Theme.wheelTrackHeight)
+                Nav.trackHeight = Nav.trackHeight + Wheel.sizeSteps(delta.y)
                 area.zoomAround(Wheel.zoom(event.angleDelta.x, event.inverted), event.x)
             } else if (event.modifiers & Qt.ControlModifier) {
                 area.zoomAround(Wheel.zoom(event.angleDelta.y, event.inverted), event.x)

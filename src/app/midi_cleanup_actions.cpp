@@ -112,6 +112,7 @@ void registerMidiCleanupActions(Registry& registry, ProjectController& controlle
                      {.id = "legato", .title = "Legato", .params = {{"mode", "legato"}}},
                  };
              },
+         .pickedParams = {"mode"},
          .display = ResultDisplay::dialog});
     registry.addAction(
         {.id = "midi.findMishits",

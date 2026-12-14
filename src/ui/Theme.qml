@@ -94,6 +94,7 @@ QtObject {
     readonly property int transportButton: 36
     readonly property int displayHeight: 44
     readonly property int tooltipDelay: 500
+    readonly property int toastMilliseconds: 3000
     readonly property int tipWidth: 320
     readonly property int noticeDuration: 10000
     readonly property color displayInset: Qt.rgba(0, 0, 0, 0.35)

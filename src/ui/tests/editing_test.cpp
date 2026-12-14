@@ -360,6 +360,26 @@ TEST_CASE("the default input picker in Settings sets the default and its button 
     MainWindow::settle();
 }
 
+TEST_CASE("Set output for all tracks from the palette opens a device picker, applies the pick and shows a toast") {
+    MainWindow& main = MainWindow::instance();
+    const std::string vox = main.rig.run("track.addAudio").at("id");
+    const std::string bus = main.rig.run("track.addBus").at("id");
+    main.rig.run("track.setAudioOut", {{"track", vox}, {"device", "interface"}});
+
+    main.rig.registry.activate("track.setAllAudioOut");
+    REQUIRE(processUntil([&] { return main.item("picker.choice:search") != nullptr; }));
+    CHECK(trackOf(main, vox).audioOut.deviceId == "interface");
+    typeText(main, "motu");
+    CHECK(main.item("picker.choice")->property("matches").toList().size() == 1);
+    QTest::keyClick(main.window, Qt::Key_Return);
+
+    CHECK(processUntil([&] { return trackOf(main, vox).audioOut.deviceId == kMotuId; }));
+    CHECK(trackOf(main, bus).audioOut.deviceId == kMotuId);
+    QQuickItem* toast = main.item("toast.text");
+    CHECK(toast->property("text").toString() == "Output set to MOTU M2 on 2 tracks");
+    MainWindow::settle();
+}
+
 TEST_CASE("Cmd-clicking track headers selects both, and the inspector shows Mixed and sets every selected track") {
     MainWindow& main = MainWindow::instance();
     const std::string first = main.rig.run("track.addAudio").at("id");

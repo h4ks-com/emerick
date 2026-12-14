@@ -8,6 +8,7 @@ qt_add_qml_module(emerick_ui
     QML_FILES
         ActionMenu.qml
         ActionMenuItem.qml
+        ActionPicker.qml
         ActionShortcuts.qml
         AnalysisReading.qml
         AudioRoutePicker.qml
@@ -75,6 +76,7 @@ qt_add_qml_module(emerick_ui
         SpectrogramWindow.qml
         TakeRegion.qml
         Theme.qml
+        Toast.qml
         ToggleSweep.qml
         TrackAnalysisRow.qml
         TrackHeader.qml

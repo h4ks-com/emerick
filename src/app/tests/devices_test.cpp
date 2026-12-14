@@ -1,5 +1,6 @@
 #include <QSettings>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <string>
 #include <vector>
 
@@ -291,12 +292,22 @@ TEST_CASE("setting the input of all audio tracks is one undo step that skips oth
     }
 }
 
-TEST_CASE("setting the output of all audio tracks without params applies the default output") {
+TEST_CASE("setting the output of all tracks needs a device, and moves audio tracks and buses to it") {
     ProjectRig rig;
     const std::string vox = rig.run("track.addAudio").at("id");
+    const std::string bus = rig.run("track.addBus").at("id");
+    const std::string keys = rig.run("track.addMidi").at("id");
     rig.registry.setSetting("audio.defaultOutput", {{"device", kMotuId}, {"channels", {3, 4}}});
 
-    rig.run("track.setAllAudioOut");
+    CHECK_THROWS_WITH(rig.run("track.setAllAudioOut"), Catch::Matchers::ContainsSubstring(kMotuId));
+    CHECK(route(rig, vox, &model::Track::audioOut).at("device") == "interface");
 
-    CHECK(route(rig, vox, &model::Track::audioOut) == Json{{"device", kMotuId}, {"channels", {3, 4}}});
+    const Json result = rig.run("track.setAllAudioOut", {{"device", kMotuId}});
+
+    CHECK(result.at("tracks") == Json{vox, bus});
+    CHECK(result.at("message") == "Output set to MOTU M2 on 2 tracks");
+    for (const std::string& id : {vox, bus}) {
+        CHECK(route(rig, id, &model::Track::audioOut).at("device") == kMotuId);
+    }
+    CHECK(route(rig, keys, &model::Track::audioOut).at("device") == "");
 }

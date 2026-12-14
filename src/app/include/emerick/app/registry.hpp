@@ -128,6 +128,9 @@ struct Action {
     // A UI activation asks this question first and runs the action with confirm: true.
     std::string confirm = {};
     std::function<std::vector<MenuChoice>()> submenu = {};
+    // The choices a UI activation without params offers in a picker, each an {id, name, params} entry whose params run
+    // the action. A run without the params those entries set is an error that lists the entries.
+    std::function<Json()> picker = {};
     // The id of the submenu choice the target of these params has now, which its menu marks.
     std::function<std::string(const Json& params)> current = {};
     // A command that turns something on or off, which its menu marks while it is on.
@@ -140,6 +143,8 @@ struct Action {
     bool windowOnly = false;
     // A UI run tells the user the outcome: the result's message, or the error text when it fails.
     bool notifies = false;
+    // A UI run briefly shows the result's message, which suits an action whose outcome needs no dialog.
+    bool toasts = false;
     // String params, such as a password, that the action log and every error show masked.
     std::vector<std::string> secretParams = {};
 };
@@ -442,6 +447,8 @@ signals:
     void menusChanged();
     void fileDialogRequested(const QVariantMap& request);
     void confirmRequested(const QVariantMap& request);
+    void pickerRequested(const QVariantMap& request);
+    void toastRaised(const QString& text) const;
     // issues are the result's issues, which the notice lists so a click can go to each one.
     void noticeRaised(const QString& title, const QString& text, const QVariantList& issues) const;
     void gesturingChanged();

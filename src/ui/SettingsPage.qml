@@ -217,6 +217,7 @@ Rectangle {
                     ChromeButton {
                         objectName: routeRow.modelData.action
                         visible: objectName !== ""
+                        params: Registry.settings[routeRow.modelData.id]
                     }
                 }
             }

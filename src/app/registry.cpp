@@ -813,6 +813,10 @@ void Registry::activate(const QString& id, const QVariantMap& params) {
                                   {"params", params}});
         return;
     }
+    if (found != nullptr && found->picker && params.isEmpty()) {
+        emit pickerRequested({{"id", id}, {"title", qs(found->title)}, {"entries", toVariant(found->picker())}});
+        return;
+    }
     if (found != nullptr && !found->confirm.empty() && params.isEmpty()) {
         emit confirmRequested({{"id", id}, {"title", qs(found->title)}, {"text", qs(found->confirm)}});
         return;
@@ -846,6 +850,9 @@ std::optional<Json> Registry::runFromUi(const std::string& id, const Json& param
     try {
         Json result = run(id, params, ActionSource::Ui);
         const auto issues = result.find("issues");
+        if (found != nullptr && found->toasts && result.contains("message")) {
+            emit toastRaised(qs(result.at("message").get<std::string>()));
+        }
         notify(qs(result.value("message", std::string{})),
                issues != result.end() && issues->is_array() ? toVariant(*issues).toList() : QVariantList{});
         return result;

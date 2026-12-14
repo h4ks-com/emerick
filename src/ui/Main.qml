@@ -112,6 +112,12 @@ ApplicationWindow {
             confirmDialog.text = request.text
             confirmDialog.open()
         }
+        function onPickerRequested(request) {
+            actionPicker.ask(request)
+        }
+        function onToastRaised(text) {
+            toast.show(text)
+        }
     }
 
     ActionShortcuts {}
@@ -386,6 +392,12 @@ ApplicationWindow {
     }
 
     CommandPalette {}
+    ActionPicker {
+        id: actionPicker
+    }
+    Toast {
+        id: toast
+    }
 
     HealthPanel {}
 

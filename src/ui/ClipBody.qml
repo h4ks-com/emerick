@@ -155,7 +155,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 objectName: "clip.name:" + content.clipItem.clipId
                 visible: !rename.visible
-                text: content.clipItem.clip.name || content.clipItem.trackName + "   Take " + content.clipItem.clip.take
+                text: content.clipItem.clip.title || content.clipItem.trackName
                 color: Theme.ink
                 font.pixelSize: Theme.textSmall
                 font.weight: Font.Medium

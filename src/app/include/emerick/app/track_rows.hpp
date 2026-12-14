@@ -35,7 +35,8 @@ struct TakeEntry {
     bool active = false;
 };
 std::vector<TakeEntry> takeEntries(const model::Track& track, const model::TakeGroupId& group);
-QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& context);
+// The entry's title is the take title for a take of a group and the clip's own name, often empty, for any other clip.
+QVariantMap clipEntry(const model::Track& track, const model::Clip& clip, const RowContext& context);
 QVariantList clipList(const model::Track& track, const RowContext& context);
 QVariantList laneList(const model::Track& track);
 QVariantList paramList(std::span<const AutomationParam> params);

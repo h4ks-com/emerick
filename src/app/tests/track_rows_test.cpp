@@ -17,9 +17,9 @@ const app::RowContext kContext{.tempo = {}, .sampleRate = kRate, .folder = "/son
 TEST_CASE("a MIDI clip row lists its notes, times and loop") {
     model::MidiClip clip{.start = kBar, .length = kBar, .name = "Riff"};
     clip.notes.push_back(model::Note{.pitch = 64, .velocity = 90, .start = 240, .length = 480});
-    const QVariantMap entry = app::clipEntry(clip, 3, kContext);
+    const QVariantMap entry = app::clipEntry(model::Track{}, clip, kContext);
     CHECK(entry["type"] == "midi");
-    CHECK(entry["take"] == 3);
+    CHECK(entry["title"] == "Riff");
     CHECK(entry["name"] == "Riff");
     CHECK(entry["startText"] == "2.1.0");
     CHECK(entry["lengthText"] == "1.0.0");
@@ -33,14 +33,25 @@ TEST_CASE("a MIDI clip row lists its notes, times and loop") {
 
 TEST_CASE("an audio clip row counts its frames at the context's rate and finds its file from the bundle") {
     const model::AudioClip clip{.start = 0, .length = kBar, .file = "audio/take.wav", .fadeIn = 120};
-    const QVariantMap entry = app::clipEntry(clip, 1, kContext);
+    const QVariantMap entry = app::clipEntry(model::Track{}, clip, kContext);
     CHECK(entry["type"] == "audio");
     CHECK(entry["frames"] == static_cast<qint64>(2 * kRate));
     CHECK(entry["file"] == "/songs/Demo.erk/audio/take.wav");
     CHECK(entry["fadeIn"] == 120);
     CHECK(entry["fadeInShape"] == "linear");
     const model::AudioClip outside{.start = 0, .length = kBar, .file = "/samples/kick.wav"};
-    CHECK(app::clipEntry(outside, 1, kContext)["file"] == "/samples/kick.wav");
+    CHECK(app::clipEntry(model::Track{}, outside, kContext)["file"] == "/samples/kick.wav");
+}
+
+TEST_CASE("a clip row titles a take of a group with its take title and any other clip with its own name") {
+    model::Track track;
+    track.clips.emplace_back(model::MidiClip{.length = kBar});
+    model::MidiClip take{.length = kBar};
+    take.takeGroup = model::TakeGroupId{"group"};
+    track.clips.emplace_back(take);
+
+    CHECK(app::clipEntry(track, track.clips.at(0), kContext)["title"] == "");
+    CHECK(app::clipEntry(track, track.clips.at(1), kContext)["title"] == "Take 2");
 }
 
 TEST_CASE("a track's params list its gain, pan, mute, sends and built-in insert params with their ranges") {

@@ -85,12 +85,14 @@ QVariantList warpMarkerList(const model::AudioClip& clip) {
            std::ranges::to<QVariantList>();
 }
 
-QVariantMap clipEntry(const model::Clip& clip, int take, const RowContext& context) {
+QVariantMap clipEntry(const model::Track& track, const model::Clip& clip, const RowContext& context) {
     const core::TempoMap& tempo = context.tempo;
     const core::Ticks start = model::clipStart(clip);
     const core::Ticks end = model::clipEnd(clip);
+    const std::string title =
+        model::clipTakeGroup(clip).empty() ? model::clipName(clip) : model::takeTitle(track, clip);
     QVariantMap entry{{"id", qs(model::clipId(clip).value)},
-                      {"take", take},
+                      {"title", qs(title)},
                       {"muted", model::clipMuted(clip)},
                       {"name", qs(model::clipName(clip))},
                       {"start", QVariant::fromValue(start)},
@@ -150,9 +152,8 @@ QVariantMap takeEntry(const model::Track& track, const model::Clip& clip) {
 
 QVariantList clipList(const model::Track& track, const RowContext& context) {
     QVariantList clips;
-    int take = 0;
     for (const model::Clip& clip : track.clips) {
-        QVariantMap entry = clipEntry(clip, ++take, context);
+        QVariantMap entry = clipEntry(track, clip, context);
         if (!model::clipTakeGroup(clip).empty()) {
             entry.insert(takeEntry(track, clip));
         }

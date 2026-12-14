@@ -142,6 +142,35 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     MainWindow::settle();
 }
 
+TEST_CASE("only a take of a group shows a take title, and the inspector names a kept take as its clip does") {
+    MainWindow& main = MainWindow::instance();
+    const std::string lead = main.rig.run("track.addMidi", {{"name", "Lead"}}).at("id");
+    const std::string plain = main.rig.run("midi.addClip", {{"track", lead}, {"at", 7680}, {"length", 1920}}).at("id");
+    const model::TakeGroupId group{"kept-group"};
+    std::vector<model::ClipId> clips;
+    main.rig.controller->project().editTrack(model::TrackId{lead}, "add takes", [&](model::Track& track) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = 1920;
+            clip.muted = muted;
+            clip.takeGroup = group;
+            clips.push_back(clip.id);
+            track.clips.emplace_back(std::move(clip));
+        }
+    });
+    MainWindow::settle();
+    CHECK(main.item("clip.name:" + qid(plain))->property("text").toString() == "Lead");
+    CHECK(main.item("clip.name:" + qid(clips[1].value))->property("text").toString() == "Take 3");
+
+    main.rig.run("selection.set", {{"clips", {clips[1].value}}});
+    main.rig.run("take.keep", {{"group", group.value}, {"take", clips[1].value}});
+    MainWindow::settle();
+    CHECK(main.item("clip.name:" + qid(clips[1].value))->property("text").toString() == "Take 3");
+    CHECK(main.item("inspector.clipTitle")->property("text").toString() == "Lead   Take 3");
+    main.rig.run("selection.clear");
+    MainWindow::settle();
+}
+
 TEST_CASE("the playing take draws under the recording preview and under every clip of a drag") {
     MainWindow& main = MainWindow::instance();
     const std::string keys = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");

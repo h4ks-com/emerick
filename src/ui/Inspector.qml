@@ -438,7 +438,8 @@ Rectangle {
                     rowSpacing: Theme.space1
 
                     Label {
-                        text: panel.severalClips ? Nav.selectedClips.length + " clips" : panel.clip ? panel.name + "   Take " + panel.clip.take : ""
+                        objectName: "inspector.clipTitle"
+                        text: panel.severalClips ? Nav.selectedClips.length + " clips" : panel.clip ? [panel.name, panel.clip.title].filter(Boolean).join("   ") : ""
                         color: Theme.ink
                         font.pixelSize: Theme.textBody
                         font.weight: Font.Medium

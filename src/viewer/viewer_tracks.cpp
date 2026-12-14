@@ -330,9 +330,7 @@ QVariantMap ViewerTracks::clip(const QString& id) const {
     if (!found) {
         return {};
     }
-    const auto& clips = found->track->clips;
-    const auto take = std::ranges::find(clips, found->clip, [](const model::Clip& clip) { return &clip; });
-    QVariantMap entry = app::clipEntry(*found->clip, static_cast<int>(take - clips.begin()) + 1, rowContext(document));
+    QVariantMap entry = app::clipEntry(*found->track, *found->clip, rowContext(document));
     entry.insert({{"trackId", app::qs(found->track->id.value)},
                   {"trackName", app::qs(found->track->name)},
                   {"colorIndex", found->track->color},

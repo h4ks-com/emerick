@@ -251,29 +251,29 @@ ColumnLayout {
                 onObjectAdded: (index, object) => picker.insertItem(index, object)
                 onObjectRemoved: (index, object) => picker.removeItem(object)
             }
-            Instantiator {
-                model: list.plugins ? 1 : 0
-                delegate: GlassMenu {
-                    id: plugins
-                    objectName: "insert.addPlugin:" + list.trackId
-                    title: "Plugins"
-                    enabled: pluginChoices.count > 0
-                    Instantiator {
-                        id: pluginChoices
-                        model: Registry.actionInfo("insert.addPlugin").choices ?? []
-                        delegate: ActionMenuItem {
-                            required property var modelData
-                            objectName: "insert.addPlugin:" + list.trackId + ":" + modelData.id
-                            actionId: "insert.addPlugin"
-                            title: modelData.title
-                            params: list.addParams(modelData.params)
-                        }
-                        onObjectAdded: (index, object) => plugins.insertItem(index, object)
-                        onObjectRemoved: (index, object) => plugins.removeItem(object)
+            GlassMenu {
+                id: plugins
+                objectName: "insert.addPlugin:" + list.trackId
+                title: "Plugins"
+                enabled: pluginChoices.count > 0
+                Instantiator {
+                    id: pluginChoices
+                    model: Registry.actionInfo("insert.addPlugin").choices ?? []
+                    delegate: ActionMenuItem {
+                        required property var modelData
+                        objectName: "insert.addPlugin:" + list.trackId + ":" + modelData.id
+                        actionId: "insert.addPlugin"
+                        title: modelData.title
+                        params: list.addParams(modelData.params)
                     }
+                    onObjectAdded: (index, object) => plugins.insertItem(index, object)
+                    onObjectRemoved: (index, object) => plugins.removeItem(object)
                 }
-                onObjectAdded: (index, object) => picker.addMenu(object)
-                onObjectRemoved: (index, object) => picker.removeMenu(object)
+            }
+            onAboutToShow: {
+                const item = itemAt(Array.from({length: count}, (_, at) => menuAt(at)).indexOf(plugins))
+                item.visible = list.plugins
+                item.height = list.plugins ? item.implicitHeight : 0
             }
         }
     }

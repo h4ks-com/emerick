@@ -1,5 +1,4 @@
 #include <QTest>
-#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -239,7 +238,7 @@ TEST_CASE("the master strip adds a built-in effect from its empty slot, opens it
     auto* picker = slot->property("menu").value<QObject*>();
     REQUIRE(picker != nullptr);
     REQUIRE(processUntil([&] { return picker->property("opened").toBool(); }));
-    CHECK_FALSE(std::ranges::contains(itemTitles(picker), QString{"Plugins"}));
+    CHECK_FALSE(menuItem(picker, "Plugins")->property("visible").toBool());
     QMetaObject::invokeMethod(menuItem(picker, "Limiter")->property("action").value<QObject*>(), "trigger");
     REQUIRE(processUntil([&] { return !picker->property("visible").toBool(); }));
     const auto& inserts = main.rig.controller->project().document().master.inserts;

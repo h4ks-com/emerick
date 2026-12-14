@@ -151,6 +151,7 @@ private:
     std::deque<Frames> cuts_;
     bool startPending_ = false;
     HeldMidi held_;
+    bool controllersInTake_ = true;
 
     std::uint64_t takes_ = 0;
     Frames peakFrames_ = 0;

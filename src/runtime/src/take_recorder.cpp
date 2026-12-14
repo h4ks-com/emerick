@@ -157,6 +157,7 @@ void TakeRecorder::poll() {
                 cuts_.clear();
                 startPending_ = false;
                 held_.clear();
+                controllersInTake_ = true;
                 start(body.startTick);
                 writeZeros(std::max<Frames>(-shift_, 0));
                 break;
@@ -188,6 +189,12 @@ void TakeRecorder::poll() {
                 bytes_.resize(header.size);
                 readInto(ring_, std::span(bytes_));
                 advanceMidiPass(body.pass);
+                if (!controllersInTake_) {
+                    controllersInTake_ = true;
+                    for (const MidiMessage3& message : held_.controllerRestores()) {
+                        addMidi(cycleStart_, message);
+                    }
+                }
                 held_.observe(bytes_);
                 addMidi(body.tick, bytes_);
                 break;
@@ -229,11 +236,17 @@ void TakeRecorder::addMidi(Ticks tick, std::span<const std::uint8_t> bytes) {
     }
 }
 
-// A cycle end stops what the take holds, and the next take starts it again.
+// A cycle end stops what the take holds, and the next take starts it again. A pass that plays nothing keeps only the
+// notes still sounding, so a parked controller makes no take of its own.
 void TakeRecorder::advanceMidiPass(std::uint32_t to) {
     while (pass_ < to) {
-        for (const MidiMessage3& message : held_.releases()) {
+        for (const MidiMessage3& message : held_.noteReleases()) {
             addMidi(cycleEnd_, message);
+        }
+        if (controllersInTake_) {
+            for (const MidiMessage3& message : held_.controllerReleases()) {
+                addMidi(cycleEnd_, message);
+            }
         }
         if (take_) {
             take_->endTick = cycleEnd_;
@@ -241,7 +254,8 @@ void TakeRecorder::advanceMidiPass(std::uint32_t to) {
         finish();
         ++pass_;
         start(cycleStart_);
-        for (const MidiMessage3& message : held_.restores()) {
+        controllersInTake_ = false;
+        for (const MidiMessage3& message : held_.noteRestores()) {
             addMidi(cycleStart_, message);
         }
     }

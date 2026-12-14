@@ -21,7 +21,8 @@ constexpr std::size_t noteChannel(std::size_t index) { return index / kMidiNotes
 constexpr std::uint8_t notePitch(std::size_t index) { return static_cast<std::uint8_t>(index % kMidiNotes); }
 
 // What a MIDI take holds down at a point: the notes still on, the sustain pedal, the modulation wheel and the pitch
-// bend of each channel. A take that a cycle end cuts ends all of it there and the next take starts it again.
+// bend of each channel. A take that a cycle end cuts ends all of it there and the next take starts it again, the
+// controllers only once the take plays something.
 class HeldMidi {
 public:
     void observe(std::span<const std::uint8_t> bytes) {
@@ -50,7 +51,7 @@ public:
         bend_.fill(kBendCenter);
     }
 
-    [[nodiscard]] std::vector<MidiMessage3> releases() const {
+    [[nodiscard]] std::vector<MidiMessage3> noteReleases() const {
         std::vector<MidiMessage3> messages;
         for (std::size_t index = 0; index < notes_.size(); ++index) {
             if (notes_[index] > 0) {
@@ -58,6 +59,11 @@ public:
                     {static_cast<std::uint8_t>(core::midi::kNoteOff | noteChannel(index)), notePitch(index), 0});
             }
         }
+        return messages;
+    }
+
+    [[nodiscard]] std::vector<MidiMessage3> controllerReleases() const {
+        std::vector<MidiMessage3> messages;
         for (std::size_t channel = 0; channel < kMidiChannels; ++channel) {
             if (sustain_[channel] > 0) {
                 messages.push_back(control(channel, core::midi::kSustainCc, 0));
@@ -72,7 +78,18 @@ public:
         return messages;
     }
 
-    [[nodiscard]] std::vector<MidiMessage3> restores() const {
+    [[nodiscard]] std::vector<MidiMessage3> noteRestores() const {
+        std::vector<MidiMessage3> messages;
+        for (std::size_t index = 0; index < notes_.size(); ++index) {
+            if (notes_[index] > 0) {
+                messages.push_back({static_cast<std::uint8_t>(core::midi::kNoteOn | noteChannel(index)),
+                                    notePitch(index), notes_[index]});
+            }
+        }
+        return messages;
+    }
+
+    [[nodiscard]] std::vector<MidiMessage3> controllerRestores() const {
         std::vector<MidiMessage3> messages;
         for (std::size_t channel = 0; channel < kMidiChannels; ++channel) {
             if (sustain_[channel] > 0) {
@@ -83,12 +100,6 @@ public:
             }
             if (bend_[channel] != kBendCenter) {
                 messages.push_back(bend(channel, bend_[channel]));
-            }
-        }
-        for (std::size_t index = 0; index < notes_.size(); ++index) {
-            if (notes_[index] > 0) {
-                messages.push_back({static_cast<std::uint8_t>(core::midi::kNoteOn | noteChannel(index)),
-                                    notePitch(index), notes_[index]});
             }
         }
         return messages;

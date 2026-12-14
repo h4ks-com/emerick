@@ -333,14 +333,16 @@ TEST_CASE("a held sustain pedal and pitch bend stop at the cycle end and start a
     const Frames start = rig.audio.processedFrames();
     injectAt(rig, start, 1000, {0xB0, 64, 127});
     injectAt(rig, start, 2000, {0xE0, 0, 96});
-    rig.audio.process(kPass + 1000 - (rig.audio.processedFrames() - start));
+    injectAt(rig, start, kPass + 1500, {0x90, 60, 100});
+    rig.audio.process(kBlock * 2);
 
     const std::vector<RecordedTake> takes = stopAndCollect(rig, 2);
 
     REQUIRE(takes.size() == 2);
     CHECK(takes[0].midiEvents.back() == event(960, {0xE0, 0, 64}));
     CHECK(takes[0].midiEvents[takes[0].midiEvents.size() - 2] == event(960, {0xB0, 64, 0}));
-    CHECK(takes[1].midiEvents == std::vector{event(0, {0xB0, 64, 127}), event(0, {0xE0, 0, 96})});
+    CHECK(takes[1].midiEvents ==
+          std::vector{event(0, {0xB0, 64, 127}), event(0, {0xE0, 0, 96}), event(60, {0x90, 60, 100})});
 }
 
 TEST_CASE("a wrap before the latency frames are used up still cuts the pass at its length") {
@@ -362,4 +364,22 @@ TEST_CASE("a wrap before the latency frames are used up still cuts the pass at i
     }
     const std::vector<float> second = readWav(takes[1].audioFile);
     CHECK(second.front() == readWav(takes[0].audioFile).back() + 1.0F);
+}
+
+TEST_CASE("a controller left parked at a wrap makes no take of its own in a pass that plays nothing") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(keysTrack(), folder.path));
+    startRecordingAtCycle(rig);
+    const Frames start = rig.audio.processedFrames();
+    injectAt(rig, start, 1000, {0x90, 60, 100});
+    injectAt(rig, start, 2000, {0x80, 60, 0});
+    injectAt(rig, start, 3000, {0xB0, 1, 50});
+    rig.audio.process(kPass + 2000 - (rig.audio.processedFrames() - start));
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 1);
+
+    REQUIRE(takes.size() == 1);
+    CHECK(takes[0].pass == 0);
+    CHECK(takes[0].midiEvents.back() == event(960, {0xB0, 1, 0}));
 }

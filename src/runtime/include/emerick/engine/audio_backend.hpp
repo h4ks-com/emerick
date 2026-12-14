@@ -127,6 +127,8 @@ public:
     // Returns the frames of every output channel, in stream order, kept since the open or the last take, and forgets
     // them, so a long render holds one chunk at a time.
     std::vector<std::vector<float>> takeOutputs();
+    // Changes what devices() reports for a device without any notification, the way a headset switching modes does.
+    void setOutputChannels(std::string_view deviceId, int channels);
     [[nodiscard]] Frames processedFrames() const { return processed_; }
     [[nodiscard]] bool isOpen() const { return static_cast<bool>(callback_); }
     [[nodiscard]] const StreamRequest& lastRequest() const { return request_; }

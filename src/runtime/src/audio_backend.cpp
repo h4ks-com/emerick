@@ -79,6 +79,14 @@ OfflineBackend::OfflineBackend(std::vector<AudioDeviceInfo> devices, std::int64_
 
 std::vector<AudioDeviceInfo> OfflineBackend::devices() { return devices_; }
 
+void OfflineBackend::setOutputChannels(std::string_view deviceId, int channels) {
+    for (AudioDeviceInfo& device : devices_) {
+        if (device.id == deviceId) {
+            device.outputChannels = channels;
+        }
+    }
+}
+
 StreamLayout OfflineBackend::open(const StreamRequest& request, AudioCallback callback) {
     layout_ = concatenateDevices(devices_, request);
     request_ = request;

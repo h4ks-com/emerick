@@ -99,6 +99,16 @@ TEST_CASE("a device change reported on another thread lists the devices again on
     CHECK(changes == 1);
 }
 
+TEST_CASE("a route to channels a device gained since the last listing lists the devices again and succeeds") {
+    ProjectRig rig;
+    const std::string vox = rig.run("track.addAudio").at("id");
+    rig.audio->setOutputChannels("interface", 1);
+    rig.run("devices.refresh");
+    rig.audio->setOutputChannels("interface", 2);
+    rig.run("track.setAudioOut", {{"track", vox}, {"device", "interface"}, {"channels", {1, 2}}});
+    CHECK(route(rig, vox, &model::Track::audioOut).at("channels") == Json::array({1, 2}));
+}
+
 TEST_CASE("a route to a device that cannot run at the engine's rate fails with the rate to set") {
     ProjectRig rig;
     const std::string vox = rig.run("track.addAudio").at("id");

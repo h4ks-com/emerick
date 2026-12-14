@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -37,15 +38,31 @@ model::AudioRoute mergeAudioRoute(ProjectController& controller, model::AudioRou
     if (route.deviceId.empty()) {
         return {};
     }
-    const auto& devices = controller.engine().audioDevices();
-    const auto device = std::ranges::find(devices, route.deviceId, &engine::AudioDeviceInfo::id);
-    if (device == devices.end()) {
+    const auto lookup = [&]() -> std::optional<engine::AudioDeviceInfo> {
+        const auto& devices = controller.engine().audioDevices();
+        const auto found = std::ranges::find(devices, route.deviceId, &engine::AudioDeviceInfo::id);
+        return found == devices.end() ? std::nullopt : std::optional{*found};
+    };
+    const auto channelCount = [direction](const engine::AudioDeviceInfo& device) {
+        return direction == Direction::input ? device.inputChannels : device.outputChannels;
+    };
+    const auto fits = [&](const std::optional<engine::AudioDeviceInfo>& device) {
+        return device &&
+               std::ranges::all_of(route.channels, [&](int c) { return c >= 1 && c <= channelCount(*device); });
+    };
+    auto device = lookup();
+    // A device that changed mode (a headset going back to stereo) is only known after listing the devices again.
+    if (!fits(device)) {
+        controller.refreshDevices();
+        device = lookup();
+    }
+    if (!device) {
         throw AppError("no audio device " + route.deviceId + ", run devices.list for device ids");
     }
     if (const auto problem = engine::unsupportedRate(*device, controller.sampleRate())) {
         throw AppError(*problem);
     }
-    const int count = direction == Direction::input ? device->inputChannels : device->outputChannels;
+    const int count = channelCount(*device);
     if (newDevice && count > 0) {
         route.channels = defaultChannels(count, direction);
     }

@@ -141,3 +141,39 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     main.rig.run("project.undo");
     MainWindow::settle();
 }
+
+TEST_CASE("the playing take draws under the recording preview and under every clip of a drag") {
+    MainWindow& main = MainWindow::instance();
+    const std::string keys = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");
+    model::ClipId playing;
+    main.rig.controller->project().editTrack(model::TrackId{keys}, "add takes", [&](model::Track& track) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = 3840;
+            clip.muted = muted;
+            clip.takeGroup = model::TakeGroupId{"group"};
+            playing = clip.id;
+            track.clips.emplace_back(std::move(clip));
+        }
+    });
+    const std::string lead = main.rig.run("midi.addClip", {{"track", keys}, {"at", 7680}, {"length", 1920}}).at("id");
+    const std::string follower =
+        main.rig.run("midi.addClip", {{"track", keys}, {"at", 1920}, {"length", 1920}}).at("id");
+    main.rig.run("selection.set", {{"clips", {lead, follower}}});
+    MainWindow::settle();
+    const double playingZ = main.item("clip:" + qid(playing.value))->z();
+    CHECK(findHidden(main.window->contentItem(), "takePreview:" + qid(keys))->z() > playingZ);
+
+    QQuickItem* move = main.item("clip.move:" + qid(lead));
+    const QPointF press = move->mapToScene({move->width() / 2, move->height() / 2});
+    main.send(QEvent::MouseButtonPress, press, Qt::LeftButton, Qt::NoModifier);
+    for (int step = 1; step <= 5; ++step) {
+        main.send(QEvent::MouseMove, press + QPointF{4.0 * step, 0}, Qt::LeftButton, Qt::NoModifier);
+    }
+    CHECK(main.item("clip:" + qid(follower))->z() > playingZ);
+    main.send(QEvent::MouseButtonRelease, press + QPointF{20, 0}, Qt::NoButton, Qt::NoModifier);
+    MainWindow::settle();
+    CHECK(main.item("clip:" + qid(follower))->z() <= playingZ);
+    main.rig.run("selection.clear");
+    MainWindow::settle();
+}

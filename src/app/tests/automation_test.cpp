@@ -95,6 +95,17 @@ TEST_CASE("points add, move, change curve and delete, each as one undo step, and
     CHECK(laneOf(rig, vox, "pan") == nullptr);
 }
 
+TEST_CASE("adding a point at a tick that has one replaces its value") {
+    ProjectRig rig;
+    const std::string vox = rig.run("track.addAudio").at("id");
+    const std::string first =
+        rig.run("automation.addPoint", {{"track", vox}, {"tick", 960}, {"value", -6.0}}).at("point");
+    const Json again = rig.run("automation.addPoint", {{"track", vox}, {"tick", 960}, {"value", -3.0}});
+    CHECK(again.at("point") == first);
+    REQUIRE(laneOf(rig, vox, "gain")->points.size() == 1);
+    CHECK(laneOf(rig, vox, "gain")->points.at(0).value == Approx(-3.0));
+}
+
 TEST_CASE("automation refuses values out of range, unknown parameters and tracks that play no audio") {
     ProjectRig rig;
     const std::string vox = rig.run("track.addAudio").at("id");

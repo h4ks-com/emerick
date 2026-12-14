@@ -282,12 +282,19 @@ void registerLaneActions(Registry& registry, ProjectController& controller, Nav&
              const LaneRef lane = targetLane(registry, controller, nav, params);
              const core::Ticks tick = positionParam(params, "tick", controller.project().document().tempo);
              const double value = checkedValue(lane.param, param<double>(params, "value"));
-             const model::AutomationPoint point{.id = model::AutomationPointId::make(),
-                                                .tick = tick,
-                                                .value = value,
-                                                .curve = curveParam(params).value_or(core::AutomationCurve::linear)};
+             model::AutomationPoint point{.id = model::AutomationPointId::make(),
+                                          .tick = tick,
+                                          .value = value,
+                                          .curve = curveParam(params).value_or(core::AutomationCurve::linear)};
              editTrack(controller, lane.track, "add automation point", [&](model::Track& edited) {
                  model::AutomationLane& edit = laneOf(edited, lane.param.id);
+                 const auto same = std::ranges::find(edit.points, tick, &model::AutomationPoint::tick);
+                 if (same != edit.points.end()) {
+                     same->value = point.value;
+                     same->curve = point.curve;
+                     point.id = same->id;
+                     return;
+                 }
                  edit.points.push_back(point);
                  model::sortPoints(edit);
              });

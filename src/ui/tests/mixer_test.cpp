@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 
+#include "emerick/app/track_rows.hpp"
 #include "main_window.hpp"
 
 using namespace emerick;
@@ -186,8 +187,15 @@ TEST_CASE("dragging a mixer strip's edge resizes only that strip, within its lim
 
 TEST_CASE("the mixer opens showing whole strips whose faders line up, with the master strip after every bus") {
     MainWindow& main = MainWindow::instance();
+    while (!main.rig.controller->project().document().tracks.empty()) {
+        main.rig.run("track.remove", {{"track", main.rig.controller->project().document().tracks.front().id.value}});
+    }
     const std::string plain = main.rig.run("track.addAudio").at("id");
     const std::string busy = main.rig.run("track.addAudio").at("id");
+    const std::string drummer = main.rig.run("track.addMidi", {{"name", "Drummer"}}).at("id");
+    main.rig.controller->project().editTrack(model::TrackId{drummer}, "load drummer", [](model::Track& track) {
+        track.instrument = model::PluginSlot{.pluginId = kDrummerPluginId, .name = "Drummer"};
+    });
     std::string lastBus;
     for (const char* bus : {"Room", "Echo"}) {
         lastBus = main.rig.run("track.addBus", {{"name", bus}}).at("id");
@@ -214,6 +222,10 @@ TEST_CASE("the mixer opens showing whole strips whose faders line up, with the m
     CHECK(sceneY(plainFader) == Catch::Approx(sceneY(busyFader)));
     CHECK(plainFader->height() == Catch::Approx(busyFader->height()));
     CHECK(plainFader->height() >= 64);
+    CHECK(inMixer(main, "mixer.instrument:" + qid(drummer))->isVisible());
+    QQuickItem* drummerFader = inMixer(main, "track.setGain:" + qid(drummer));
+    CHECK(sceneY(drummerFader) == Catch::Approx(sceneY(plainFader)));
+    CHECK(drummerFader->height() == Catch::Approx(plainFader->height()));
 
     QQuickItem* master = inMixer(main, "mixer.master");
     for (const std::string& track : {plain, busy, lastBus}) {
@@ -223,6 +235,12 @@ TEST_CASE("the mixer opens showing whole strips whose faders line up, with the m
     QQuickItem* masterFader = inMixer(main, "track.setGain:master");
     CHECK(sceneY(masterFader) == Catch::Approx(sceneY(plainFader)));
     CHECK(masterFader->height() == Catch::Approx(plainFader->height()));
+
+    main.rig.run("track.remove", {{"track", busy}});
+    MainWindow::settle();
+    main.window->grabWindow();
+    CHECK(sceneY(drummerFader) == Catch::Approx(sceneY(plainFader)));
+    CHECK(drummerFader->height() == Catch::Approx(plainFader->height()));
 
     main.rig.nav.setMixerOpen(false);
     MainWindow::settle();

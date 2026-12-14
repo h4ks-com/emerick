@@ -103,29 +103,6 @@ Rectangle {
             }
         }
 
-        Label {
-            objectName: "mixer.instrument:" + strip.trackId
-            visible: strip.instrument.name !== undefined
-            text: strip.instrument.sound ? strip.instrument.sound : strip.instrument.name ?? ""
-            color: Theme.ink
-            font.pixelSize: Theme.textSmall
-            elide: Text.ElideRight
-            horizontalAlignment: Text.AlignHCenter
-            padding: Theme.space1
-            Layout.fillWidth: true
-            ToolTip.text: (strip.instrument.name ?? "") + " (" + (strip.instrument.format ?? "") + ")"
-                          + (strip.instrument.sound ? "\n" + strip.instrument.sound : "")
-            ToolTip.visible: instrumentHover.hovered
-            ToolTip.delay: Theme.tooltipDelay
-            HoverHandler {
-                id: instrumentHover
-            }
-            background: Rectangle {
-                radius: Theme.radiusClip
-                color: Theme.lift
-            }
-        }
-
         Flickable {
             id: lists
             clip: true
@@ -145,21 +122,46 @@ Rectangle {
                                                                 lists.contentHeight, lists.height)
             }
 
-            // A strip without audio keeps the sends' room, so its pan knob and fader line up with the other strips'.
+            // The instrument and the hidden lists of a strip without audio count in the room every strip keeps, so the
+            // pan knobs and faders line up.
             ColumnLayout {
                 id: listColumn
                 width: lists.width
                 spacing: Theme.space1
-                opacity: strip.playsAudio ? 1 : 0
-                enabled: strip.playsAudio
 
+                Label {
+                    objectName: "mixer.instrument:" + strip.trackId
+                    visible: strip.instrument.name !== undefined
+                    text: strip.instrument.sound ? strip.instrument.sound : strip.instrument.name ?? ""
+                    color: Theme.ink
+                    font.pixelSize: Theme.textSmall
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
+                    padding: Theme.space1
+                    Layout.fillWidth: true
+                    ToolTip.text: (strip.instrument.name ?? "") + " (" + (strip.instrument.format ?? "") + ")"
+                                  + (strip.instrument.sound ? "\n" + strip.instrument.sound : "")
+                    ToolTip.visible: instrumentHover.hovered
+                    ToolTip.delay: Theme.tooltipDelay
+                    HoverHandler {
+                        id: instrumentHover
+                    }
+                    background: Rectangle {
+                        radius: Theme.radiusClip
+                        color: Theme.lift
+                    }
+                }
                 InsertList {
+                    opacity: strip.playsAudio ? 1 : 0
+                    enabled: strip.playsAudio
                     trackId: strip.trackId
                     inserts: strip.inserts
                     plugins: !strip.master
                     Layout.fillWidth: true
                 }
                 SendList {
+                    opacity: strip.playsAudio ? 1 : 0
+                    enabled: strip.playsAudio
                     visible: !strip.master
                     trackId: strip.trackId
                     sends: strip.sends

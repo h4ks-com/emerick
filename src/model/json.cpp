@@ -202,7 +202,7 @@ StretchMode stretchModeFromJson(const nlohmann::json& json) {
     return *mode;
 }
 
-// A clip that plays its file as it is writes no warp fields, so it saves as projects before warping did.
+// We omit empty warp fields so unwarped clips save unchanged.
 void addWarp(nlohmann::json& json, const AudioClip& audio) {
     if (!audio.warp.empty()) {
         json["warp"] = audio.warp | std::views::transform([](const WarpMarker& marker) {

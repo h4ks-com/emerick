@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/pitch.hpp"
 #include "emerick/engine/spectrum.hpp"
 
@@ -27,33 +28,26 @@ constexpr double kThresholdSeconds = 0.1;
 constexpr std::size_t kPeakRadius = 2;
 constexpr double kRiseBlockSeconds = 0.001;
 constexpr double kSilentEnergy = 1e-9;
-// About -50 dBFS.
-constexpr float kAudiblePeak = 0.003F;
+constexpr float kMinus50DbfsPeak = 0.003F;
 constexpr double kAudibleSeconds = 0.05;
 constexpr double kPitchDelaySeconds = 0.02;
 constexpr double kPitchSeconds = 0.08;
 constexpr double kPitchedConfidence = 0.8;
 constexpr double kOneVoiceConfidence = 0.93;
 
-std::vector<float> mixDown(const Channels& channels) {
-    std::vector<float> mono(channels.front().size(), 0.0F);
-    for (const std::vector<float>& channel : channels) {
-        std::ranges::transform(mono, channel, mono.begin(), std::plus{});
-    }
-    const auto scale = 1.0F / static_cast<float>(channels.size());
-    std::ranges::transform(mono, mono.begin(), [scale](float sample) { return sample * scale; });
-    return mono;
+bool cancelled(const OnsetOptions& options) {
+    return options.cancel != nullptr && options.cancel->load(std::memory_order_relaxed);
 }
 
 // The flux of frame i, centered on sample i * kHop: the sum of the rises of the compressed magnitude of every bin. We
 // stop before a frame runs past the end, since the cut to silence there spreads into every bin and reads as an attack.
-std::vector<double> spectralFlux(std::span<const float> mono) {
+std::vector<double> spectralFlux(std::span<const float> mono, const OnsetOptions& options) {
     const std::size_t frames = mono.size() > kFrame / 2 ? ((mono.size() - kFrame / 2) / kHop) + 1 : 1;
     std::vector<double> flux(frames, 0.0);
     std::vector<float> frame(kFrame);
     std::vector<double> previous(kFrame / 2 + 1, 0.0);
     const double scale = 4.0 / static_cast<double>(kFrame);
-    for (std::size_t index = 0; index < frames; ++index) {
+    for (std::size_t index = 0; index < frames && !cancelled(options); ++index) {
         const auto start = (static_cast<std::int64_t>(index) * static_cast<std::int64_t>(kHop)) -
                            static_cast<std::int64_t>(kFrame / 2);
         for (std::size_t i = 0; i < kFrame; ++i) {
@@ -89,7 +83,8 @@ bool audible(std::span<const float> mono, std::int64_t frame, double sampleRate)
     const auto start = static_cast<std::size_t>(std::max<std::int64_t>(frame, 0));
     const std::size_t end = std::min(mono.size(), start + static_cast<std::size_t>(kAudibleSeconds * sampleRate));
     const auto magnitude = [](float sample) { return std::abs(sample); };
-    return start < end && magnitude(std::ranges::max(mono.subspan(start, end - start), {}, magnitude)) >= kAudiblePeak;
+    return start < end &&
+           magnitude(std::ranges::max(mono.subspan(start, end - start), {}, magnitude)) >= kMinus50DbfsPeak;
 }
 
 // The first sample of the steepest rise of energy between from and to, measured over blocks of about a millisecond,
@@ -145,10 +140,10 @@ std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, con
     if (channels.empty() || channels.front().empty()) {
         return {};
     }
-    const std::vector<float> mono = mixDown(channels);
-    std::vector<double> flux = spectralFlux(mono);
+    const std::vector<float> mono = monoMix(channels);
+    std::vector<double> flux = spectralFlux(mono, options);
     const double strongest = std::ranges::max(flux);
-    if (strongest <= 0.0) {
+    if (strongest <= 0.0 || cancelled(options)) {
         return {};
     }
     std::ranges::transform(flux, flux.begin(), [strongest](double value) { return value / strongest; });
@@ -190,6 +185,9 @@ std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, con
         onsets.push_back(onset);
     }
     for (std::size_t index = 0; index < onsets.size(); ++index) {
+        if (cancelled(options)) {
+            return {};
+        }
         const std::int64_t next =
             index + 1 < onsets.size() ? onsets[index + 1].frame : static_cast<std::int64_t>(mono.size());
         if (const auto pitch = pitchAfter(mono, onsets[index].frame, next, sampleRate)) {

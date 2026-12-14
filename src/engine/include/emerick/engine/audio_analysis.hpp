@@ -132,6 +132,9 @@ private:
 // -3.01 LUFS. Every channel has the same length.
 AudioAnalysis analyzeAudio(const std::vector<std::vector<float>>& channels, const AnalysisTiming& timing);
 
+// The mean of the channels, empty when there are none. Every channel has the same length.
+std::vector<float> monoMix(const std::vector<std::vector<float>>& channels);
+
 // The integrated loudness and the true peak analyzeAudio reports, measured alone.
 double integratedLufs(const std::vector<std::vector<float>>& channels, double sampleRate);
 double truePeakDbtp(const std::vector<std::vector<float>>& channels);

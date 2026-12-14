@@ -1,5 +1,6 @@
 #include "emerick/engine/onsets.hpp"
 
+#include <atomic>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -54,6 +55,13 @@ TEST_CASE("clicks at known times are found within 5 ms") {
         CHECK(std::abs((static_cast<double>(onsets[i].frame) / kRate) - times[i]) < 0.005);
         CHECK(onsets[i].confidence > 0.0);
     }
+}
+
+TEST_CASE("a cancelled detection finds no onsets") {
+    std::vector<float> signal = noiseFloor(2.6, 0.001F);
+    addClick(signal, 1.0);
+    const std::atomic<bool> cancel{true};
+    CHECK(detectOnsets({signal}, kRate, {.cancel = &cancel}).empty());
 }
 
 TEST_CASE("plucked notes are found with their pitch and a recommended mono mode") {

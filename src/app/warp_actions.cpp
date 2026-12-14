@@ -1,8 +1,9 @@
+#include <QObject>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <format>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -14,10 +15,14 @@
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/event_wait.hpp"
 #include "emerick/app/note_edit.hpp"
+#include "emerick/app/onset_cache.hpp"
 #include "emerick/app/project_actions.hpp"
 #include "emerick/app/warp_plan.hpp"
+#include "emerick/app/warp_renders.hpp"
+#include "emerick/core/join.hpp"
 #include "emerick/engine/pitch.hpp"
 #include "emerick/model/clip_edit.hpp"
+#include "emerick/model/clip_warp.hpp"
 #include "emerick/model/midi_notes.hpp"
 
 namespace emerick::app {
@@ -26,7 +31,6 @@ namespace {
 
 constexpr double kDefaultOutlierMs = 30.0;
 constexpr double kDefaultAlignWindowMs = 50.0;
-constexpr double kMsPerSecond = 1000.0;
 constexpr double kReferenceA4Hz = 440.0;
 constexpr std::chrono::minutes kRenderWait{5};
 
@@ -74,7 +78,6 @@ model::StretchMode modeParam(const Json& params) {
     return *mode;
 }
 
-// The track whose stretch mode params set, when they name a track and no clip.
 std::optional<model::TrackId> modeTrack(const ProjectController& controller, const Nav& nav, const Json& params) {
     if (!params.contains("track") || params.contains("clip")) {
         return std::nullopt;
@@ -120,9 +123,14 @@ double sensitivityParam(const Json& params) {
     return std::clamp(optionalParam<double>(params, "sensitivity").value_or(kDefaultOnsetSensitivity), 0.0, 1.0);
 }
 
+std::shared_ptr<const AudioOnsets> analysisOf(ProjectController& controller, const model::AudioClip& clip,
+                                              double sensitivity) {
+    return controller.onsets().analyze(audioClipPath(clip, controller.folder()), sensitivity);
+}
+
 std::vector<ClipOnset> onsetsOf(ProjectController& controller, const model::AudioClip& clip, double sensitivity) {
-    const auto analysis = controller.warpRenders().onsets(clipFile(clip, controller.folder()), sensitivity);
-    return clipOnsets(clip, *analysis, controller.project().document().tempo, controller.sampleRate());
+    return clipOnsets(clip, *analysisOf(controller, clip, sensitivity), controller.project().document().tempo,
+                      controller.sampleRate());
 }
 
 Json onsetsResult(ProjectController& controller, const Registry& registry, const Json& params) {
@@ -131,8 +139,7 @@ Json onsetsResult(ProjectController& controller, const Registry& registry, const
     const Grid grid = gridParam(registry, params);
     const double outlierMs = optionalParam<double>(params, "outlierMs").value_or(kDefaultOutlierMs);
     const double sensitivity = sensitivityParam(params);
-    const auto analysis = controller.warpRenders().onsets(clipFile(at.clip, controller.folder()), sensitivity);
-    const std::vector<ClipOnset> onsets = clipOnsets(at.clip, *analysis, tempo, controller.sampleRate());
+    const std::vector<ClipOnset> onsets = onsetsOf(controller, at.clip, sensitivity);
     Json rows = Json::array();
     Json outliers = Json::array();
     double sum = 0.0;
@@ -170,23 +177,20 @@ Json onsetsResult(ProjectController& controller, const Registry& registry, const
               {"leanMs", rounded(sum / count, 0.1)},
               {"outlierMs", outlierMs},
               {"outliers", outliers}}},
-            {"recommendedMode", model::stretchModeId(modelMode(analysis->recommended))}};
+            {"recommendedMode", engine::stretchModeId(analysisOf(controller, at.clip, sensitivity)->recommended)}};
 }
 
 Json planResult(const ProjectController& controller, const ClipAt& at, const WarpPlan& plan, bool applied) {
     const core::TempoMap& tempo = controller.project().document().tempo;
     return {{"clip", at.clip.id.value},
             {"applied", applied},
-            {"moves",
-             plan.moves | std::views::transform([&](const MarkerMove& move) {
-                 return Json{
-                     {"id", move.id},
-                     {"srcSec", move.srcSec},
-                     {"fromTick", move.from},
-                     {"toTick", move.to},
-                     {"shiftMs",
-                      rounded((tempo.ticksToSeconds(move.to) - tempo.ticksToSeconds(move.from)) * kMsPerSecond, 0.1)}};
-             }) | std::ranges::to<Json::array_t>()},
+            {"moves", plan.moves | std::views::transform([&](const MarkerMove& move) {
+                          return Json{{"id", move.id},
+                                      {"srcSec", move.srcSec},
+                                      {"fromTick", move.from},
+                                      {"toTick", move.to},
+                                      {"shiftMs", rounded(tempo.msBetween(move.from, move.to), 0.1)}};
+                      }) | std::ranges::to<Json::array_t>()},
             {"ratios", plan.ratios | std::views::transform([](const SegmentRatio& segment) {
                            return Json{
                                {"from", segment.from}, {"to", segment.to}, {"ratio", rounded(segment.ratio, 0.001)}};
@@ -243,7 +247,6 @@ Json alignAudio(ProjectController& controller, const Nav& nav, const Json& param
     return params.contains("clip") ? results.front() : Json{{"clips", results}};
 }
 
-// The audio clips on other tracks that overlap the first selected clip, which it can align to.
 std::vector<MenuChoice> referenceChoices(const ProjectController& controller, const Nav& nav) {
     const std::vector<model::ClipId> selected = selectedClips(controller, nav);
     const auto found = selected.empty() ? std::nullopt : controller.project().findClip(selected.front());
@@ -278,33 +281,41 @@ Json setWarpMarkers(ProjectController& controller, const Json& params) {
     std::ranges::sort(markers, {}, &model::WarpMarker::srcSec);
     model::AudioClip warped = at.clip;
     warped.warp = markers;
-    const auto points = warpPoints(warped, controller.project().document().tempo, controller.sampleRate());
-    if (const auto error = engine::warpError(points)) {
+    const auto points = model::warpPoints(warped, controller.project().document().tempo, controller.sampleRate());
+    if (const auto error = core::warpError(points)) {
         throw AppError(*error + ", so later srcSec values need later ticks");
     }
     editAudioClip(controller, at, "set warp markers", [&](model::AudioClip& clip) { clip.warp = markers; });
     return clipResult(controller, at.clip.id);
 }
 
-// Waits for the clip's render, and returns it or throws AppError naming why there is none.
-std::filesystem::path waitForRender(ProjectController& controller, const model::AudioClip& clip) {
-    WarpRenders& renders = controller.warpRenders();
-    const model::Document& document = controller.project().document();
-    renders.sync(document, controller.folder(), controller.sampleRate());
-    std::optional<std::filesystem::path> file;
-    std::string error;
-    processEventsUntil(
-        [&] {
-            file = renders.renderedFile(clip, document.tempo, controller.folder(), controller.sampleRate());
-            error = renders.error(clip, document.tempo, controller.folder(), controller.sampleRate());
-            return file.has_value() || !error.empty();
-        },
-        kRenderWait);
-    if (!file) {
-        throw AppError(error.empty() ? "the clip's warp still renders, try again later"
-                                     : "the warp render failed: " + error);
+void syncRenders(ProjectController& controller) {
+    controller.warpRenders().sync(controller.project().document(), controller.folder(), controller.sampleRate(),
+                                  controller.onsets());
+}
+
+void reconvertWarpedTracks(ProjectController& controller) {
+    for (const model::Track& track : controller.project().document().tracks) {
+        if (std::ranges::any_of(track.clips, [](const model::Clip& clip) {
+                const auto* audio = std::get_if<model::AudioClip>(&clip);
+                return audio != nullptr && !audio->warp.empty();
+            })) {
+            controller.reconvert(track.id);
+        }
     }
-    return *file;
+}
+
+// Throws AppError naming each warped clip that has no render once every render finished or failed.
+void waitForRenders(ProjectController& controller) {
+    WarpRenders& renders = controller.warpRenders();
+    syncRenders(controller);
+    if (!processEventsUntil([&] { return !renders.rendering(); }, kRenderWait)) {
+        throw AppError("warped audio clips still render, try again in a moment");
+    }
+    const std::vector<engine::SessionError> errors = renders.errors();
+    if (!errors.empty()) {
+        throw AppError(core::join(errors | std::views::transform(&engine::SessionError::message), "; "));
+    }
 }
 
 engine::Channels sourceSpan(const AudioData& audio, core::Frames offset, core::Frames frames) {
@@ -328,9 +339,14 @@ Json compareAudio(ProjectController& controller, const Registry& registry, const
     }
     const core::TempoMap& tempo = controller.project().document().tempo;
     const double rate = controller.sampleRate();
-    const AudioData after = readAudio(waitForRender(controller, at.clip));
-    const AudioData source = readAudio(clipFile(at.clip, controller.folder()));
-    const engine::Channels before = sourceSpan(source, at.clip.sourceOffset, clipFrames(at.clip, tempo, rate));
+    waitForRenders(controller);
+    const auto rendered = controller.warpRenders().renderedFile(at.clip, controller.folder());
+    if (!rendered) {
+        throw AppError("clip " + at.clip.id.value + " has no warp render yet, try again in a moment");
+    }
+    const AudioData after = readAudio(*rendered);
+    const AudioData source = readAudio(audioClipPath(at.clip, controller.folder()));
+    const engine::Channels before = sourceSpan(source, at.clip.sourceOffset, model::clipFrames(at.clip, tempo, rate));
     const WarpComparison result = compareWarp(before, after.channels, rate, tempo.ticksToSeconds(at.clip.start),
                                               gridParam(registry, params), tempo);
     return {{"clip", at.clip.id.value},
@@ -358,15 +374,13 @@ Json gridSchema() {
 }  // namespace
 
 void registerWarpActions(Registry& registry, ProjectController& controller, Nav& nav) {
-    registry.addRenderWait([&controller](const model::Document& document) {
-        WarpRenders& renders = controller.warpRenders();
-        renders.sync(document, controller.folder(), controller.sampleRate());
-        if (!processEventsUntil(
-                [&] { return !renders.rendering(document, controller.folder(), controller.sampleRate()); },
-                kRenderWait)) {
-            throw AppError("warped audio clips still render, try the render again in a moment");
-        }
-    });
+    registry.addRenderWait([&controller](const model::Document&) { waitForRenders(controller); });
+    const auto sync = [&controller] { syncRenders(controller); };
+    QObject::connect(&controller, &ProjectController::projectChanged, &controller.warpRenders(), sync);
+    QObject::connect(&controller, &ProjectController::fileChanged, &controller.warpRenders(), sync);
+    QObject::connect(&controller.onsets(), &OnsetCache::analyzed, &controller.warpRenders(), sync);
+    QObject::connect(&controller.warpRenders(), &WarpRenders::rendered, &controller,
+                     [&controller] { reconvertWarpedTracks(controller); });
     const auto onAudioClips = [&controller, &nav](const Json& params) {
         return targetClipsAre(controller, nav, params, ClipType::audio);
     };

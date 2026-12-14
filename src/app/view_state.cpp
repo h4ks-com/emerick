@@ -1,22 +1,25 @@
 #include "emerick/app/view_state.hpp"
 
 #include <algorithm>
+#include <ranges>
+#include <string>
+#include <vector>
 
 namespace emerick::app {
 
 namespace {
 
-QStringList savedLanes(const Json& params) {
-    QStringList lanes;
-    if (!params.is_array()) {
-        return lanes;
+QStringList savedIds(const Json& ids) {
+    QStringList found;
+    if (!ids.is_array()) {
+        return found;
     }
-    for (const Json& param : params) {
-        if (param.is_string()) {
-            lanes.append(qs(param.get<std::string>()));
+    for (const Json& id : ids) {
+        if (id.is_string()) {
+            found.append(qs(id.get<std::string>()));
         }
     }
-    return lanes;
+    return found;
 }
 
 }  // namespace
@@ -27,7 +30,9 @@ Json viewState(const Nav& nav) {
             {"trackHeight", nav.trackHeight()},
             {"automationOpen", nav.automationOpen()},
             {"automationLanes", nav.automationLanesJson()},
-            {"stripWidths", nav.stripWidthsJson()}};
+            {"stripWidths", nav.stripWidthsJson()},
+            {"warpTracks",
+             nav.warpTracks() | std::views::transform(&QString::toStdString) | std::ranges::to<std::vector>()}};
 }
 
 void applyViewState(Nav& nav, const Json& state) {
@@ -49,7 +54,7 @@ void applyViewState(Nav& nav, const Json& state) {
     if (const auto found = state.find("automationLanes"); found != state.end() && found->is_object()) {
         QVariantMap lanes;
         for (const auto& [track, params] : found->items()) {
-            if (const QStringList shown = savedLanes(params); !shown.isEmpty()) {
+            if (const QStringList shown = savedIds(params); !shown.isEmpty()) {
                 lanes.insert(qs(track), shown);
             }
         }
@@ -65,6 +70,7 @@ void applyViewState(Nav& nav, const Json& state) {
         }
     }
     nav.setStripWidths(widths);
+    nav.setWarpTracks(savedIds(state.value("warpTracks", Json::array())));
 }
 
 }  // namespace emerick::app

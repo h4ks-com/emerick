@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/spectrum.hpp"
 
 namespace emerick::app {
@@ -51,16 +52,6 @@ void drawChannel(QPainter& painter, const std::vector<float>& samples, int width
     }
 }
 
-std::vector<float> monoMix(const AudioData& audio) {
-    std::vector<float> mono(frameCount(audio));
-    for (const std::vector<float>& channel : audio.channels) {
-        std::ranges::transform(mono, channel, mono.begin(), [](float sum, float sample) { return sum + sample; });
-    }
-    const auto scale = 1.0F / static_cast<float>(std::max<std::size_t>(audio.channels.size(), 1));
-    std::ranges::transform(mono, mono.begin(), [scale](float sample) { return sample * scale; });
-    return mono;
-}
-
 std::vector<float> frameAround(const std::vector<float>& samples, std::size_t center) {
     std::vector<float> frame(kSpectrumFrame);
     const auto start = static_cast<std::ptrdiff_t>(center) - static_cast<std::ptrdiff_t>(kSpectrumFrame / 2);
@@ -95,7 +86,7 @@ QImage waveformImage(const AudioData& audio, QSize size, double startSeconds, do
 QImage spectrogramImage(const AudioData& audio, QSize size) {
     QImage image(size, QImage::Format_Grayscale8);
     image.fill(Qt::black);
-    const std::vector<float> mono = monoMix(audio);
+    const std::vector<float> mono = engine::monoMix(audio.channels);
     if (mono.empty()) {
         return image;
     }

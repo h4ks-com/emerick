@@ -180,16 +180,22 @@ TEST_CASE("splitting an audio clip continues the source and drops the fades at t
     CHECK(right.sourceOffset == 24000);
 }
 
-TEST_CASE("trimming or splitting a warped clip keeps every warp marker where it plays on the timeline") {
+TEST_CASE("trimming, splitting or duplicating a warped take keeps every warp marker and leaves its take group") {
     AudioClip audio;
     audio.start = 960;
     audio.length = 3840;
     audio.warp = {{.srcSec = 0.3, .tick = 500}, {.srcSec = 1.1, .tick = 2000}};
+    audio.takeGroup = TakeGroupId{"group"};
     const auto parts = split(audio, 1960, kTempo, kRate);
     REQUIRE(parts);
     CHECK(std::get<AudioClip>(parts->first).warp == audio.warp);
     CHECK(std::get<AudioClip>(parts->second).warp ==
           std::vector<WarpMarker>{{.srcSec = 0.3, .tick = -500}, {.srcSec = 1.1, .tick = 1000}});
+    CHECK(clipTakeGroup(parts->first).value.empty());
+    CHECK(clipTakeGroup(parts->second).value.empty());
+    const Clip copy = duplicateClip(audio, 9600);
+    CHECK(std::get<AudioClip>(copy).warp == audio.warp);
+    CHECK(clipTakeGroup(copy).value.empty());
 }
 
 TEST_CASE("a crossfade fades both clips over their overlap with equal power, from either clip") {

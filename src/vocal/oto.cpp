@@ -11,13 +11,14 @@
 #include <utility>
 #include <vector>
 
+#include "emerick/core/time.hpp"
 #include "emerick/vocal/singer.hpp"
 
 namespace emerick::vocal {
 
 namespace {
 
-constexpr double kMillisecondsPerSecond = 1000.0;
+using core::kMillisecondsPerSecond;
 constexpr int kOtoFields = 6;
 constexpr int kSemitonesPerOctave = 12;
 constexpr std::array<char, 7> kNoteLetters{'C', 'D', 'E', 'F', 'G', 'A', 'B'};

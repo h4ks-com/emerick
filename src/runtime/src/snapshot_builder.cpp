@@ -8,12 +8,13 @@
 #include <utility>
 
 #include "emerick/core/midi.hpp"
+#include "emerick/core/time.hpp"
 
 namespace emerick::engine {
 
 namespace {
 
-constexpr double kMillisecondsPerSecond = 1000.0;
+using core::kMillisecondsPerSecond;
 // The reader thread polls every 2 ms, so this leaves it ample time to fill a stream after a cycle jump.
 constexpr double kPreloadSeconds = 0.25;
 

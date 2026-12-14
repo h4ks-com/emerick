@@ -8,15 +8,17 @@
 #include <string>
 #include <vector>
 
+#include "emerick/model/clip_warp.hpp"
 #include "emerick/model/midi_notes.hpp"
 
 namespace emerick::app {
 
 namespace {
 
+using core::kMillisecondsPerSecond;
+
 // A marker within this many seconds of an onset in the file stands for that onset.
 constexpr double kSameSpotSeconds = 0.01;
-constexpr double kMsPerSecond = 1000.0;
 
 struct Target {
     std::string id;
@@ -52,13 +54,14 @@ WarpPlan buildPlan(const model::AudioClip& clip, std::vector<Target> targets, co
     std::vector<Target> kept;
     std::vector<core::Ticks> ticks;
     for (const Target& target : targets) {
-        core::Ticks tick = target.wanted;
-        if (!ticks.empty() && tick <= ticks.back()) {
-            tick = target.current;
-            plan.warnings.push_back(target.id + " stays put, since its move would pass the note before it");
-        }
+        const bool passes = !ticks.empty() && target.wanted <= ticks.back();
+        const core::Ticks tick = passes ? target.current : target.wanted;
         if ((!ticks.empty() && tick <= ticks.back()) || (!kept.empty() && target.srcSec <= kept.back().srcSec)) {
+            plan.warnings.push_back(target.id + " is dropped, since it would play at or before the one before it");
             continue;
+        }
+        if (passes) {
+            plan.warnings.push_back(target.id + " stays put, since its move would pass the note before it");
         }
         kept.push_back(target);
         ticks.push_back(tick);
@@ -81,7 +84,7 @@ WarpPlan buildPlan(const model::AudioClip& clip, std::vector<Target> targets, co
 
 }  // namespace
 
-std::string onsetId(double srcSec) { return std::format("o{}", std::llround(srcSec * kMsPerSecond)); }
+std::string onsetId(double srcSec) { return std::format("o{}", std::llround(srcSec * kMillisecondsPerSecond)); }
 
 std::vector<ClipOnset> clipOnsets(const model::AudioClip& clip, const AudioOnsets& analysis,
                                   const core::TempoMap& tempo, double sampleRate) {
@@ -90,7 +93,7 @@ std::vector<ClipOnset> clipOnsets(const model::AudioClip& clip, const AudioOnset
     std::vector<ClipOnset> result;
     for (const engine::Onset& onset : analysis.onsets) {
         const double srcSec = static_cast<double>(onset.frame) / analysis.sampleRate;
-        const double timeline = timelineSeconds(clip, tempo, sampleRate, srcSec);
+        const double timeline = model::timelineSeconds(clip, tempo, sampleRate, srcSec);
         if (timeline < start || timeline >= end) {
             continue;
         }
@@ -107,7 +110,7 @@ std::vector<ClipOnset> clipOnsets(const model::AudioClip& clip, const AudioOnset
 
 double gridOffsetMs(double seconds, const Grid& grid, const core::TempoMap& tempo) {
     const core::Ticks line = model::quantized(tempo.secondsToTicks(seconds), grid.step, 1.0, grid.swing);
-    return (seconds - tempo.ticksToSeconds(line)) * kMsPerSecond;
+    return (seconds - tempo.ticksToSeconds(line)) * kMillisecondsPerSecond;
 }
 
 WarpPlan planQuantize(const model::AudioClip& clip, const std::vector<ClipOnset>& onsets, const core::TempoMap& tempo,
@@ -117,7 +120,7 @@ WarpPlan planQuantize(const model::AudioClip& clip, const std::vector<ClipOnset>
                                const double offset = gridOffsetMs(onset.timelineSec, options.grid, tempo);
                                const bool moves = !options.windowMs || std::abs(offset) <= *options.windowMs;
                                const double wanted =
-                                   onset.timelineSec - (moves ? strength * offset / kMsPerSecond : 0.0);
+                                   onset.timelineSec - (moves ? strength * offset / kMillisecondsPerSecond : 0.0);
                                return Target{.id = onset.id,
                                              .srcSec = onset.srcSec,
                                              .current = onset.tick,
@@ -128,19 +131,20 @@ WarpPlan planQuantize(const model::AudioClip& clip, const std::vector<ClipOnset>
 
 WarpPlan planAlign(const model::AudioClip& clip, const std::vector<ClipOnset>& onsets,
                    const std::vector<ClipOnset>& reference, const core::TempoMap& tempo, double windowMs) {
-    return buildPlan(
-        clip, onsets | std::views::transform([&](const ClipOnset& onset) {
-                  const auto nearest = std::ranges::min_element(reference, {}, [&](const ClipOnset& other) {
-                      return std::abs(other.timelineSec - onset.timelineSec);
-                  });
-                  const bool matched = nearest != reference.end() &&
-                                       std::abs(nearest->timelineSec - onset.timelineSec) * kMsPerSecond <= windowMs;
-                  return Target{.id = onset.id,
-                                .srcSec = onset.srcSec,
-                                .current = onset.tick,
-                                .wanted = matched ? nearest->tick : onset.tick};
-              }) | std::ranges::to<std::vector>(),
-        tempo);
+    return buildPlan(clip,
+                     onsets | std::views::transform([&](const ClipOnset& onset) {
+                         const auto nearest = std::ranges::min_element(reference, {}, [&](const ClipOnset& other) {
+                             return std::abs(other.timelineSec - onset.timelineSec);
+                         });
+                         const bool matched =
+                             nearest != reference.end() &&
+                             std::abs(nearest->timelineSec - onset.timelineSec) * kMillisecondsPerSecond <= windowMs;
+                         return Target{.id = onset.id,
+                                       .srcSec = onset.srcSec,
+                                       .current = onset.tick,
+                                       .wanted = matched ? nearest->tick : onset.tick};
+                     }) | std::ranges::to<std::vector>(),
+                     tempo);
 }
 
 }  // namespace emerick::app

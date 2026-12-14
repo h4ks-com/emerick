@@ -43,8 +43,8 @@ double peakSquare(const engine::Channels& channels, std::size_t from, std::size_
     return peak;
 }
 
-// The mean over the onsets of the attack's peak over the body's level after it, in dB.
-double sharpnessDb(const engine::Channels& channels, const std::vector<engine::Onset>& onsets, double sampleRate) {
+double meanAttackPeakOverBodyDb(const engine::Channels& channels, const std::vector<engine::Onset>& onsets,
+                                double sampleRate) {
     if (onsets.empty()) {
         return 0.0;
     }
@@ -108,8 +108,8 @@ WarpComparison compareWarp(const engine::Channels& before, const engine::Channel
         .timingBeforeMs = meanAbsOffsetMs(onsetsBefore, sampleRate, startSec, grid, tempo),
         .timingAfterMs = meanAbsOffsetMs(onsetsAfter, sampleRate, startSec, grid, tempo),
         .pitchDriftCents = medianPitchDrift(onsetsBefore, onsetsAfter, sampleRate),
-        .sharpnessChangeDb =
-            sharpnessDb(after, onsetsAfter, sampleRate) - sharpnessDb(before, onsetsBefore, sampleRate),
+        .sharpnessChangeDb = meanAttackPeakOverBodyDb(after, onsetsAfter, sampleRate) -
+                             meanAttackPeakOverBodyDb(before, onsetsBefore, sampleRate),
         .levelChangeDb = levelDb(meanSquare(after, 0, frames(after))) - levelDb(meanSquare(before, 0, frames(before)))};
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -24,10 +25,11 @@ struct OnsetOptions {
     // From 0, which finds only clear attacks, to 1, which finds soft ones too.
     double sensitivity = 0.5;
     double minGapSeconds = 0.05;
+    const std::atomic<bool>* cancel = nullptr;
 };
 
 // Finds the note starts in the signal by spectral flux over an adaptive threshold, then places each at the steepest
-// rise of the signal's energy near the flux peak. Every channel has the same length.
+// rise of the signal's energy near the flux peak. Every channel has the same length. It finds none once cancel is set.
 std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, const OnsetOptions& options = {});
 
 // The stretch mode that suits the signal: slice for unpitched hits, mono for one clean voice, poly otherwise.

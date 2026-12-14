@@ -379,6 +379,16 @@ TEST_CASE("a saved view keeps each track's lanes in order and skips lanes saved 
     CHECK(opened.shownLanes("keys") == QStringList{"gain"});
 }
 
+TEST_CASE("a saved view keeps the tracks that show their warp view") {
+    Nav saved;
+    saved.setWarpTracks({"vox", "keys"});
+    Nav opened;
+    applyViewState(opened, viewState(saved));
+    CHECK(opened.warpTracks() == QStringList{"vox", "keys"});
+    applyViewState(opened, Json::object());
+    CHECK(opened.warpTracks().isEmpty());
+}
+
 TEST_CASE("a saved view keeps each strip's width within its limits, and a view without widths clears them") {
     Nav opened;
     applyViewState(opened, {{"stripWidths", {{"vox", 120}, {"keys", 1e12}, {"bass", "wide"}}}});

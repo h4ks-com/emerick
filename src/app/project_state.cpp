@@ -281,6 +281,9 @@ Json projectState(ProjectController& controller) {
     if (!controller.routeErrors().empty()) {
         result["routeErrors"] = trackErrors(controller.routeErrors());
     }
+    if (const auto warpErrors = controller.warpRenders().errors(); !warpErrors.empty()) {
+        result["warpErrors"] = trackErrors(warpErrors);
+    }
     return result;
 }
 

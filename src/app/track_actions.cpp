@@ -323,8 +323,7 @@ void registerAudioKind(Registry& registry, ProjectController& controller, Nav& n
                            .toEngine =
                                [&controller](const model::Track& track, const PlaybackContext& context) {
                                    return audioEngineTrack(track, context.folder, [&](const model::AudioClip& clip) {
-                                       return controller.warpRenders().renderedFile(clip, context.tempo, context.folder,
-                                                                                    controller.sampleRate());
+                                       return controller.warpRenders().renderedFile(clip, context.folder);
                                    });
                                },
                            .fromTake =

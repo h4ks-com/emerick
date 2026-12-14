@@ -185,9 +185,7 @@ Item {
                 }
             }
 
-            // A warped clip draws each stretch between its markers from the part of the file it plays, so the
-            // waveform follows a marker drag before the render lands. The repeater counts the stretches, so a drag
-            // keeps its items.
+            // The repeater counts the stretches, so a drag keeps its items.
             Repeater {
                 model: content.segmentCount
                 Waveform {

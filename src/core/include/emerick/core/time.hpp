@@ -9,6 +9,7 @@ using Ticks = std::int64_t;
 using Frames = std::int64_t;
 
 inline constexpr Ticks kTicksPerQuarter = 960;
+inline constexpr double kMillisecondsPerSecond = 1000.0;
 
 struct Meter {
     int numerator = 4;
@@ -38,6 +39,7 @@ struct TempoMap {
     [[nodiscard]] Ticks ticksPerBar() const;
     [[nodiscard]] double ticksToSeconds(Ticks ticks) const;
     [[nodiscard]] Ticks secondsToTicks(double seconds) const;
+    [[nodiscard]] double msBetween(Ticks from, Ticks to) const;
     [[nodiscard]] Frames ticksToFrames(Ticks ticks, double sampleRate) const;
     [[nodiscard]] Frames framesBetween(Ticks from, Ticks to, double sampleRate) const;
     [[nodiscard]] Ticks framesToTicks(Frames frames, double sampleRate) const;

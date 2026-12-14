@@ -143,7 +143,6 @@ double numberParam(const Registry& registry, const Json& params, const std::stri
     return optionalParam<double>(params, key).value_or(registry.settingValue(setting).get<double>());
 }
 
-// The Q key quantizes audio as well, so selected audio clips go to audio.quantize.
 bool quantizesAudio(const ProjectController& controller, const Nav& nav, const Json& params) {
     return !params.contains("clip") && !params.contains("notes") && !selectedClips(controller, nav).empty() &&
            targetClipsAre(controller, nav, params, ClipType::audio);

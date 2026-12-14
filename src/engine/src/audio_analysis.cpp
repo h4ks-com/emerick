@@ -402,6 +402,19 @@ TrackLevels wholeLevels(const Channels& channels, double sampleRate) {
 
 }  // namespace
 
+std::vector<float> monoMix(const Channels& channels) {
+    if (channels.empty()) {
+        return {};
+    }
+    std::vector<float> mono(channels.front().size(), 0.0F);
+    for (const std::vector<float>& channel : channels) {
+        std::ranges::transform(mono, channel, mono.begin(), std::plus{});
+    }
+    const auto scale = 1.0F / static_cast<float>(channels.size());
+    std::ranges::transform(mono, mono.begin(), [scale](float sample) { return sample * scale; });
+    return mono;
+}
+
 double integratedLufs(const Channels& channels, double sampleRate) {
     return wholeLevels(channels, sampleRate).integratedLufs;
 }

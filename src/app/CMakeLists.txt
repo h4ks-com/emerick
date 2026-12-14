@@ -106,6 +106,7 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/params.hpp
     include/emerick/app/path_access.hpp
     include/emerick/app/offscreen_view.hpp
+    include/emerick/app/onset_cache.hpp
     include/emerick/app/peak_cache.hpp
     include/emerick/app/plugin_actions.hpp
     include/emerick/app/position_range.hpp
@@ -121,6 +122,7 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/script_library.hpp
     include/emerick/app/seam_check.hpp
     include/emerick/app/session_mapping.hpp
+    include/emerick/app/sha256.hpp
     include/emerick/app/spectrogram.hpp
     include/emerick/app/spectrogram_view.hpp
     include/emerick/app/stem_export.hpp
@@ -133,6 +135,7 @@ qt_add_library(emerick_app STATIC
     include/emerick/app/video_render.hpp
     include/emerick/app/view_engine.hpp
     include/emerick/app/voice_audition.hpp
+    include/emerick/app/warp_clip.hpp
     include/emerick/app/warp_plan.hpp
     include/emerick/app/warp_renders.hpp
     insert_actions.cpp
@@ -163,6 +166,7 @@ qt_add_library(emerick_app STATIC
     midi_import.cpp
     path_access.cpp
     offscreen_view.cpp
+    onset_cache.cpp
     peak_cache.cpp
     piano_roll_actions.cpp
     plugin_actions.cpp

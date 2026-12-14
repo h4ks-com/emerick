@@ -1,14 +1,21 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <numbers>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "emerick/app/audio_file.hpp"
+#include "emerick/app/event_wait.hpp"
+#include "emerick/app/project_state.hpp"
 #include "emerick/app/registry.hpp"
+#include "emerick/app/warp_plan.hpp"
 #include "project_rig.hpp"
 
 using Catch::Approx;
@@ -20,6 +27,7 @@ namespace {
 // At the default 120 bpm a quarter note lasts half a second and a sixteenth 240 ticks.
 constexpr double kSecondsPerTick = 0.5 / 960.0;
 constexpr emerick::core::Ticks kSixteenth = 240;
+constexpr std::chrono::milliseconds kRenderWait{30000};
 
 // Decaying 440 Hz plucks starting at each of the seconds.
 std::vector<float> plucks(const std::vector<double>& starts, double seconds) {
@@ -52,6 +60,10 @@ struct WarpRig {
     }
 
     [[nodiscard]] Json clipState() const { return clipResult(*rig.controller, emerick::model::ClipId{clip}); }
+    [[nodiscard]] const emerick::model::AudioClip& audioClip() const {
+        return std::get<emerick::model::AudioClip>(
+            *rig.controller->project().findClip(emerick::model::ClipId{clip})->clip);
+    }
 };
 
 }  // namespace
@@ -176,6 +188,75 @@ TEST_CASE("a warped clip renders with its markers landing on time, plays the ren
     };
     // The first note moved from 0.52 to 0.5 seconds, so it sounds at 0.505 and the gap before 0.52 holds sound.
     CHECK(at(0.505) > 0.05F);
+}
+
+TEST_CASE("a stem of a muted track waits for its warp render") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    warp.rig.run("track.setMute", {{"track", warp.track}, {"value", true}});
+    warp.rig.run("audio.quantize", {{"clip", warp.clip}, {"grid", kSixteenth}, {"strength", 1.0}});
+    warp.rig.run("export.stems", {{"folder", warp.rig.path("stems").string()}, {"tracks", {"Guitar"}}});
+    const AudioData stem = readAudio(warp.rig.path("stems") / "Guitar.wav");
+    CHECK(std::abs(stem.channels.front()[static_cast<std::size_t>(0.505 * kRate)]) > 0.05F);
+}
+
+TEST_CASE("a failed warp render fails the export naming the clip, shows on its track and renders again after an edit") {
+    WarpRig warp({0.52, 0.99, 1.5});
+    const std::filesystem::path file = audioClipPath(warp.audioClip(), warp.rig.controller->folder());
+    std::ofstream(file, std::ios::trunc) << "not audio";
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    const std::filesystem::path mix = warp.rig.path("mix.wav");
+    CHECK_THROWS_WITH(warp.rig.run("export.mix", {{"path", mix.string()}}),
+                      Catch::Matchers::ContainsSubstring("cannot warp clip"));
+    const Json state = projectState(*warp.rig.controller);
+    REQUIRE(state.at("warpErrors").size() == 1);
+    CHECK(state.at("warpErrors").at(0).at("track") == warp.track);
+    CHECK(processEventsUntil(
+        [&] {
+            return warp.rig.controller->trackErrors()
+                .value(QString::fromStdString(warp.track))
+                .toString()
+                .contains("cannot warp clip");
+        },
+        kRenderWait));
+
+    writeWav(file, {plucks({0.52, 0.99, 1.5}, 3.0)}, kRate);
+    warp.rig.run("track.rename", {{"track", warp.track}, {"name", "Lead"}});
+    warp.rig.run("export.mix", {{"path", mix.string()}});
+    CHECK_FALSE(projectState(*warp.rig.controller).contains("warpErrors"));
+}
+
+TEST_CASE("a moved project keeps its warp renders, and a save deletes the renders no clip plays") {
+    WarpRig warp({0.5, 1.0});
+    const auto renderedFile = [&] {
+        return warp.rig.controller->warpRenders().renderedFile(warp.audioClip(), warp.rig.controller->folder());
+    };
+    warp.rig.run("clip.setStretchMode", {{"clip", warp.clip}, {"mode", "poly"}});
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 1900)}});
+    REQUIRE(processEventsUntil([&] { return renderedFile().has_value(); }, kRenderWait));
+    warp.rig.run("clip.setWarpMarkers", {{"clip", warp.clip}, {"markers", markers(0.5, 1000, 1.0, 2000)}});
+    REQUIRE(processEventsUntil([&] { return renderedFile().has_value(); }, kRenderWait));
+
+    warp.rig.run("project.saveAs", {{"path", warp.rig.path("Moved").string()}});
+    const auto moved = renderedFile();
+    REQUIRE(moved.has_value());
+    CHECK(moved->parent_path() == warp.rig.path("Moved.erk") / "cache" / "warp");
+    CHECK(std::filesystem::exists(*moved));
+    const auto renders = std::filesystem::directory_iterator(moved->parent_path());
+    CHECK(std::distance(std::filesystem::begin(renders), std::filesystem::end(renders)) == 1);
+}
+
+TEST_CASE("audio quantize warns about an existing marker it drops") {
+    emerick::model::AudioClip clip;
+    clip.length = 7680;
+    clip.warp = {{.srcSec = 1.0, .tick = 500}};
+    const std::vector<ClipOnset> onsets{
+        {.id = "o500", .srcSec = 0.5, .timelineSec = 0.5, .tick = 960, .strength = 1.0, .confidence = 1.0}};
+    const WarpPlan plan =
+        planQuantize(clip, onsets, {}, {.grid = {.step = kSixteenth, .swing = 50.0}, .strength = 0.0});
+    CHECK(plan.markers.size() == 1);
+    REQUIRE(plan.warnings.size() == 1);
+    CHECK_THAT(plan.warnings.front(), Catch::Matchers::ContainsSubstring("m1000 is dropped"));
 }
 
 TEST_CASE("a project keeps its warp markers and stretch modes through save and load") {

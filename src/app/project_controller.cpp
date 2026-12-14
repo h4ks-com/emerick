@@ -18,6 +18,7 @@
 #include <system_error>
 #include <utility>
 
+#include "emerick/app/audio_file.hpp"
 #include "emerick/app/event_wait.hpp"
 #include "emerick/app/microphone_access.hpp"
 #include "emerick/app/plugin_catalog.hpp"
@@ -48,7 +49,6 @@ constexpr auto kTakeSettle = std::chrono::milliseconds{50};
 constexpr double kLocateWindowSeconds = 0.25;
 constexpr auto kAutosaveDelay = std::chrono::seconds{2};
 constexpr double kPercent = 100.0;
-constexpr double kMillisecondsPerSecond = 1000.0;
 // A side below -80 dBFS while the other passes -40 dBFS means a mono source on a stereo input.
 constexpr float kSilentPeak = 1e-4F;
 constexpr float kAudiblePeak = 1e-2F;
@@ -93,7 +93,7 @@ std::vector<std::string> takeProblems(const engine::RecordedTake& take, double s
         problems.push_back(std::format(
             "lost {} ms of input because the disk fell behind, and the take keeps silence there so later audio stays "
             "in time; close other apps that write to disk and record again",
-            std::llround(static_cast<double>(take.droppedFrames) * kMillisecondsPerSecond / sampleRate)));
+            std::llround(static_cast<double>(take.droppedFrames) * core::kMillisecondsPerSecond / sampleRate)));
     }
     if (take.nonFiniteSamples > 0) {
         problems.push_back(std::format(
@@ -141,10 +141,8 @@ ProjectController::ProjectController(const Registry& registry, std::unique_ptr<e
     connect(this, &ProjectController::transportChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::partsChanged);
     connect(this, &ProjectController::projectChanged, this, &ProjectController::gameParamsChanged);
-    connect(this, &ProjectController::projectChanged, this,
-            [this] { warpRenders_.sync(project_.document(), folder_, sampleRate()); });
-    connect(&warpRenders_, &WarpRenders::rendered, this, &ProjectController::reconvertWarped);
-    connect(&warpRenders_, &WarpRenders::onsetsAnalyzed, this, [this] {
+    connect(&warpRenders_, &WarpRenders::rendered, this, &ProjectController::updateTrackErrors);
+    connect(&onsets_, &OnsetCache::analyzed, this, [this] {
         ++onsetsRevision_;
         emit onsetsAnalyzed();
     });
@@ -225,6 +223,7 @@ void ProjectController::write() {
     }
     rememberDiskTime();
     setEdited(false);
+    warpRenders_.prune(folder_);
 }
 
 void ProjectController::rememberDiskTime() {
@@ -413,17 +412,6 @@ void ProjectController::flush() {
 void ProjectController::reconvert(const model::TrackId& id) {
     engineTracks_.tracks.erase(id.value);
     scheduleFlush();
-}
-
-void ProjectController::reconvertWarped() {
-    for (const model::Track& track : project_.document().tracks) {
-        if (std::ranges::any_of(track.clips, [](const model::Clip& clip) {
-                const auto* audio = std::get_if<model::AudioClip>(&clip);
-                return audio != nullptr && !audio->warp.empty();
-            })) {
-            reconvert(track.id);
-        }
-    }
 }
 
 void ProjectController::refreshDevices() {
@@ -832,7 +820,8 @@ void ProjectController::logStreamChanges() {
                       .arg(devices.join(" + "))
                       .arg(layout.sampleRate)
                       .arg(layout.maxFrames)
-                      .arg(std::lround(static_cast<double>(layout.outputLatency) * 1000.0 / layout.sampleRate));
+                      .arg(std::lround(static_cast<double>(layout.outputLatency) * core::kMillisecondsPerSecond /
+                                       layout.sampleRate));
     }
     if (summary != streamSummary_) {
         streamSummary_ = summary;
@@ -882,8 +871,9 @@ void ProjectController::applyPluginEdits() {
 void ProjectController::updateTrackErrors() {
     QVariantMap errors;
     const std::vector<engine::SessionError> takeErrorList = takeErrors();
+    const std::vector<engine::SessionError> warpErrors = warpRenders_.errors();
     for (const auto* list : {&engine_.sessionErrors(), &std::as_const(routeErrors_), &takeErrorList,
-                             &instruments_.errors(), &std::as_const(registeredWarnings_)}) {
+                             &instruments_.errors(), &std::as_const(registeredWarnings_), &warpErrors}) {
         for (const engine::SessionError& error : *list) {
             const QString id = QString::fromStdString(error.trackId);
             const QString previous = errors.value(id).toString();
@@ -1125,8 +1115,8 @@ QVariantList ProjectController::clipOnsets(const QString& clip, const QVariantLi
                                                .tick = entry.value("tick").toLongLong() - audio->start};
                   }) |
                   std::ranges::to<std::vector>();
-    const auto analysis = warpRenders_.analyzedOnsets(clipFile(warped, folder_), kDefaultOnsetSensitivity);
-    if (analysis == nullptr) {
+    const auto analysis = onsets_.analysis(audioClipPath(warped, folder_), kDefaultOnsetSensitivity);
+    if (analysis == nullptr || !analysis->error.empty()) {
         return {};
     }
     return app::clipOnsets(warped, *analysis, project_.document().tempo, sampleRate()) |
@@ -1139,8 +1129,7 @@ QVariantList ProjectController::clipOnsets(const QString& clip, const QVariantLi
 }
 
 double ProjectController::msBetween(qint64 from, qint64 to) const {
-    const core::TempoMap& tempo = project_.document().tempo;
-    return (tempo.ticksToSeconds(to) - tempo.ticksToSeconds(from)) * 1000.0;
+    return project_.document().tempo.msBetween(from, to);
 }
 
 void keepViewWithProject(ProjectController& controller, Nav& nav) {

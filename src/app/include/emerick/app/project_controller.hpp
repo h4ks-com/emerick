@@ -21,6 +21,7 @@
 
 #include "emerick/app/instruments.hpp"
 #include "emerick/app/nav.hpp"
+#include "emerick/app/onset_cache.hpp"
 #include "emerick/app/peak_cache.hpp"
 #include "emerick/app/registry.hpp"
 #include "emerick/app/session_mapping.hpp"
@@ -103,6 +104,7 @@ public:
     [[nodiscard]] const Registry& registry() const { return registry_; }
     [[nodiscard]] engine::Engine& engine() { return engine_; }
     [[nodiscard]] WarpRenders& warpRenders() { return warpRenders_; }
+    [[nodiscard]] OnsetCache& onsets() { return onsets_; }
     [[nodiscard]] const engine::Engine& engine() const { return engine_; }
     // The project bundle, a folder named "<name>.erk" holding project.json and audio/.
     [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }
@@ -189,8 +191,6 @@ public:
     // Converts the track for the engine again at the next flush, for a track type whose engine track changes with no
     // edit, such as a vocal track once a phrase renders.
     void reconvert(const model::TrackId& id);
-    // Converts every track with a warped clip again, so the clips that rendered play their renders.
-    void reconvertWarped();
     // Tests turn this off, since whether the app is active depends on the host and not on the test.
     void setWarmWhileActive(bool enabled) { warmWhileActive_ = enabled; }
     // Replaces the system's microphone permission with another reading, for tests.
@@ -357,6 +357,7 @@ private:
     std::filesystem::file_time_type writtenAt_;
     QTimer autosaveTimer_;
     EngineTrackCache engineTracks_;
+    OnsetCache onsets_;
     WarpRenders warpRenders_;
     std::set<std::string> sessionTracks_;
     std::set<std::string> sessionAudioTracks_;

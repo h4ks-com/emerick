@@ -1,12 +1,14 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
-#include <string>
+#include <string_view>
 #include <vector>
+
+#include "emerick/core/warp_map.hpp"
 
 namespace emerick::engine {
 
@@ -15,28 +17,16 @@ namespace emerick::engine {
 // follows the speed.
 enum class StretchMode : std::uint8_t { poly, mono, slice, speed };
 
-// The source frame that plays at the target frame of the output, both counted at the source's sample rate.
-struct WarpPoint {
-    double source = 0.0;
-    double target = 0.0;
+// The ids of the stretch modes, in the order of StretchMode.
+inline constexpr std::array<std::string_view, 4> kStretchModeIds{"poly", "mono", "slice", "speed"};
 
-    bool operator==(const WarpPoint&) const = default;
-};
-
-// Why the points cannot warp, or nullopt when each point lies after the one before in both source and target.
-std::optional<std::string> warpError(std::span<const WarpPoint> points);
-// The output length over the source length of each stretch between neighbouring points.
-std::vector<double> segmentRatios(std::span<const WarpPoint> points);
-// The source position that plays at target. Before the first point and after the last the audio plays at its own
-// speed, so no points play the source as it is.
-double sourceAt(std::span<const WarpPoint> points, double target);
-double targetAt(std::span<const WarpPoint> points, double source);
+inline std::string_view stretchModeId(StretchMode mode) { return kStretchModeIds.at(static_cast<std::size_t>(mode)); }
 
 using Channels = std::vector<std::vector<float>>;
 
 // Renders frames of output in which each point's source frame plays at its target frame, reading silence outside the
 // input. A render that sees cancel set returns early with what it has.
-Channels renderWarped(const Channels& input, std::span<const WarpPoint> points, std::size_t frames, StretchMode mode,
-                      double sampleRate, const std::atomic<bool>& cancel);
+Channels renderWarped(const Channels& input, std::span<const core::WarpPoint> points, std::size_t frames,
+                      StretchMode mode, double sampleRate, const std::atomic<bool>& cancel);
 
 }  // namespace emerick::engine

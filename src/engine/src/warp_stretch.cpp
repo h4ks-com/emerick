@@ -16,6 +16,9 @@ namespace emerick::engine {
 
 namespace {
 
+using core::sourceAt;
+using core::WarpPoint;
+
 constexpr std::size_t kBlock = 8192;
 // The stretcher moves on to the next key frame's ratio only at the start of a process call, so short calls keep each
 // point within one analysis hop of where it was asked to land.

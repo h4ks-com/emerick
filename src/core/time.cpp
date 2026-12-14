@@ -43,6 +43,10 @@ double TempoMap::ticksToSeconds(Ticks ticks) const {
     return static_cast<double>(ticks) / static_cast<double>(kTicksPerQuarter) * 60.0 / bpm;
 }
 
+double TempoMap::msBetween(Ticks from, Ticks to) const {
+    return (ticksToSeconds(to) - ticksToSeconds(from)) * kMillisecondsPerSecond;
+}
+
 Ticks TempoMap::secondsToTicks(double seconds) const {
     return std::llround(seconds * bpm / 60.0 * static_cast<double>(kTicksPerQuarter));
 }

@@ -19,6 +19,7 @@
 #include "emerick/core/plugin_format.hpp"
 #include "emerick/model/automation.hpp"
 #include "emerick/model/clip_edit.hpp"
+#include "emerick/model/clip_warp.hpp"
 #include "emerick/model/controls.hpp"
 #include "emerick/model/midi_notes.hpp"
 #include "gm_sounds.hpp"
@@ -51,24 +52,6 @@ QVariantList noteList(const model::MidiClip& clip, core::Ticks from) {
            std::ranges::to<QVariantList>();
 }
 
-// The second of the file a warped clip plays at a second of the timeline: linear between its markers, and at the file's
-// speed outside them, as its render plays.
-double warpedSourceSeconds(const model::AudioClip& clip, const core::TempoMap& tempo, double seconds) {
-    const auto timeline = [&](const model::WarpMarker& marker) {
-        return tempo.ticksToSeconds(clip.start + marker.tick);
-    };
-    const auto after = std::ranges::find_if(clip.warp, [&](const auto& marker) { return timeline(marker) > seconds; });
-    if (after == clip.warp.begin() || after == clip.warp.end()) {
-        const model::WarpMarker& nearest = after == clip.warp.begin() ? clip.warp.front() : clip.warp.back();
-        return nearest.srcSec + seconds - timeline(nearest);
-    }
-    const model::WarpMarker& before = *std::prev(after);
-    const double share = (seconds - timeline(before)) / (timeline(*after) - timeline(before));
-    return before.srcSec + share * (after->srcSec - before.srcSec);
-}
-
-// The stretch of a warped clip between each pair of neighbors among its start, its markers and its end, with the span
-// of the file each stretch plays, in frames at the sample rate, so the view draws the waveform as it will play.
 QVariantList warpSegments(const model::AudioClip& clip, const RowContext& context) {
     const core::TempoMap& tempo = context.tempo;
     const core::Ticks end = clip.start + clip.length;
@@ -83,8 +66,8 @@ QVariantList warpSegments(const model::AudioClip& clip, const RowContext& contex
     for (std::size_t index = 1; index < edges.size(); ++index) {
         const double first = tempo.ticksToSeconds(edges[index - 1]);
         const double last = tempo.ticksToSeconds(edges[index]);
-        const double from = warpedSourceSeconds(clip, tempo, first);
-        const double played = warpedSourceSeconds(clip, tempo, last) - from;
+        const double from = model::warpedSourceSeconds(clip, tempo, context.sampleRate, first);
+        const double played = model::warpedSourceSeconds(clip, tempo, context.sampleRate, last) - from;
         segments.append(QVariantMap{{"start", QVariant::fromValue(edges[index - 1])},
                                     {"end", QVariant::fromValue(edges[index])},
                                     {"offset", QVariant::fromValue(std::llround(from * context.sampleRate))},

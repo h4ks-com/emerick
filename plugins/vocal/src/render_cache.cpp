@@ -16,6 +16,7 @@
 
 #include "emerick/app/audio_file.hpp"
 #include "emerick/app/registry.hpp"
+#include "emerick/app/sha256.hpp"
 #include "emerick/model/json.hpp"
 #include "emerick/vocal/resample.hpp"
 
@@ -95,13 +96,7 @@ std::string folderStamp(const std::vector<std::filesystem::path>& folders) {
 }
 
 std::string renderKey(std::string_view voice, std::string_view version, const Phrase& phrase) {
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    for (const std::string_view part : {voice, version}) {
-        hash.addData(QByteArrayView(part.data(), static_cast<qsizetype>(part.size())));
-        hash.addData(QByteArrayView("\n"));
-    }
-    hash.addData(QByteArray::fromStdString(phraseJson(phrase).dump()));
-    return hash.result().toHex().toStdString();
+    return app::sha256Hex(std::string{voice} + "\n" + std::string{version} + "\n" + phraseJson(phrase).dump());
 }
 
 std::filesystem::path renderFile(const std::filesystem::path& folder, const std::string& key) {

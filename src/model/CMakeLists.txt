@@ -1,6 +1,7 @@
 add_library(emerick_model
     automation.cpp
     clip_edit.cpp
+    clip_warp.cpp
     command.cpp
     controls.cpp
     document.cpp

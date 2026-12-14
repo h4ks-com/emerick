@@ -19,6 +19,7 @@ TEST_CASE("ticks convert to seconds and frames at the project tempo") {
     CHECK(map.ticksToSeconds(kTicksPerQuarter) == 0.625);
     CHECK(map.ticksToFrames(map.ticksPerBar(), 48000.0) == 120000);
     CHECK(map.framesToTicks(120000, 48000.0) == map.ticksPerBar());
+    CHECK(map.msBetween(kTicksPerQuarter, 0) == -625.0);
 }
 
 TEST_CASE("bar.beat.tick parses and formats") {

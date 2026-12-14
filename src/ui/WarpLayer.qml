@@ -2,8 +2,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Emerick.App
 
-// An audio clip's warp view: a faint line on each onset, which a click turns into a warp marker, and a solid line on
-// each marker, which a drag moves while the audio on both sides stretches, or with Alt slides the audio under it.
 Item {
     id: root
 

@@ -142,6 +142,24 @@ Json editTake(ProjectController& controller, const TakeTarget& target, const std
     return groupState(track, target.group, controller.project().document().tempo);
 }
 
+// A take's title comes from its place on the track, which deleting the other takes changes, so we name the kept clip.
+Json keepTake(ProjectController& controller, const TakeTarget& target) {
+    requireMember(target);
+    const std::vector<TakeEntry> entries = takeEntries(*target.track, target.group);
+    const std::string title = std::ranges::find_if(entries, [&](const TakeEntry& entry) {
+                                  return model::clipId(*entry.clip) == target.take;
+                              })->title;
+    const model::TrackId trackId = target.track->id;
+    controller.project().editTrack(trackId, "keep take", [&](model::Track& track) {
+        model::keepTake(track, target.group, target.take).value();
+        model::setClipName(
+            *std::ranges::find_if(track.clips,
+                                  [&](const model::Clip& clip) { return model::clipId(clip) == target.take; }),
+            title);
+    });
+    return groupState(*controller.project().track(trackId), target.group, controller.project().document().tempo);
+}
+
 std::vector<MenuChoice> takeChoices(const ProjectController& controller, const Nav& nav) {
     const std::optional<TakeTarget> target = selectedTake(controller, nav);
     if (!target) {
@@ -193,27 +211,30 @@ void registerTakeActions(Registry& registry, ProjectController& controller, Nav&
          .title = "Keep this take",
          .description =
              "Keeps one take, by default the one that plays, deletes the other takes of its group and leaves "
-             "the kept take as a plain clip. Without group the selected clip is the take to keep.",
+             "the kept take as a plain clip named with its take title. Without group the selected clip is the take to "
+             "keep.",
          .aliases = {"keep take", "delete other takes"},
          .category = "Takes",
          .appliesTo = selectionIsTake,
          .schema = {{"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
-         .run =
-             [&controller, &nav](const Json& params) {
-                 return editTake(controller, resolveTake(controller, nav, params, true), "keep take", model::keepTake);
-             },
+         .run = [&controller,
+                 &nav](const Json& params) { return keepTake(controller, resolveTake(controller, nav, params, true)); },
          .menus = {kClipContextMenu}});
-    registry.addAction(
-        {.id = "take.delete",
-         .title = "Delete take",
-         .description = "Deletes one take of a group. The newest take left plays when the deleted take played.",
-         .aliases = {"remove take"},
-         .category = "Takes",
-         .schema = {{"required", {"group", "take"}},
-                    {"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
-         .run = [&controller, &nav](const Json& params) {
-             return editTake(controller, resolveTake(controller, nav, params, false), "delete take", model::deleteTake);
-         }});
+    registry.addAction({.id = "take.delete",
+                        .title = "Delete take",
+                        .description =
+                            "Deletes one take of a group. The newest take left plays when the deleted take played. "
+                            "Without group the selected clip is the take to delete.",
+                        .aliases = {"remove take"},
+                        .category = "Takes",
+                        .appliesTo = selectionIsTake,
+                        .schema = {{"properties", {{"group", {{"type", "string"}}}, {"take", {{"type", "string"}}}}}},
+                        .run =
+                            [&controller, &nav](const Json& params) {
+                                return editTake(controller, resolveTake(controller, nav, params, false), "delete take",
+                                                model::deleteTake);
+                            },
+                        .menus = {kClipContextMenu}});
 }
 
 }  // namespace emerick::app

@@ -103,10 +103,16 @@ TEST_CASE("take actions change one group as one undo step each") {
     Json clips = projectState(*rig.controller).at("tracks").at(0).at("clips");
     REQUIRE(clips.size() == 1);
     CHECK(clips[0].at("id") == last);
+    CHECK(clips[0].at("name") == before.at("takes")[2].at("title"));
     CHECK_FALSE(clips[0].contains("takeGroup"));
     CHECK(clips[0].at("muted") == false);
     rig.run("project.undo");
     CHECK(recording.groups()[0].at("takes").size() == 3);
+
+    rig.run("selection.set", {{"clips", {first}}});
+    CHECK(rig.registry.appliesTo("take.delete", {}));
+    CHECK(rig.run("take.delete").at("takes").size() == 2);
+    rig.run("project.undo");
 
     CHECK(rig.run("take.delete", {{"group", group}, {"take", last}}).at("active") == before.at("takes")[1].at("take"));
     CHECK(rig.run("take.delete", {{"group", group}, {"take", first}}).at("takes").empty());

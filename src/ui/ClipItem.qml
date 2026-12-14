@@ -39,7 +39,7 @@ Item {
     width: Math.max(2 * Theme.hairline, (end - start) * pixelsPerTick)
     visible: inView
     opacity: muted ? Theme.mutedOpacity : 1
-    z: editing ? 1 : 0
+    z: editing ? 2 : clip.takeGroup !== undefined && !clipMuted ? 1 : 0
 
     function sceneX(area, mouse) {
         return area.mapToItem(null, mouse.x, 0).x

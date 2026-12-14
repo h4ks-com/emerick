@@ -137,6 +137,7 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     const model::Track& track = trackOf(main, keys);
     CHECK(model::activeTake(track, group) == &track.clips.front());
     CHECK(main.rig.controller->project().undoName() == "play take");
+    CHECK(main.item("clip:" + qid(clips[0].value))->z() > main.item("clip:" + qid(clips[1].value))->z());
     main.rig.run("project.undo");
     MainWindow::settle();
 }

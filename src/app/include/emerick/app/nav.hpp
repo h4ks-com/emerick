@@ -58,6 +58,7 @@ class Nav : public QObject {
     Q_PROPERTY(QStringList selectedNotes READ selectedNotes WRITE setSelectedNotes NOTIFY selectionChanged)
     Q_PROPERTY(int keyHeight READ keyHeight WRITE setKeyHeight NOTIFY viewChanged)
     Q_PROPERTY(bool automationOpen READ automationOpen WRITE setAutomationOpen NOTIFY changed)
+    Q_PROPERTY(QStringList hiddenTracks READ hiddenTracks WRITE setHiddenTracks NOTIFY changed)
     Q_PROPERTY(QVariantMap automationLanes READ automationLanes WRITE setAutomationLanes NOTIFY changed)
     Q_PROPERTY(QVariantMap stripWidths READ stripWidths WRITE setStripWidths NOTIFY changed)
     Q_PROPERTY(QStringList selectedPoints READ selectedPoints WRITE setSelectedPoints NOTIFY selectionChanged)
@@ -118,6 +119,8 @@ public:
     // Whether tracks show their automation lanes, and per track id the parameters its lanes show, gain by default.
     // The first lane draws over the clips and each further lane gets its own row below the track.
     [[nodiscard]] bool automationOpen() const { return automationOpen_; }
+    // Tracks the track list leaves out, which a video render sets for the tracks nobody hears.
+    [[nodiscard]] QStringList hiddenTracks() const { return hiddenTracks_; }
     [[nodiscard]] QVariantMap automationLanes() const { return automationLanes_; }
     [[nodiscard]] QStringList shownLanes(const QString& trackId) const {
         const QStringList shown = automationLanes_.value(trackId).toStringList();
@@ -202,6 +205,7 @@ public:
         assign(keyHeight_, std::clamp(value, kMinKeyHeight, kMaxKeyHeight), &Nav::viewChanged);
     }
     void setAutomationOpen(bool value) { assign(automationOpen_, value, &Nav::changed); }
+    void setHiddenTracks(const QStringList& value) { assign(hiddenTracks_, value, &Nav::changed); }
     void setAutomationLanes(const QVariantMap& value) { assign(automationLanes_, value, &Nav::changed); }
     void setStripWidths(const QVariantMap& value) { assign(stripWidths_, value, &Nav::changed); }
     Q_INVOKABLE int setStripWidth(const QString& trackId, int width) {
@@ -393,6 +397,7 @@ private:
     QVariantMap editingBlock_;
     int keyHeight_ = kDefaultKeyHeight;
     bool automationOpen_ = false;
+    QStringList hiddenTracks_;
     QVariantMap automationLanes_;
     QVariantMap stripWidths_;
     QStringList selectedPoints_;

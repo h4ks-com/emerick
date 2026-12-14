@@ -359,10 +359,12 @@ Rectangle {
                 ? paramLanes.map(lane => ({game: lane, param: automationParams.find(param => param.id === lane.param)}))
                             .filter(entry => entry.param)
                 : []
+            readonly property bool hidden: Nav.hiddenTracks.includes(trackId)
             readonly property bool dropTarget: area.dragRows !== 0 && index === area.dragFrom + area.dragRows
             readonly property color trackColor: Theme.trackColors[colorIndex % Project.trackColorCount]
             width: ListView.view.width
-            height: Nav.trackHeight * (1 + extraLanes.length + paramRows.length)
+            visible: !hidden
+            height: hidden ? 0 : Nav.trackHeight * (1 + extraLanes.length + paramRows.length)
 
             Item {
                 objectName: "lane:" + row.trackId

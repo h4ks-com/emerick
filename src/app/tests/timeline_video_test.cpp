@@ -25,6 +25,15 @@ TEST_CASE("a video has a frame for every started frame period of its range") {
     CHECK(videoFrameCount(tempo, 0, tempo.secondsToTicks(2.01), 10) == 21);
 }
 
+TEST_CASE("a fitted layout keeps the base height while the rows fit and grows to give every row the shortest height") {
+    constexpr double kChrome = 120;
+    CHECK(videoLayoutHeight(720, kChrome, 5) == 720);
+    CHECK(videoLayoutHeight(720, kChrome, 16) == 720);
+    CHECK(videoLayoutHeight(720, kChrome, 27) == kChrome + (27 * kMinTrackHeight));
+    CHECK(videoLayoutHeight(720, kChrome, 40) > videoLayoutHeight(720, kChrome, 27));
+    CHECK(videoLayoutHeight(720, kChrome, 0) == 720);
+}
+
 TEST_CASE("frame n shows the tick n over fps seconds after the start") {
     const core::TempoMap tempo = tempoAt(90);
     const core::Ticks from = tempo.ticksPerBar();

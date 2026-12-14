@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QImage>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 
@@ -21,6 +22,9 @@ inline constexpr double kVideoBaseHeight = 720;
 // Frame n shows the position n / fps seconds after from, so the picture follows the tempo map as the audio does.
 int videoFrameCount(const core::TempoMap& tempo, core::Ticks from, core::Ticks to, double fps);
 core::Ticks videoFrameTicks(const core::TempoMap& tempo, core::Ticks from, int frame, double fps);
+// The height in layout points a fitted frame is drawn at: baseHeight, or taller when rows of the shortest track height
+// need more than baseHeight leaves below chromeHeight, the header, ruler and marker lane.
+double videoLayoutHeight(double baseHeight, double chromeHeight, std::size_t rows);
 // The left edge of lanes visibleTicks wide, which holds the playhead at kVideoPlayheadLead once it gets there.
 double videoScrollTicks(core::Ticks playhead, core::Ticks from, double visibleTicks);
 
@@ -31,9 +35,15 @@ struct VideoRequest {
     double fps = 30;
     core::Ticks from = 0;
     core::Ticks to = 0;
-    // Keeps the zoom and track height the view has, where by default the frame shows kVideoBarsVisible bars and fits
-    // the tracks to its height.
+    // Keeps the zoom and track height the view has, where by default the frame shows kVideoBarsVisible bars at a
+    // 720 point high layout and fits the tracks to its height.
     bool currentView = false;
+    // The height in layout points the frame is drawn at, then scaled to the frame's pixels: a taller layout draws the
+    // views smaller, so the frame shows more bars and thinner rows. Zero draws a fitted view at the height that shows
+    // every track and the current view at kVideoBaseHeight.
+    double layoutHeight = 0;
+    // Leaves the muted tracks out of the frame and out of the fit.
+    bool hideMuted = false;
 };
 
 // The frames of a request: VideoFrame drawn offscreen at each frame's position. The views share Nav
@@ -48,6 +58,8 @@ public:
     TimelineFrames& operator=(TimelineFrames&&) = delete;
 
     [[nodiscard]] int count() const { return count_; }
+    // The ticks the lanes of a frame span.
+    [[nodiscard]] double visibleTicks() const { return visibleTicks_; }
     // The frame in RGB32, request.width by request.height.
     QImage frame(int index);
 
@@ -63,6 +75,7 @@ private:
         QStringList points;
         QVariantMap blocks;
         QString marker;
+        QStringList hiddenTracks;
     };
 
     Nav& nav_;

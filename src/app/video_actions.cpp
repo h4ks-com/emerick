@@ -28,6 +28,7 @@ constexpr int kMinVideoSide = 128;
 constexpr double kMaxFps = 60;
 constexpr const char* kVideoRenderAction = "video.render";
 constexpr int kDrawMs = 50;
+constexpr double kMinLayoutHeight = 240;
 
 int videoSide(const Json& params, const std::string& key, int fallback, int maximum) {
     const int side = optionalParam<int>(params, key).value_or(fallback);
@@ -73,10 +74,15 @@ std::unique_ptr<VideoJob> prepareVideo(const Registry& registry, ProjectControll
                     .fps = optionalParam<double>(params, "fps").value_or(VideoRequest{}.fps),
                     .from = range.from,
                     .to = range.to,
-                    .currentView = view == "current"};
+                    .currentView = view == "current",
+                    .layoutHeight = optionalParam<double>(params, "layoutHeight").value_or(0),
+                    .hideMuted = optionalParam<bool>(params, "hideMuted").value_or(false)};
     const VideoRequest& request = job->request;
     if (request.fps < 1 || request.fps > kMaxFps) {
         throw AppError(std::format("give fps from 1 to {}", kMaxFps));
+    }
+    if (request.layoutHeight != 0 && request.layoutHeight < kMinLayoutHeight) {
+        throw AppError(std::format("give layoutHeight as at least {} points", kMinLayoutHeight));
     }
     if (!job->folder.isValid()) {
         throw AppError("cannot render: no temporary folder: " + job->folder.errorString().toStdString());
@@ -217,7 +223,9 @@ void registerVideoActions(Registry& registry, ProjectController& controller, Nav
                         {"width", {{"type", "integer"}, {"minimum", kMinVideoSide}, {"maximum", kMaxVideoWidth}}},
                         {"height", {{"type", "integer"}, {"minimum", kMinVideoSide}, {"maximum", kMaxVideoHeight}}},
                         {"fps", {{"type", "number"}, {"minimum", 1}, {"maximum", kMaxFps}}},
-                        {"view", {{"type", "string"}, {"enum", {"fit", "current"}}}}});
+                        {"view", {{"type", "string"}, {"enum", {"fit", "current"}}}},
+                        {"layoutHeight", {{"type", "number"}, {"minimum", kMinLayoutHeight}}},
+                        {"hideMuted", {{"type", "boolean"}}}});
     registry.addAction(
         {.id = kVideoRenderAction,
          .title = "Render video",
@@ -227,9 +235,12 @@ void registerVideoActions(Registry& registry, ProjectController& controller, Nav
              "to path. width and height default to 1920 and 1080 (1280 and 720 also suit), fps to 30; from and to "
              "take ticks or bar.beat.tick and default to the project start and end. The frames show the timeline as "
              "the view has it, with the automation lanes on show; view fit, the default, shows {} bars and fits the "
-             "tracks to the height, and view current keeps the view's zoom and track height. Needs ffmpeg beside the "
-             "app or on PATH.",
-             kVideoBarsVisible),
+             "tracks to the height, and view current keeps the view's zoom and track height. view fit counts the "
+             "automation lane rows and draws a taller layout when the tracks need it, so every track shows; hideMuted "
+             "leaves the muted tracks out. layoutHeight sets the layout height in points the frame is drawn at "
+             "(default {} for view current), and a taller layout draws the views smaller, so a bigger video shows more "
+             "bars and thinner rows. Needs ffmpeg beside the app or on PATH.",
+             kVideoBarsVisible, kVideoBaseHeight),
          .aliases = {"export video", "timeline video", "render movie"},
          .keywords = {"mp4", "movie", "h264", "share", "post"},
          .category = "Export",

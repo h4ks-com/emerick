@@ -156,11 +156,15 @@ namespace {
 // another, as the track list draws them.
 std::size_t timelineRows(const Registry& registry, const Nav& nav, const ProjectController& controller) {
     const model::Document& document = controller.project().document();
-    if (!nav.automationOpen()) {
-        return document.tracks.size();
-    }
     std::size_t rows = 0;
     for (const model::Track& track : document.tracks) {
+        if (nav.hiddenTracks().contains(qs(track.id.value))) {
+            continue;
+        }
+        if (!nav.automationOpen()) {
+            ++rows;
+            continue;
+        }
         const std::vector<AutomationParam> params =
             automationParams(registry, document, track, controller.instruments().insertPlugins());
         const QStringList shown = nav.shownLanes(qs(track.id.value));
@@ -172,6 +176,10 @@ std::size_t timelineRows(const Registry& registry, const Nav& nav, const Project
 }
 
 }  // namespace
+
+double videoLayoutHeight(double baseHeight, double chromeHeight, std::size_t rows) {
+    return std::max(baseHeight, std::ceil(chromeHeight + (static_cast<double>(rows) * kMinTrackHeight)));
+}
 
 int videoFrameCount(const core::TempoMap& tempo, core::Ticks from, core::Ticks to, double fps) {
     const double seconds = tempo.ticksToSeconds(to) - tempo.ticksToSeconds(from);
@@ -200,7 +208,8 @@ TimelineFrames::TimelineFrames(ViewEngine& views, Nav& nav, ProjectController& c
              .clips = nav.selectedClips(),
              .points = nav.selectedPoints(),
              .blocks = nav.selectedBlocks(),
-             .marker = nav.selectedMarker()} {
+             .marker = nav.selectedMarker(),
+             .hiddenTracks = nav.hiddenTracks()} {
     const model::Document& document = controller.project().document();
     const core::TempoMap& tempo = document.tempo;
     waitForPeaks(views.peaks(), document, controller.folder());
@@ -216,21 +225,36 @@ TimelineFrames::TimelineFrames(ViewEngine& views, Nav& nav, ProjectController& c
     nav.setSelectedPoints({});
     nav.setSelectedBlocks({});
     nav.setSelectedMarker({});
+    if (request.hideMuted) {
+        nav.setHiddenTracks(document.tracks | std::views::filter(&model::Track::mute) |
+                            std::views::transform([](const model::Track& track) { return qs(track.id.value); }) |
+                            std::ranges::to<QStringList>());
+    }
     const QSizeF size{QSize{request.width, request.height}};
     const double ratio = view_.devicePixelRatio();
-    const double scale = size.height() / kVideoBaseHeight / ratio;
-    frame->setParentItem(view_.contentItem());
-    frame->setTransformOrigin(QQuickItem::TopLeft);
-    frame->setScale(scale);
-    frame->setSize(size / ratio / scale);
+    const auto layOut = [&](double layoutHeight) {
+        const double scale = size.height() / layoutHeight / ratio;
+        frame->setParentItem(view_.contentItem());
+        frame->setTransformOrigin(QQuickItem::TopLeft);
+        frame->setScale(scale);
+        frame->setSize(size / ratio / scale);
+    };
+    layOut(kVideoBaseHeight);
     const auto* tracks = frame->findChild<QQuickItem*>("video.tracks");
-    const double laneWidth = tracks->property("laneWidth").toDouble();
+    const double lanesTop = tracks->property("lanesTop").toDouble();
     if (!request.currentView) {
-        nav.setPixelsPerTick(laneWidth / static_cast<double>(kVideoBarsVisible * tempo.ticksPerBar()));
-        if (!document.tracks.empty()) {
-            nav.setTrackHeight(static_cast<int>((tracks->height() - tracks->property("lanesTop").toDouble()) /
-                                                static_cast<double>(timelineRows(views.registry(), nav, controller))));
-        }
+        const double baseLaneWidth = tracks->property("laneWidth").toDouble();
+        nav.setPixelsPerTick(baseLaneWidth / static_cast<double>(kVideoBarsVisible * tempo.ticksPerBar()));
+    }
+    const std::size_t rows = timelineRows(views.registry(), nav, controller);
+    if (request.layoutHeight > 0) {
+        layOut(request.layoutHeight);
+    } else if (!request.currentView) {
+        layOut(videoLayoutHeight(kVideoBaseHeight, tracks->y() + lanesTop, rows));
+    }
+    const double laneWidth = tracks->property("laneWidth").toDouble();
+    if (!request.currentView && rows > 0) {
+        nav.setTrackHeight(static_cast<int>((tracks->height() - lanesTop) / static_cast<double>(rows)));
     }
     visibleTicks_ = laneWidth / nav.pixelsPerTick();
 }
@@ -247,6 +271,7 @@ TimelineFrames::~TimelineFrames() {
     nav_.setSelectedPoints(saved_.points);
     nav_.setSelectedBlocks(saved_.blocks);
     nav_.setSelectedMarker(saved_.marker);
+    nav_.setHiddenTracks(saved_.hiddenTracks);
 }
 
 QImage TimelineFrames::frame(int index) {

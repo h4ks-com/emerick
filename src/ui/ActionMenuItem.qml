@@ -21,7 +21,11 @@ GlassMenuItem {
         onTriggered: {
             // A checkable action flips itself when triggered, so we bind it to the registry's state again.
             checked = Qt.binding(() => item.marked)
-            Registry.activate(item.actionId, item.params ?? {})
+            // The action can rebuild the menu's items and drop this one before the menu hears of the click, so we
+            // close the menu first, and a context menu clears its target on close, so we read the params before.
+            const params = item.params ?? {}
+            item.menu?.dismiss()
+            Registry.activate(item.actionId, params)
         }
     }
 }

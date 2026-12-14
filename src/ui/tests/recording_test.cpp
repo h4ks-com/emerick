@@ -171,6 +171,46 @@ TEST_CASE("only a take of a group shows a take title, and the inspector names a 
     MainWindow::settle();
 }
 
+TEST_CASE("the takes badge of stacked takes opens one menu, and picking a take closes it") {
+    MainWindow& main = MainWindow::instance();
+    const std::string pad = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");
+    std::vector<model::ClipId> clips;
+    main.rig.controller->project().editTrack(model::TrackId{pad}, "add takes", [&](model::Track& track) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = 1920;
+            clip.muted = muted;
+            clip.takeGroup = model::TakeGroupId{"picked-group"};
+            clips.push_back(clip.id);
+            track.clips.emplace_back(std::move(clip));
+        }
+    });
+    MainWindow::settle();
+    const auto menuOf = [&](const model::ClipId& clip) {
+        const QString badge = "take.setActive:" + qid(clip.value);
+        return findHidden(main.window->contentItem(), badge)->findChild<QObject*>(badge + ":menu");
+    };
+    QObject* menu = menuOf(clips[1]);
+    QObject* hidden = menuOf(clips[0]);
+    REQUIRE(menu != nullptr);
+    REQUIRE(hidden != nullptr);
+
+    main.click(main.item("take.setActive:" + qid(clips[1].value)));
+    REQUIRE(processUntil([&] { return menu->property("opened").toBool(); }));
+    CHECK_FALSE(hidden->property("visible").toBool());
+
+    QQuickItem* first = nullptr;
+    QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
+    REQUIRE(first != nullptr);
+    main.click(first);
+
+    CHECK(processUntil([&] { return !menu->property("visible").toBool(); }));
+    CHECK_FALSE(hidden->property("visible").toBool());
+    CHECK(main.rig.controller->project().undoName() == "play take");
+    main.rig.run("project.undo");
+    MainWindow::settle();
+}
+
 TEST_CASE("the playing take draws under the recording preview and under every clip of a drag") {
     MainWindow& main = MainWindow::instance();
     const std::string keys = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");

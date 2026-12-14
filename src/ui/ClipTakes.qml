@@ -38,8 +38,10 @@ Item {
         id: hover
     }
 
+    // The badges of a group's takes stack on one spot, so we grab the press and only the topmost badge opens its menu.
     TapHandler {
         enabled: !Registry.readOnly
+        gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: choices.popup(badge, 0, badge.height)
     }
 

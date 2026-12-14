@@ -252,6 +252,46 @@ Json moveClips(const Registry& registry, ProjectController& controller, const Na
     return ids.size() == 1 ? clipResult(controller, id) : clipResults(controller, ids);
 }
 
+// Trims the clip as asked; with selection, the other selected clips get the same shift of the left edge and of the
+// content end.
+Json resizeClips(ProjectController& controller, const Nav& nav, const core::TempoMap& tempo, const Json& params) {
+    const auto id = clipParam(controller.project(), params);
+    const auto start = optionalPosition(params, "start", tempo);
+    const auto end = optionalPosition(params, "end", tempo);
+    const auto length = optionalParam<core::Ticks>(params, "length");
+    if (!start && !length && !end) {
+        throw AppError("pass start, length, end or a mix");
+    }
+    const model::Clip& dragged = clipOf(controller, id);
+    const core::Ticks startShift = start ? *start - model::clipStart(dragged) : 0;
+    const core::Ticks draggedEnd = model::clipStart(dragged) + model::clipLength(dragged);
+    const auto resizeOne = [&](const model::ClipId& target) {
+        model::Clip clip = clipOf(controller, target);
+        const core::Ticks oldLength = model::clipLength(clip);
+        const core::Ticks oldEnd = model::clipStart(clip) + oldLength;
+        if (start) {
+            clip = edited(model::trimStart(clip, model::clipStart(clip) + startShift, tempo, controller.sampleRate()));
+        }
+        if (end) {
+            clip = edited(model::setLength(clip, oldEnd + (*end - draggedEnd) - model::clipStart(clip)));
+        } else if (length) {
+            clip = edited(model::setLength(clip, oldLength + (*length - model::clipLength(dragged))));
+        }
+        return std::pair{target, std::move(clip)};
+    };
+    auto ids = selectedClips(controller, nav);
+    if (!optionalParam<bool>(params, "selection").value_or(false) || !std::ranges::contains(ids, id)) {
+        ids = {id};
+    }
+    const auto plan = ids | std::views::transform(resizeOne) | std::ranges::to<std::vector>();
+    controller.project().group("resize clip", [&] {
+        for (const auto& [target, clip] : plan) {
+            replaceClip(controller, target, "resize clip", clip);
+        }
+    });
+    return ids.size() == 1 ? clipResult(controller, id) : clipResults(controller, ids);
+}
+
 }  // namespace
 
 void deleteClips(ProjectController& controller, const std::vector<model::ClipId>& ids) {
@@ -383,27 +423,10 @@ void registerClipActions(Registry& registry, ProjectController& controller, Nav&
                                     {{"clip", {{"type", "string"}}},
                                      {"start", Json::object()},
                                      {"length", {{"type", "integer"}}},
-                                     {"end", Json::object()}}}},
-                        .run = [&controller, tempo](const Json& params) {
-                            const auto id = clipParam(controller.project(), params);
-                            const auto start = optionalPosition(params, "start", tempo());
-                            const auto end = optionalPosition(params, "end", tempo());
-                            auto length = optionalParam<core::Ticks>(params, "length");
-                            if (!start && !length && !end) {
-                                throw AppError("pass start, length, end or a mix");
-                            }
-                            model::Clip clip = clipOf(controller, id);
-                            if (start) {
-                                clip = edited(model::trimStart(clip, *start, tempo(), controller.sampleRate()));
-                            }
-                            if (end) {
-                                length = *end - model::clipStart(clip);
-                            }
-                            if (length) {
-                                clip = edited(model::setLength(clip, *length));
-                            }
-                            replaceClip(controller, id, "resize clip", std::move(clip));
-                            return clipResult(controller, id);
+                                     {"end", Json::object()},
+                                     {"selection", {{"type", "boolean"}}}}}},
+                        .run = [&controller, &nav, tempo](const Json& params) {
+                            return resizeClips(controller, nav, tempo(), params);
                         }});
     registry.addAction({.id = "clip.split",
                         .title = "Split clip at playhead",

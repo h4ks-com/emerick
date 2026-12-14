@@ -430,7 +430,7 @@ Item {
             const item = content.clipItem
             const target = item.place(pressStart + (item.sceneX(startGrip, mouse) - pressX) / item.pixelsPerTick,
                                       mouse.modifiers)
-            item.drag("clip.resize", {start: Math.min(target, pressEnd - 1)})
+            item.drag("clip.resize", {start: Math.min(target, pressEnd - 1), selection: true})
         }
         onReleased: Registry.endGesture()
         onCanceled: content.clipItem.cancelDrag()
@@ -465,7 +465,7 @@ Item {
             const item = content.clipItem
             const target = item.place(pressEnd + (item.sceneX(endGrip, mouse) - pressX) / item.pixelsPerTick,
                                       mouse.modifiers)
-            item.drag("clip.resize", {end: Math.max(target, item.start + 1)})
+            item.drag("clip.resize", {end: Math.max(target, item.start + 1), selection: true})
         }
         onReleased: Registry.endGesture()
         onCanceled: content.clipItem.cancelDrag()

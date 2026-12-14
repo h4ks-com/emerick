@@ -300,6 +300,38 @@ TEST_CASE("dragging one of several selected clips moves the whole selection by t
     Timeline::settle();
 }
 
+TEST_CASE("dragging an edge of one of several selected clips trims the whole selection in one undo step") {
+    Timeline& timeline = Timeline::instance();
+    const std::string first = timeline.addClip();
+    const std::string track = trackOf(timeline, first);
+    const std::string second =
+        timeline.rig
+            .run("clip.import",
+                 {{"track", track}, {"path", timeline.rig.path("ones-48000.wav").string()}, {"at", "3.1.0"}})
+            .at("id");
+    const std::string other = timeline.rig.run("track.addAudio").at("id");
+    const std::string third =
+        timeline.rig
+            .run("clip.import",
+                 {{"track", other}, {"path", timeline.rig.path("ones-48000.wav").string()}, {"at", "1.1.0"}})
+            .at("id");
+    timeline.rig.run("selection.set", {{"clips", {first, second}}});
+    Timeline::settle();
+    const auto length = timeline.clip(first).length;
+    const auto untouched = timeline.clip(third).length;
+
+    timeline.drag(QString::fromStdString("clip.resize:" + first + ":right"), -960 * timeline.rig.nav.pixelsPerTick());
+    CHECK(timeline.clip(first).length == length - 960);
+    CHECK(timeline.clip(second).length == length - 960);
+    CHECK(timeline.clip(third).length == untouched);
+    CHECK(timeline.rig.nav.selectedClips().size() == 2);
+    CHECK(timeline.rig.controller->project().undoName() == "resize clip");
+    timeline.rig.run("project.undo");
+    CHECK(timeline.clip(first).length == length);
+    CHECK(timeline.clip(second).length == length);
+    Timeline::settle();
+}
+
 TEST_CASE("the wheel scrolls sideways with Shift or a horizontal swipe, zooms with Ctrl and sizes tracks with Alt") {
     Timeline& timeline = Timeline::instance();
     Nav& nav = timeline.rig.nav;

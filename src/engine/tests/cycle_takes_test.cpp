@@ -209,3 +209,25 @@ TEST_CASE("recording without the cycle on makes one plain take") {
     CHECK_FALSE(takes[0].cycled);
     CHECK(readWav(takes[0].audioFile).size() == static_cast<std::size_t>(kPass * 2));
 }
+
+TEST_CASE("a cycle changed while recording leaves the recording on the cycle it started with") {
+    Rig rig;
+    const TempFolder folder;
+    Session session = cycleSession(vocalTrack(), folder.path);
+    rig.engine.setSession(session);
+    rig.audio.setInput("interface", 2, ramp(kPass * 4));
+    startRecordingAtCycle(rig);
+    rig.audio.process(kPass / 2);
+
+    session.cycle = {.start = kCycleStart, .end = kCycleStart + 480, .restart = {}};
+    rig.engine.setSession(session);
+    rig.audio.process(kPass * 2);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 2);
+
+    REQUIRE(takes.size() >= 2);
+    CHECK(takes[0].startTick == kCycleStart);
+    CHECK(takes[0].endTick == kCycleEnd);
+    CHECK(readWav(takes[0].audioFile).size() == static_cast<std::size_t>(kPass));
+    CHECK(readWav(takes[1].audioFile).size() == static_cast<std::size_t>(kPass));
+}

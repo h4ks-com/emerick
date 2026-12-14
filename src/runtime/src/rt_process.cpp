@@ -84,6 +84,9 @@ LoopRange loopRange(const RealtimeState& state, const Snapshot& snapshot) {
                    ? LoopRange{.start = state.part->start, .end = state.part->end, .restart = {}}
                    : LoopRange{};
     }
+    if (state.taking && state.takeCycleFrozen) {
+        return {.start = state.takeCycleStart, .end = state.takeCycleEnd, .restart = snapshot.cycleRestart};
+    }
     return {.start = snapshot.cycleStart, .end = snapshot.cycleEnd, .restart = snapshot.cycleRestart};
 }
 
@@ -92,6 +95,7 @@ void endTake(RealtimeState& state, Snapshot& snapshot) {
         return;
     }
     state.taking = false;
+    state.takeCycleFrozen = false;
     for (TrackState& track : snapshot.tracks) {
         if (track.recorder && track.recorder->recording()) {
             track.recorder->end(state.takePass);
@@ -108,6 +112,9 @@ void updateTake(RealtimeState& state, Snapshot& snapshot) {
         state.takeWrapCount = 0;
         const Ticks startTick = snapshot.tempo.framesToTicks(state.frame, snapshot.sampleRate);
         const bool cycling = loopRange(state, snapshot).active();
+        state.takeCycleFrozen = cycling;
+        state.takeCycleStart = snapshot.cycleStart;
+        state.takeCycleEnd = snapshot.cycleEnd;
         for (TrackState& track : snapshot.tracks) {
             if (track.armed && track.recorder) {
                 track.recorder->begin(startTick, track.recordDelay, cycling ? snapshot.cycleStartTick : 0,

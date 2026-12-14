@@ -141,6 +141,10 @@ struct RealtimeState {
     std::uint32_t takePass = 0;
     Frames takeLoopStart = 0;
     Frames takeLoopEnd = 0;
+    // The cycle a take started with, which it keeps looping when the cycle changes while it records.
+    bool takeCycleFrozen = false;
+    Frames takeCycleStart = 0;
+    Frames takeCycleEnd = 0;
     Frames countInLeft = 0;
     Frames metronomePreviewLeft = 0;
     // Counts frames while stopped, so the clock we send then keeps its pulse spacing.

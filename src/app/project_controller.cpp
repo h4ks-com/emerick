@@ -417,6 +417,20 @@ void ProjectController::refreshDevices() {
     emit devicesChanged();
 }
 
+std::vector<engine::SessionError> ProjectController::takeErrors() const {
+    const auto audible = [this](const TakeError& entry) {
+        const model::Track* track = project_.track(model::TrackId{entry.error.trackId});
+        return entry.clipFile.empty() ||
+               (track != nullptr && std::ranges::any_of(track->clips, [&](const model::Clip& clip) {
+                    const auto* audio = std::get_if<model::AudioClip>(&clip);
+                    return audio != nullptr && !audio->muted &&
+                           std::filesystem::path{audio->file}.filename() == entry.clipFile;
+                }));
+    };
+    return takeErrors_ | std::views::filter(audible) |
+           std::views::transform([](const TakeError& entry) { return entry.error; }) | std::ranges::to<std::vector>();
+}
+
 void ProjectController::listRouteDevices() {
     routeDevices_ = toVariant(app::routeDevices(devicesState(*this))).toMap();
 }
@@ -828,7 +842,8 @@ void ProjectController::applyPluginEdits() {
 
 void ProjectController::updateTrackErrors() {
     QVariantMap errors;
-    for (const auto* list : {&engine_.sessionErrors(), &std::as_const(routeErrors_), &std::as_const(takeErrors_),
+    const std::vector<engine::SessionError> takeErrorList = takeErrors();
+    for (const auto* list : {&engine_.sessionErrors(), &std::as_const(routeErrors_), &takeErrorList,
                              &instruments_.errors(), &std::as_const(registeredWarnings_)}) {
         for (const engine::SessionError& error : *list) {
             const QString id = QString::fromStdString(error.trackId);
@@ -903,14 +918,14 @@ int ProjectController::collectTakes() {
             pendingAudioTakes_.erase(take.trackId);
         }
         for (std::string& problem : takeProblems(take, engine_.layout().sampleRate)) {
-            takeErrors_.push_back({take.trackId, std::move(problem)});
+            takeErrors_.push_back({{take.trackId, std::move(problem)}, take.audioFile.filename().string()});
         }
         try {
             addTake(take);
         } catch (const AppError& error) {
-            takeErrors_.push_back({take.trackId, std::string{"cannot keep the take: "} + error.what()});
+            takeErrors_.push_back({{take.trackId, std::string{"cannot keep the take: "} + error.what()}, {}});
         } catch (const std::filesystem::filesystem_error& error) {
-            takeErrors_.push_back({take.trackId, std::string{"cannot keep the take: "} + error.what()});
+            takeErrors_.push_back({{take.trackId, std::string{"cannot keep the take: "} + error.what()}, {}});
         }
         endPreview(take.trackId);
         if (!take.audioFile.empty()) {

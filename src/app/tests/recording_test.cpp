@@ -105,6 +105,26 @@ TEST_CASE("a clipped input lights the track's meter and the take reports it") {
     CHECK(errors.at(0).at("message").get<std::string>().starts_with("the input reached full scale on 2 samples"));
 }
 
+TEST_CASE("a clipped take stops warning once its clip is deleted") {
+    ProjectRig rig;
+    const std::string id = rig.run("track.addAudio", {{"name", "Keys"}}).at("id");
+    rig.run("track.setArm", {{"track", id}, {"value", true}});
+    recordWhile(rig, [&] {
+        rig.audio->setInput("interface", 1, {0.5F, 1.0F, -1.0F, 0.25F});
+        rig.audio->process(4800);
+    });
+    REQUIRE(rig.waitForTakes(1) == 1);
+    REQUIRE(projectState(*rig.controller).at("takeErrors").size() == 1);
+    const std::string clip = projectState(*rig.controller).at("tracks").at(0).at("clips").at(0).at("id");
+
+    rig.run("clip.setMute", {{"clip", clip}, {"value", true}});
+    CHECK_FALSE(projectState(*rig.controller).contains("takeErrors"));
+    rig.run("clip.setMute", {{"clip", clip}, {"value", false}});
+    CHECK(projectState(*rig.controller).at("takeErrors").size() == 1);
+    rig.run("clip.delete", {{"clip", clip}});
+    CHECK_FALSE(projectState(*rig.controller).contains("takeErrors"));
+}
+
 TEST_CASE("a stereo take with one silent side tells the user to record from the single input") {
     ProjectRig rig;
     const std::string id = rig.run("track.addAudio", {{"name", "Guitar"}}).at("id");

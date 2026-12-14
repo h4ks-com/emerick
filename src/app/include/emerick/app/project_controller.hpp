@@ -112,8 +112,9 @@ public:
     [[nodiscard]] bool edited() const { return edited_; }
     [[nodiscard]] double sampleRate() const { return options_.sampleRate; }
     [[nodiscard]] const std::string& sessionError() const { return sessionError_; }
-    // A damaged take still becomes a clip when the engine kept any of it, and its error stays listed here.
-    [[nodiscard]] const std::vector<engine::SessionError>& takeErrors() const { return takeErrors_; }
+    // A damaged take still becomes a clip when the engine kept any of it. Its error stays listed while an audible clip
+    // of that file sits on the track, so deleting or muting the clip clears it.
+    [[nodiscard]] std::vector<engine::SessionError> takeErrors() const;
     // Tracks whose audio device is gone; they play without that route.
     [[nodiscard]] const std::vector<engine::SessionError>& routeErrors() const { return routeErrors_; }
 
@@ -346,7 +347,11 @@ private:
     std::map<std::string, model::TakeGroupId> recordingGroups_;
     bool recordingCycle_ = false;
     std::string sessionError_;
-    std::vector<engine::SessionError> takeErrors_;
+    struct TakeError {
+        engine::SessionError error;
+        std::string clipFile;  // the take's file name, empty when the error does not belong to a clip
+    };
+    std::vector<TakeError> takeErrors_;
     std::vector<engine::SessionError> routeErrors_;
     std::vector<engine::SessionError> registeredWarnings_;
     engine::Metronome metronome_;

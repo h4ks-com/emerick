@@ -1,5 +1,6 @@
 #import <AVFoundation/AVFoundation.h>
 
+#include <QCoreApplication>
 #include <QMetaObject>
 #include <QPointer>
 
@@ -25,9 +26,14 @@ void requestMicrophoneAccess(QObject* context, const std::function<void()>& done
     const std::function<void()> callback = done;
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
                              completionHandler:^(BOOL) {
-                               if (target) {
-                                   QMetaObject::invokeMethod(target.data(), callback, Qt::QueuedConnection);
-                               }
+                               QMetaObject::invokeMethod(
+                                   QCoreApplication::instance(),
+                                   [target, callback] {
+                                       if (target) {
+                                           callback();
+                                       }
+                                   },
+                                   Qt::QueuedConnection);
                              }];
 }
 

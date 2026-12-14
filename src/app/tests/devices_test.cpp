@@ -359,3 +359,13 @@ TEST_CASE("an offline backend never asks the system for microphone access") {
     ProjectRig rig;
     CHECK_FALSE(rig.controller->engine().capturesFromHardware());
 }
+
+TEST_CASE("an armed track keeps its input route on the offline backend whatever the system permission says") {
+    ProjectRig rig;
+    rig.controller->setMicrophoneAccessReader([] { return MicrophoneAccess::denied; });
+    const std::string vox = rig.run("track.addAudio").at("id");
+    rig.run("track.setArm", {{"track", vox}, {"value", true}});
+    rig.controller->flush();
+    CHECK(rig.controller->routeErrors().empty());
+    CHECK_FALSE(route(rig, vox, &model::Track::audioIn).at("device").get<std::string>().empty());
+}

@@ -179,13 +179,15 @@ Json pluginParamList(const engine::Plugin& plugin) {
 
 QVariantMap TrackListModel::insert(const QString& id) const {
     const model::InsertId insertId{id.toStdString()};
-    const model::Track* track = model::trackWithInsert(project_.document(), insertId);
-    if (track == nullptr) {
+    const auto owner = model::insertOwner(project_.document(), insertId);
+    if (!owner) {
         return {};
     }
-    Json state = insertState(*std::ranges::find(track->inserts, insertId, &model::Insert::id));
-    state["track"] = track->id.value;
-    state["trackName"] = track->name;
+    const model::Track* track = project_.track(*owner);
+    Json state =
+        insertState(*std::ranges::find(*model::insertsOf(project_.document(), *owner), insertId, &model::Insert::id));
+    state["track"] = owner->value;
+    state["trackName"] = track == nullptr ? "Master" : track->name;
     if (const auto plugin = controller_.instruments().find(insertId)) {
         state["pluginParams"] = pluginParamList(*plugin);
         for (const engine::PluginParam& param : plugin->params()) {

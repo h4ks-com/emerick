@@ -186,6 +186,10 @@ public:
     void reconvert(const model::TrackId& id);
     // Tests turn this off, since whether the app is active depends on the host and not on the test.
     void setWarmWhileActive(bool enabled) { warmWhileActive_ = enabled; }
+    // Replaces the system's microphone permission with another reading, for tests.
+    void setMicrophoneAccessReader(std::function<MicrophoneAccess()> reader) {
+        readMicrophoneAccess_ = std::move(reader);
+    }
     // Lists the devices again; we also do this whenever a backend reports a device change.
     void refreshDevices();
     // Each save writes the view that save returns into the project, and opening a project hands its view to restore.
@@ -366,6 +370,7 @@ private:
     std::map<std::string, double> gameValues_;
     bool recording_ = false;
     bool flushPending_ = false;
+    std::function<MicrophoneAccess()> readMicrophoneAccess_ = microphoneAccess;
     bool microphoneAsked_ = false;
     bool microphoneBlockedShown_ = false;
     std::uint64_t revision_ = 0;

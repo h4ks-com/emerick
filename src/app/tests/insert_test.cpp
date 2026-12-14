@@ -9,6 +9,7 @@
 #include "emerick/app/automation_params.hpp"
 #include "emerick/app/effect_catalog.hpp"
 #include "emerick/app/session_mapping.hpp"
+#include "emerick/app/track_list_model.hpp"
 #include "emerick/engine/sound_file.hpp"
 #include "project_rig.hpp"
 
@@ -96,6 +97,25 @@ TEST_CASE("the insert editor opens on the insert, and a duplicated track gets it
     const std::string copy = rig.run("track.duplicate", {{"track", vox}}).at("id");
     CHECK(trackOf(rig, copy).inserts.size() == 1);
     CHECK(trackOf(rig, copy).inserts.front().id != model::InsertId{eq});
+}
+
+TEST_CASE("a master insert's editor stays open after a project change and the track list describes it") {
+    ProjectRig rig;
+    const TrackListModel tracks(*rig.controller, rig.registry);
+    const std::string limiter = rig.run("insert.add", {{"track", "master"}, {"type", "limiter"}}).at("id");
+    rig.run("insert.edit", {{"insert", limiter}});
+    rig.run("track.addAudio");
+    rig.controller->flush();
+    CHECK(rig.nav.editingInserts() == QStringList{qs(limiter)});
+
+    const QVariantMap described = tracks.insert(qs(limiter));
+    CHECK(described.value("trackName") == "Master");
+    CHECK(described.value("type") == "limiter");
+    CHECK(described.value("params").toMap().contains("ceiling"));
+
+    rig.run("insert.remove", {{"insert", limiter}});
+    rig.controller->flush();
+    CHECK(rig.nav.editingInserts().isEmpty());
 }
 
 TEST_CASE("adding an insert opens its editor for a click, and leaves it closed for a script or an agent") {

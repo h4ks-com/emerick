@@ -786,7 +786,7 @@ void ProjectController::guardMicrophone(engine::Session& session) {
     if (!engine_.capturesFromHardware()) {
         return;
     }
-    const MicrophoneAccess access = microphoneAccess();
+    const MicrophoneAccess access = readMicrophoneAccess_();
     std::vector<engine::SessionError> errors = dropInputsWithoutMicrophone(session, access);
     if (errors.empty()) {
         return;
@@ -1098,8 +1098,9 @@ void keepViewWithProject(ProjectController& controller, Nav& nav) {
                             [&nav](const nlohmann::json& view) { applyViewState(nav, view); });
     const auto closeRemovedEditors = [&controller, &nav] {
         nav.setEditingInserts(nav.editingInserts() | std::views::filter([&](const QString& insert) {
-                                  return model::trackWithInsert(controller.project().document(),
-                                                                model::InsertId{insert.toStdString()}) != nullptr;
+                                  return model::insertOwner(controller.project().document(),
+                                                            model::InsertId{insert.toStdString()})
+                                      .has_value();
                               }) |
                               std::ranges::to<QStringList>());
     };

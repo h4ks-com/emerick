@@ -75,6 +75,22 @@ TEST_CASE("a click track reads at its tempo or its half or double, and lists the
     CHECK(std::abs(*estimate.firstBeatSeconds - 0.3) < 0.03);
 }
 
+TEST_CASE("a beat whose first click is at sample 0 reads its first beat at 0") {
+    const double offbeat = GENERATE(0.0, 0.5);
+    constexpr double kBeat = 0.6;
+    std::vector<float> signal = noise(0.001F);
+    for (double at = 0.0; at < kSeconds; at += kBeat) {
+        addClick(signal, at, 0.8);
+        addClick(signal, at + (kBeat / 2), offbeat);
+    }
+
+    const TempoEstimate estimate = tempoOf(signal);
+
+    CAPTURE(offbeat);
+    REQUIRE(estimate.firstBeatSeconds.has_value());
+    CHECK(*estimate.firstBeatSeconds < 0.03);
+}
+
 TEST_CASE("a click at 123 BPM reads as 123 and lists 61.5 as its half") {
     std::vector<float> signal = noise(0.001F);
     for (double at = 0.0; at < kSeconds; at += 60.0 / 123.0) {

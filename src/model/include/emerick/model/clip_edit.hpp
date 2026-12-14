@@ -1,6 +1,7 @@
 #pragma once
 
 #include <expected>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -37,8 +38,10 @@ std::expected<std::pair<Clip, Clip>, std::string> split(const Clip& clip, Ticks 
                                                         double sampleRate);
 
 // Crossfades the audio clip with the clip on its track that overlaps its start, or else its end: the earlier clip
-// fades out and the later one fades in over the overlap, both with equal power.
-std::expected<void, std::string> crossfade(Track& track, const ClipId& id);
+// fades out and the later one fades in over the overlap, both with equal power. Clips that hold the same audio over
+// the overlap, as the caller's correlated test decides, fade linearly so their sum keeps its level.
+using CorrelatedAudio = std::function<bool(const AudioClip& earlier, const AudioClip& later, Ticks overlap)>;
+std::expected<void, std::string> crossfade(Track& track, const ClipId& id, const CorrelatedAudio& correlated = {});
 
 // The takes of a group on a track, oldest first.
 std::vector<const Clip*> takesOf(const Track& track, const TakeGroupId& group);

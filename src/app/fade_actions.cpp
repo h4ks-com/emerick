@@ -1,4 +1,7 @@
+#include <sndfile.h>
+
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <optional>
 #include <ranges>
@@ -10,11 +13,14 @@
 #include "emerick/app/project_actions.hpp"
 #include "emerick/core/fade.hpp"
 #include "emerick/core/overloaded.hpp"
+#include "emerick/engine/sound_file.hpp"
 #include "emerick/model/clip_edit.hpp"
 
 namespace emerick::app {
 
 namespace {
+
+constexpr double kCorrelatedAbove = 0.9;
 
 std::string shapeIds() {
     std::string ids;
@@ -94,9 +100,54 @@ void setFade(model::AudioClip& audio, const Json& params) {
         std::clamp(optionalParam<double>(params, "fadeOutCurve").value_or(audio.fadeOutCurve), -1.0, 1.0);
 }
 
+// The first channel of a clip over [from, from + length) frames of the timeline, empty when the file cannot be read.
+std::vector<float> clipSpan(const ProjectController& controller, const model::AudioClip& clip, core::Frames from,
+                            core::Frames length) {
+    const core::TempoMap& tempo = controller.project().document().tempo;
+    const double rate = controller.sampleRate();
+    const core::Frames offset = clip.sourceOffset + from - tempo.ticksToFrames(clip.start, rate);
+    SF_INFO info{};
+    const engine::SndFile file{engine::openSoundFile(controller.folder() / clip.file, SFM_READ, &info)};
+    if (!file || offset < 0 || sf_seek(file.get(), offset, SEEK_SET) < 0) {
+        return {};
+    }
+    std::vector<float> frames(static_cast<std::size_t>(length * info.channels));
+    frames.resize(static_cast<std::size_t>(sf_readf_float(file.get(), frames.data(), length) * info.channels));
+    std::vector<float> first;
+    for (std::size_t at = 0; at < frames.size(); at += static_cast<std::size_t>(info.channels)) {
+        first.push_back(frames[at]);
+    }
+    return first;
+}
+
+// Whether the clips hold the same audio over the overlap, from the correlation of their first channels.
+bool correlatedOverTheOverlap(const ProjectController& controller, const model::AudioClip& earlier,
+                              const model::AudioClip& later, core::Ticks overlap) {
+    const core::TempoMap& tempo = controller.project().document().tempo;
+    const double rate = controller.sampleRate();
+    const core::Frames from = tempo.ticksToFrames(later.start, rate);
+    const core::Frames length = tempo.ticksToFrames(later.start + overlap, rate) - from;
+    const std::vector<float> a = clipSpan(controller, earlier, from, length);
+    const std::vector<float> b = clipSpan(controller, later, from, length);
+    const std::size_t count = std::min(a.size(), b.size());
+    double ab = 0.0;
+    double aa = 0.0;
+    double bb = 0.0;
+    for (std::size_t at = 0; at < count; ++at) {
+        ab += static_cast<double>(a[at]) * static_cast<double>(b[at]);
+        aa += static_cast<double>(a[at]) * static_cast<double>(a[at]);
+        bb += static_cast<double>(b[at]) * static_cast<double>(b[at]);
+    }
+    return aa > 0.0 && bb > 0.0 && ab / std::sqrt(aa * bb) >= kCorrelatedAbove;
+}
+
 void crossfade(ProjectController& controller, const model::ClipId& id) {
     model::Track track = *controller.project().track(trackOf(controller, id));
-    if (const auto done = model::crossfade(track, id); !done) {
+    const auto correlated = [&controller](const model::AudioClip& earlier, const model::AudioClip& later,
+                                          core::Ticks overlap) {
+        return correlatedOverTheOverlap(controller, earlier, later, overlap);
+    };
+    if (const auto done = model::crossfade(track, id, correlated); !done) {
         throw AppError(done.error());
     }
     controller.project().editTrack(track.id, "create crossfade",
@@ -162,7 +213,8 @@ void registerFadeActions(Registry& registry, ProjectController& controller, Nav&
     registry.addAction({.id = "clip.crossfade",
                         .title = "Create crossfade",
                         .description = "Crossfades the clip with the clip that overlaps its start or its end on the "
-                                       "same track, with equal power fades over the overlap.",
+                                       "same track, with equal power fades over the overlap, or linear fades when "
+                                       "the two clips hold the same audio there.",
                         .aliases = {"x-fade", "crossfade clips"},
                         .category = "Clips",
                         .appliesTo = onAudioClips,

@@ -191,7 +191,7 @@ std::expected<Clip, std::string> setLoopLength(const Clip& clip, Ticks length) {
                       clip);
 }
 
-std::expected<void, std::string> crossfade(Track& track, const ClipId& id) {
+std::expected<void, std::string> crossfade(Track& track, const ClipId& id, const CorrelatedAudio& correlated) {
     auto audioClips = track.clips | std::views::transform([](Clip& clip) { return std::get_if<AudioClip>(&clip); }) |
                       std::views::filter([](const AudioClip* audio) { return audio != nullptr; });
     const auto found = std::ranges::find(audioClips, id, &AudioClip::id);
@@ -219,12 +219,14 @@ std::expected<void, std::string> crossfade(Track& track, const ClipId& id) {
         return std::unexpected("the clip lies inside another clip, so shorten the longer clip first");
     }
     const Ticks overlap = earlierEnd - later->start;
+    const core::FadeShape shape =
+        correlated && correlated(*earlier, *later, overlap) ? core::FadeShape::linear : core::FadeShape::equalPower;
     earlier->fadeOut = overlap;
-    earlier->fadeOutShape = core::FadeShape::equalPower;
+    earlier->fadeOutShape = shape;
     earlier->fadeOutCurve = 0.0;
     earlier->fadeIn = std::min(earlier->fadeIn, earlier->length - overlap);
     later->fadeIn = overlap;
-    later->fadeInShape = core::FadeShape::equalPower;
+    later->fadeInShape = shape;
     later->fadeInCurve = 0.0;
     later->fadeOut = std::min(later->fadeOut, later->length - overlap);
     return {};

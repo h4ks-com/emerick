@@ -20,7 +20,7 @@ Slider {
         id: pointer
     }
     ToolTip.visible: pressed || pointer.hovered
-    ToolTip.text: (master ?"Set master gain   " : "Set track gain   ") + value.toFixed(1) + " dB"
+    ToolTip.text: (master ? "Set master gain   " : "Set track gain   ") + value.toFixed(1) + " dB"
     onMoved: Registry.updateGesture(Registry.actionInfo("track.setGain").title,
                                     [{id: "track.setGain", params: {track: trackId, db: value, selection: true}}])
     onPressedChanged: {

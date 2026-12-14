@@ -89,6 +89,16 @@ std::optional<engine::Insert> toEngine(const model::Insert& insert) {
         .id = insert.id.value, .type = spec->type, .bypass = insert.bypass, .params = params, .plugin = nullptr};
 }
 
+std::vector<engine::Insert> toEngineInserts(const std::vector<model::Insert>& inserts) {
+    std::vector<engine::Insert> mapped;
+    for (const model::Insert& insert : inserts) {
+        if (auto effect = toEngine(insert)) {
+            mapped.push_back(std::move(*effect));
+        }
+    }
+    return mapped;
+}
+
 // Disabled sends stay in the model so they keep their level, and play nothing.
 void addBusRoutes(engine::Track& result, const model::Track& track) {
     result.audioOut = toEngine(track.audioOut);
@@ -98,11 +108,7 @@ void addBusRoutes(engine::Track& result, const model::Track& track) {
                        return engine::Send{.bus = send.bus.value, .gain = gainFromDb(send.levelDb), .pre = send.pre};
                    }) |
                    std::ranges::to<std::vector>();
-    for (const model::Insert& insert : track.inserts) {
-        if (auto mapped = toEngine(insert)) {
-            result.inserts.push_back(std::move(*mapped));
-        }
-    }
+    result.inserts = toEngineInserts(track.inserts);
 }
 
 }  // namespace
@@ -172,11 +178,7 @@ engine::Session toSession(const model::Document& document, const Registry& regis
                       }) |
                       std::ranges::to<std::vector>(),
         .taps = {}};
-    for (const model::Insert& insert : document.master.inserts) {
-        if (auto mapped = toEngine(insert)) {
-            session.masterInserts.push_back(std::move(*mapped));
-        }
-    }
+    session.masterInserts = toEngineInserts(document.master.inserts);
     if (cache.tempo != document.tempo || cache.folder != folder) {
         cache = {.tempo = document.tempo, .folder = folder, .tracks = {}};
     }

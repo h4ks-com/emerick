@@ -161,8 +161,7 @@ engine::Session stemSession(const engine::Session& session, const engine::Track&
 
 // Only a session that plays the mix on its first two outputs keeps the master gain and inserts, so stems stay before
 // the master.
-engine::Session withMasterGain(engine::Session render, float masterGain,
-                               std::vector<engine::Insert> masterInserts = {}) {
+engine::Session withMaster(engine::Session render, float masterGain, std::vector<engine::Insert> masterInserts = {}) {
     render.masterGain = masterGain;
     render.masterInserts = std::move(masterInserts);
     return render;
@@ -183,8 +182,8 @@ engine::Session captureSession(const engine::Session& session, const std::vector
             track.captureOut = {kRenderDevice, {first, first + 1}};
         }
     }
-    return withMasterGain(renderSession(session, std::move(tracks)), mixOf != nullptr ? session.masterGain : 1.0F,
-                          mixOf != nullptr ? session.masterInserts : std::vector<engine::Insert>{});
+    return withMaster(renderSession(session, std::move(tracks)), mixOf != nullptr ? session.masterGain : 1.0F,
+                      mixOf != nullptr ? session.masterInserts : std::vector<engine::Insert>{});
 }
 
 // The buses a track feeds, in the order the engine feeds them: its sends, then its output bus.
@@ -649,7 +648,7 @@ engine::Session mixSession(const engine::Session& session, const model::Document
     for (engine::Track& track : tracks) {
         track.audioOut = mixRoute(track, document);
     }
-    return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain, session.masterInserts);
+    return withMaster(renderSession(session, std::move(tracks)), session.masterGain, session.masterInserts);
 }
 
 void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
@@ -1193,7 +1192,7 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
             Stage{.render = nullptr, .reads = std::move(reads), .writes = std::move(writes), .shift = 0});
         const model::Document frozenDocumentOf = frozenDocument(document, frozenIds);
         stage.render = std::make_unique<OfflineRender>(
-            withMasterGain(renderSession(capture, std::move(members)), masterGain, std::move(masterInserts)), registry,
+            withMaster(renderSession(capture, std::move(members)), masterGain, std::move(masterInserts)), registry,
             PlaybackContext{.tempo = context.tempo, .folder = context.folder, .document = &frozenDocumentOf},
             sampleRate, false, static_cast<int>(2 * stage.reads.size()));
         return stage;

@@ -253,16 +253,12 @@ struct Track {
     bool operator==(const Track&) const = default;
 };
 
-inline constexpr const char* kMasterTrackId = "master";
+// The master strip holds the inserts that play on the main output before the master fader.
+struct Master {
+    std::vector<Insert> inserts;
 
-// The master strip is a track that only holds inserts, which play on the main output before the master fader.
-inline Track masterTrack() {
-    Track master;
-    master.id = TrackId{kMasterTrackId};
-    master.name = "Master";
-    master.kind = "master";
-    return master;
-}
+    bool operator==(const Master&) const = default;
+};
 
 // A stinger plays once over the part that is playing, and the other roles play one after another.
 enum class PartRole : std::uint8_t { none, loop, fill, stinger, intro, ending };
@@ -328,7 +324,7 @@ struct Document {
     nlohmann::json view = nlohmann::json::object();
     double masterGainDb = 0.0;
     std::vector<GameParam> gameParams;
-    Track master = masterTrack();
+    Master master = {};
 
     bool operator==(const Document&) const = default;
 };
@@ -349,8 +345,14 @@ void setClipTakeGroup(Clip& clip, TakeGroupId group);
 Track* findTrack(Document& document, const TrackId& id);
 const Track* findTrack(const Document& document, const TrackId& id);
 std::optional<ClipRef> findClip(const Document& document, const ClipId& id);
-// The track whose inserts hold the insert, the master strip included.
+// The track whose inserts hold the insert.
 const Track* trackWithInsert(const Document& document, const InsertId& id);
+// Names the master where a track id goes, so the insert actions treat the master strip as one more owner.
+inline constexpr const char* kMasterInsertOwner = "master";
+// The id of the track, or kMasterInsertOwner, whose inserts hold the insert.
+std::optional<TrackId> insertOwner(const Document& document, const InsertId& id);
+// The inserts of the owner, or null when no track has that id.
+const std::vector<Insert>* insertsOf(const Document& document, const TrackId& owner);
 const Marker* findMarker(const Document& document, const MarkerId& id);
 // The buses a track plays into through its output bus and its sends. Disabled sends count too, so enabling one never
 // closes a loop.

@@ -46,6 +46,8 @@ public:
     void atomic(const std::function<void()>& edits);
     // The one path for property and clip edits: we edit a copy of the track and store it as one undo step.
     bool editTrack(const TrackId& id, std::string name, const std::function<void(Track&)>& edit);
+    // Edits the inserts of the track with that id, or of the master for kMasterInsertOwner.
+    bool editInserts(const TrackId& owner, std::string name, const std::function<void(std::vector<Insert>&)>& edit);
     // A gesture such as a drag is one undo step that each update replaces: we revert the last update's edits and run
     // the new ones, so the document follows the drag. Any other edit, undo or redo ends the gesture first.
     void updateGesture(std::string name, const std::function<void()>& edits);

@@ -684,6 +684,18 @@ void mixPart(Snapshot& snapshot, TrackState& track, Frames offset, Frames frames
     playSends(snapshot, track, false, offset, frames);
 }
 
+// Plays each insert of a chain over the channels, a plugin insert with the block's host time and transport.
+void runInserts(std::vector<InsertState>& inserts, std::span<float* const> channels, const AudioBlock& block,
+                const InstrumentTransport& transport, double bpm) {
+    for (InsertState& insert : inserts) {
+        if (insert.effect) {
+            insert.effect->process(channels, block.frames, insert.params, insert.bypass, bpm);
+        } else if (!insert.bypass) {
+            insert.plugin->processEffect(channels, block.frames, block.hostTimeNs, transport);
+        }
+    }
+}
+
 // In mix order, so each bus has every source in its mix before its turn: trims each track, runs its inserts, applies
 // its fader and pan, feeds its sends, meters it, adds it to its outputs or its output bus and clears it for the next
 // block.
@@ -701,14 +713,7 @@ void mixTracks(Snapshot& snapshot, const AudioBlock& block, const BlockTime& tim
                 applyLanes(snapshot, track, time.at(block.frames), true, 0);
             }
             applyTrim(track, block.frames);
-            for (InsertState& insert : track.inserts) {
-                if (insert.effect) {
-                    insert.effect->process(track.mixPointers, block.frames, insert.params, insert.bypass,
-                                           snapshot.tempo.bpm);
-                } else if (!insert.bypass) {
-                    insert.plugin->processEffect(track.mixPointers, block.frames, block.hostTimeNs, transport);
-                }
-            }
+            runInserts(track.inserts, track.mixPointers, block, transport, snapshot.tempo.bpm);
             if (track.compensation) {
                 track.compensation->process(track.mixPointers, block.frames);
             }
@@ -1072,12 +1077,7 @@ std::optional<std::pair<BlockTime, InstrumentTransport>> playBlock(RealtimeState
 
 void applyMasterInserts(Snapshot& snapshot, const AudioBlock& block) {
     const std::size_t channels = std::min<std::size_t>(block.outputs.size(), 2);
-    for (InsertState& insert : snapshot.masterInserts) {
-        if (insert.effect != nullptr) {
-            insert.effect->process(block.outputs.first(channels), block.frames, insert.params, insert.bypass,
-                                   snapshot.tempo.bpm);
-        }
-    }
+    runInserts(snapshot.masterInserts, block.outputs.first(channels), block, InstrumentTransport{}, snapshot.tempo.bpm);
 }
 
 void applyMasterGain(RealtimeState& state, const AudioBlock& block) {

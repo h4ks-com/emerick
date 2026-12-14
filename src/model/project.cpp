@@ -272,6 +272,19 @@ bool Project::editTrack(const TrackId& id, std::string name, const std::function
     return true;
 }
 
+bool Project::editInserts(const TrackId& owner, std::string name,
+                          const std::function<void(std::vector<Insert>&)>& edit) {
+    if (owner.value != kMasterInsertOwner) {
+        return editTrack(owner, std::move(name), [&](Track& track) { edit(track.inserts); });
+    }
+    std::vector<Insert> edited = document_.master.inserts;
+    edit(edited);
+    if (edited != document_.master.inserts) {
+        execute({std::move(name), ReplaceMasterInserts{document_.master.inserts, std::move(edited)}});
+    }
+    return true;
+}
+
 bool Project::undo() {
     leaveGesture();
     if (next_ == 0) {

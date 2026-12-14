@@ -31,6 +31,11 @@ struct ReplaceTrack {
     Track after;
 };
 
+struct ReplaceMasterInserts {
+    std::vector<Insert> before;
+    std::vector<Insert> after;
+};
+
 struct MoveTrack {
     std::size_t from;
     std::size_t to;
@@ -86,8 +91,8 @@ struct Group {
 
 struct Command {
     std::string name;
-    std::variant<AddTrack, RemoveTrack, ReplaceTrack, MoveTrack, SetTempo, SetClockPorts, SetPluginData, SetMarkers,
-                 SetCycle, SetSelfContained, SetMasterGain, SetGameParams, Group>
+    std::variant<AddTrack, RemoveTrack, ReplaceTrack, ReplaceMasterInserts, MoveTrack, SetTempo, SetClockPorts,
+                 SetPluginData, SetMarkers, SetCycle, SetSelfContained, SetMasterGain, SetGameParams, Group>
         operation;
 };
 

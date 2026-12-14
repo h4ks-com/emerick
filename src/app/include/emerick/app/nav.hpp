@@ -119,7 +119,7 @@ public:
     // Whether tracks show their automation lanes, and per track id the parameters its lanes show, gain by default.
     // The first lane draws over the clips and each further lane gets its own row below the track.
     [[nodiscard]] bool automationOpen() const { return automationOpen_; }
-    // Tracks the track list leaves out, which a video render sets for the tracks nobody hears.
+    // Ids of tracks the track list leaves out.
     [[nodiscard]] QStringList hiddenTracks() const { return hiddenTracks_; }
     [[nodiscard]] QVariantMap automationLanes() const { return automationLanes_; }
     [[nodiscard]] QStringList shownLanes(const QString& trackId) const {

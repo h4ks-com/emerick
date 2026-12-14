@@ -55,6 +55,7 @@ void apply(Document& document, const Command& command) {
     std::visit(Overloaded{[&](const AddTrack& op) { insertTrack(document, op.track, op.index); },
                           [&](const RemoveTrack& op) { eraseTrack(document, op.index); },
                           [&](const ReplaceTrack& op) { replaceTrack(document, op.after); },
+                          [&](const ReplaceMasterInserts& op) { document.master.inserts = op.after; },
                           [&](const MoveTrack& op) { moveTrack(document, op.from, op.to); },
                           [&](const SetTempo& op) { document.tempo = op.after; },
                           [&](const SetClockPorts& op) { document.clockPorts = op.after; },
@@ -76,6 +77,7 @@ void revert(Document& document, const Command& command) {
     std::visit(Overloaded{[&](const AddTrack& op) { eraseTrack(document, op.index); },
                           [&](const RemoveTrack& op) { insertTrack(document, op.track, op.index); },
                           [&](const ReplaceTrack& op) { replaceTrack(document, op.before); },
+                          [&](const ReplaceMasterInserts& op) { document.master.inserts = op.before; },
                           [&](const MoveTrack& op) { moveTrack(document, op.to, op.from); },
                           [&](const SetTempo& op) { document.tempo = op.before; },
                           [&](const SetClockPorts& op) { document.clockPorts = op.before; },
@@ -95,7 +97,8 @@ void revert(Document& document, const Command& command) {
 
 Change changeOf(const Command& command) {
     return std::visit(
-        Overloaded{[](const ReplaceTrack& op) { return Change{op.after.id}; }, [](const AddTrack&) { return Change{}; },
+        Overloaded{[](const ReplaceTrack& op) { return Change{op.after.id}; },
+                   [](const ReplaceMasterInserts&) { return Change{}; }, [](const AddTrack&) { return Change{}; },
                    [](const RemoveTrack&) { return Change{}; }, [](const MoveTrack&) { return Change{}; },
                    [](const SetTempo&) { return Change{}; }, [](const SetClockPorts&) { return Change{}; },
                    [](const SetPluginData&) { return Change{}; }, [](const SetMarkers&) { return Change{}; },

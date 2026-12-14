@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -21,8 +22,13 @@ namespace {
 
 constexpr const char* kCategory = kInsertCategory;
 
-model::Insert& insertIn(model::Track& track, const model::InsertId& id) {
-    return *std::ranges::find(track.inserts, id, &model::Insert::id);
+model::Insert& insertIn(std::vector<model::Insert>& inserts, const model::InsertId& id) {
+    return *std::ranges::find(inserts, id, &model::Insert::id);
+}
+
+void editInserts(ProjectController& controller, const model::TrackId& owner, std::string name,
+                 const std::function<void(std::vector<model::Insert>&)>& edit) {
+    controller.project().editInserts(owner, std::move(name), edit);
 }
 
 }  // namespace
@@ -37,16 +43,16 @@ InsertRef insertParam(const ProjectController& controller, const Json& params, c
     } else {
         throw AppError("missing param " + key);
     }
-    const model::Track* track = model::trackWithInsert(controller.project().document(), model::InsertId{id});
-    if (track == nullptr) {
+    const auto owner = model::insertOwner(controller.project().document(), model::InsertId{id});
+    if (!owner) {
         throw AppError("no insert " + id + ", read the track's inserts from state.get");
     }
-    return {track->id, model::InsertId{id}};
+    return {*owner, model::InsertId{id}};
 }
 
 const model::Insert& insertOf(const ProjectController& controller, const InsertRef& ref) {
-    const model::Track& track = *controller.project().track(ref.track);
-    return *std::ranges::find(track.inserts, ref.insert, &model::Insert::id);
+    return *std::ranges::find(*model::insertsOf(controller.project().document(), ref.track), ref.insert,
+                              &model::Insert::id);
 }
 
 // A plugin insert's param values live in its plugin, so we read them from the live plugin by name.
@@ -100,8 +106,9 @@ Json setPluginParam(ProjectController& controller, const InsertRef& ref, const s
         throw AppError(plugin->name() + " has no single param " + name + ", run insert.params for their names");
     }
     ParamSet set = controller.instruments().setParam(ref.insert, found->id, givenValue(params));
-    editTrack(controller, ref.track, "set " + found->name,
-              [&](model::Track& edited) { insertIn(edited, ref.insert).plugin->state = std::move(set.state); });
+    editInserts(controller, ref.track, "set " + found->name, [&](std::vector<model::Insert>& edited) {
+        insertIn(edited, ref.insert).plugin->state = std::move(set.state);
+    });
     Json result = insertResult(controller, ref);
     result["param"] = found->name;
     result["value"] = set.value;
@@ -117,7 +124,19 @@ const engine::EffectParam& describedParam(const model::Insert& insert, const std
     return effectParamNamed(*spec, name);
 }
 
-bool namesMaster(const Json& params) { return optionalParam<std::string>(params, "track") == model::kMasterTrackId; }
+bool namesMaster(const Json& params) {
+    return optionalParam<std::string>(params, "track") == model::kMasterInsertOwner;
+}
+
+// What editing the inserts of the owner returns: the track as state.get shows it, or the master's inserts.
+Json ownerResult(const ProjectController& controller, const model::TrackId& owner) {
+    if (owner.value != model::kMasterInsertOwner) {
+        return trackResult(controller, owner);
+    }
+    return {{"track", owner.value},
+            {"inserts", controller.project().document().master.inserts | std::views::transform(insertState) |
+                            std::ranges::to<Json::array_t>()}};
+}
 
 model::TrackId audioTrack(const Registry& registry, const ProjectController& controller, const Nav& nav,
                           const Json& params) {
@@ -131,18 +150,19 @@ model::TrackId audioTrack(const Registry& registry, const ProjectController& con
 }
 
 void registerInsertEdits(Registry& registry, ProjectController& controller) {
-    registry.addAction({.id = "insert.remove",
-                        .title = "Remove insert",
-                        .aliases = {"delete effect", "remove plugin"},
-                        .category = kCategory,
-                        .schema = insertSchema(Json::object(), {"insert"}),
-                        .run = [&controller](const Json& params) {
-                            const InsertRef ref = insertParam(controller, params);
-                            return editTrack(controller, ref.track, "remove insert", [&](model::Track& edited) {
-                                std::erase_if(edited.inserts,
-                                              [&](const model::Insert& insert) { return insert.id == ref.insert; });
-                            });
-                        }});
+    registry.addAction(
+        {.id = "insert.remove",
+         .title = "Remove insert",
+         .aliases = {"delete effect", "remove plugin"},
+         .category = kCategory,
+         .schema = insertSchema(Json::object(), {"insert"}),
+         .run = [&controller](const Json& params) {
+             const InsertRef ref = insertParam(controller, params);
+             editInserts(controller, ref.track, "remove insert", [&](std::vector<model::Insert>& edited) {
+                 std::erase_if(edited, [&](const model::Insert& insert) { return insert.id == ref.insert; });
+             });
+             return ownerResult(controller, ref.track);
+         }});
     registry.addAction({.id = "insert.move",
                         .title = "Move insert",
                         .aliases = {"reorder effect"},
@@ -151,12 +171,12 @@ void registerInsertEdits(Registry& registry, ProjectController& controller) {
                         .run = [&controller](const Json& params) {
                             const InsertRef ref = insertParam(controller, params);
                             const auto index = param<std::int64_t>(params, "index");
-                            editTrack(controller, ref.track, "move insert", [&](model::Track& edited) {
-                                const auto from = std::ranges::find(edited.inserts, ref.insert, &model::Insert::id);
+                            editInserts(controller, ref.track, "move insert", [&](std::vector<model::Insert>& edited) {
+                                const auto from = std::ranges::find(edited, ref.insert, &model::Insert::id);
                                 model::Insert moved = std::move(*from);
-                                edited.inserts.erase(from);
-                                const auto at = std::clamp<std::int64_t>(index, 0, std::ssize(edited.inserts));
-                                edited.inserts.insert(edited.inserts.begin() + at, moved);
+                                edited.erase(from);
+                                const auto at = std::clamp<std::int64_t>(index, 0, std::ssize(edited));
+                                edited.insert(edited.begin() + at, moved);
                             });
                             return insertResult(controller, ref);
                         }});
@@ -167,10 +187,11 @@ void registerInsertEdits(Registry& registry, ProjectController& controller) {
                         .schema = insertSchema({{"value", {{"type", "boolean"}}}}, {"insert"}),
                         .run = [&controller](const Json& params) {
                             const InsertRef ref = insertParam(controller, params);
-                            editTrack(controller, ref.track, "bypass insert", [&](model::Track& edited) {
-                                model::Insert& insert = insertIn(edited, ref.insert);
-                                insert.bypass = optionalParam<bool>(params, "value").value_or(!insert.bypass);
-                            });
+                            editInserts(
+                                controller, ref.track, "bypass insert", [&](std::vector<model::Insert>& edited) {
+                                    model::Insert& insert = insertIn(edited, ref.insert);
+                                    insert.bypass = optionalParam<bool>(params, "value").value_or(!insert.bypass);
+                                });
                             return insertResult(controller, ref);
                         }});
     registry.addAction(
@@ -187,8 +208,9 @@ void registerInsertEdits(Registry& registry, ProjectController& controller) {
              }
              const engine::EffectParam& described = describedParam(insertOf(controller, ref), name);
              const double value = effectParamValue(described, params.at("value"));
-             editTrack(controller, ref.track, "set " + std::string{described.title},
-                       [&](model::Track& edited) { insertIn(edited, ref.insert).params[name] = value; });
+             editInserts(
+                 controller, ref.track, "set " + std::string{described.title},
+                 [&](std::vector<model::Insert>& edited) { insertIn(edited, ref.insert).params[name] = value; });
              return insertResult(controller, ref);
          }});
     registry.addAction(
@@ -305,7 +327,7 @@ void registerInsertActions(Registry& registry, ProjectController& controller, Na
                  if (params.contains("plugin")) {
                      return registry.run("insert.addPlugin", params);
                  }
-                 const model::TrackId track = namesMaster(params) ? model::TrackId{model::kMasterTrackId}
+                 const model::TrackId track = namesMaster(params) ? model::TrackId{model::kMasterInsertOwner}
                                                                   : audioTrack(registry, controller, nav, params);
                  const auto type = param<std::string>(params, "type");
                  const engine::EffectSpec& spec = effectType(type);
@@ -315,11 +337,12 @@ void registerInsertActions(Registry& registry, ProjectController& controller, Na
                      insert.params[std::string{described.id}] = described.defaultValue;
                  }
                  const auto index = optionalParam<std::int64_t>(params, "index");
-                 editTrack(controller, track, "add " + std::string{spec.title}, [&](model::Track& edited) {
-                     const auto at = std::clamp<std::int64_t>(index.value_or(std::ssize(edited.inserts)), 0,
-                                                              std::ssize(edited.inserts));
-                     edited.inserts.insert(edited.inserts.begin() + at, insert);
-                 });
+                 editInserts(
+                     controller, track, "add " + std::string{spec.title}, [&](std::vector<model::Insert>& edited) {
+                         const auto at =
+                             std::clamp<std::int64_t>(index.value_or(std::ssize(edited)), 0, std::ssize(edited));
+                         edited.insert(edited.begin() + at, insert);
+                     });
                  if (!registry.fromAgent()) {
                      nav.openEditor(qs(insert.id.value));
                  }
@@ -390,11 +413,12 @@ void registerPluginInsertActions(Registry& registry, ProjectController& controll
                                                                         .format = found->descriptor.format,
                                                                         .vendor = found->descriptor.vendor}};
                  const auto index = optionalParam<std::int64_t>(params, "index");
-                 editTrack(controller, track, "add " + found->descriptor.name, [&](model::Track& edited) {
-                     const auto at = std::clamp<std::int64_t>(index.value_or(std::ssize(edited.inserts)), 0,
-                                                              std::ssize(edited.inserts));
-                     edited.inserts.insert(edited.inserts.begin() + at, insert);
-                 });
+                 editInserts(
+                     controller, track, "add " + found->descriptor.name, [&](std::vector<model::Insert>& edited) {
+                         const auto at =
+                             std::clamp<std::int64_t>(index.value_or(std::ssize(edited)), 0, std::ssize(edited));
+                         edited.insert(edited.begin() + at, insert);
+                     });
                  controller.instruments().sync(controller.project().document());
                  if (!registry.fromAgent()) {
                      nav.openEditor(qs(insert.id.value));

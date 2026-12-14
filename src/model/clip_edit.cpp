@@ -284,6 +284,14 @@ std::expected<void, std::string> activateTake(Track& track, const TakeGroupId& g
     return {};
 }
 
+TakeGroupId overlappedTakeGroup(const Track& track, const Clip& clip) {
+    const auto found = std::ranges::find_if(track.clips, [&](const Clip& other) {
+        return &other != &clip && !clipTakeGroup(other).empty() && clipStart(other) < clipEnd(clip) &&
+               clipStart(clip) < clipEnd(other);
+    });
+    return found == track.clips.end() ? TakeGroupId{} : clipTakeGroup(*found);
+}
+
 std::string takeTitle(const Track& track, const Clip& take) {
     const std::string& name = clipName(take);
     if (!name.empty()) {

@@ -983,18 +983,22 @@ void ProjectController::addTake(const engine::RecordedTake& take) {
     project_.editTrack(id, "record take on " + track->name, [&](model::Track& edited) {
         const std::size_t clips = edited.clips.size();
         type->fromTake(edited, take, context);
-        if (take.cycled && edited.clips.size() > clips) {
+        if (edited.clips.size() > clips &&
+            (take.cycled || !model::overlappedTakeGroup(edited, edited.clips.back()).empty())) {
             joinTakeGroup(edited, take);
         }
     });
 }
 
 void ProjectController::joinTakeGroup(model::Track& track, const engine::RecordedTake& take) {
+    model::Clip& clip = track.clips.back();
     model::TakeGroupId& group = recordingGroups_[take.trackId];
     if (take.pass == 0 || group.empty()) {
+        group = model::overlappedTakeGroup(track, clip);
+    }
+    if (group.empty()) {
         group = model::TakeGroupId::make();
     }
-    model::Clip& clip = track.clips.back();
     model::setClipTakeGroup(clip, group);
     model::setClipMuted(clip, true);
     if (!recording_) {

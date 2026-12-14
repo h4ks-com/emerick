@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <vector>
@@ -61,6 +62,41 @@ TEST_CASE("recording with the cycle on makes one group of takes and plays the ne
     }
     CHECK(takes[0].at("length") == 1920);
     CHECK(takes[1].at("length") == 1920);
+}
+
+TEST_CASE("recording again over a take group adds its passes to that group and plays only the newest take") {
+    CycleRecording recording;
+    recording.recordThreePasses();
+    const Json before = recording.groups()[0];
+    recording.rig.run("take.setActive", {{"group", before.at("group")}, {"take", before.at("takes")[1].at("take")}});
+    recording.rig.run("transport.locate", {{"at", 0}});
+
+    recording.recordThreePasses();
+
+    const Json groups = recording.groups();
+    REQUIRE(groups.size() == 1);
+    CHECK(groups[0].at("group") == before.at("group"));
+    const Json& takes = groups[0].at("takes");
+    REQUIRE(takes.size() == 6);
+    CHECK(groups[0].at("active") == takes[5].at("take"));
+    CHECK(std::ranges::count_if(takes, [](const Json& take) { return take.at("muted") == false; }) == 1);
+    CHECK(takes[3].at("title") == "Take 4");
+    CHECK(takes[5].at("title") == "Take 6");
+
+    ProjectRig& rig = recording.rig;
+    rig.run("cycle.set", {{"start", 0}, {"end", 1920}, {"enabled", false}});
+    rig.run("transport.locate", {{"at", 0}});
+    rig.run("transport.record");
+    rig.audio->process(kBlock);
+    rig.midi->inject(kMidiPort, std::vector<std::uint8_t>{0x90, 64, 100},
+                     rig.audio->hostTimeAt(rig.audio->processedFrames()));
+    rig.audio->process(kPass);
+    rig.run("transport.stop");
+    REQUIRE(rig.waitForTakes(1) == 1);
+    const Json joined = recording.groups()[0].at("takes");
+    REQUIRE(joined.size() == 7);
+    CHECK(std::ranges::count_if(joined, [](const Json& take) { return take.at("muted") == false; }) == 1);
+    CHECK(joined[6].at("muted") == false);
 }
 
 TEST_CASE("a note held across a wrap sounds at the end of one take and the start of the next") {

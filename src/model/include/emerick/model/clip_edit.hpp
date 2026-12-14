@@ -49,6 +49,8 @@ std::vector<const Clip*> takesOf(const Track& track, const TakeGroupId& group);
 const Clip* activeTake(const Track& track, const TakeGroupId& group);
 // Plays the take and mutes the other takes of its group.
 std::expected<void, std::string> activateTake(Track& track, const TakeGroupId& group, const ClipId& take);
+// The group of the first other take on the track that overlaps clip, or an empty id when none does.
+TakeGroupId overlappedTakeGroup(const Track& track, const Clip& clip);
 // The take's name, else "Take N" by its place on the track.
 std::string takeTitle(const Track& track, const Clip& take);
 // Removes the other takes of the group and leaves the kept take as a plain clip that plays, named with its take title.

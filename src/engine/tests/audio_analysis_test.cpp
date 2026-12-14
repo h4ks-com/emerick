@@ -5,6 +5,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <functional>
 #include <numbers>
 #include <ranges>
 #include <span>
@@ -60,6 +61,16 @@ TEST_CASE("a full scale 997 Hz sine reads -3.01 LUFS and a 1 kHz sine at -20 dBF
     CHECK(analyzeAudio({sine(997, 1, 3)}, {.sampleRate = kRate}).levels.integratedLufs == Approx(-3.01).margin(0.05));
     CHECK(analyzeAudio({sine(1000, 0.1, 3)}, {.sampleRate = kRate}).levels.integratedLufs ==
           Approx(-23.01).margin(0.1));
+}
+
+TEST_CASE("correlation is 1 for the same audio, -1 for its inversion, near 0 for unrelated audio and 0 for silence") {
+    const std::vector<float> tone = sine(440, 0.5, 0.5);
+    std::vector<float> inverted = tone;
+    std::ranges::transform(inverted, inverted.begin(), std::negate{});
+    CHECK(emerick::engine::correlation(tone, tone) == Approx(1.0));
+    CHECK(emerick::engine::correlation(tone, inverted) == Approx(-1.0));
+    CHECK(std::abs(emerick::engine::correlation(tone, sine(1000, 0.5, 0.5))) < 0.05);
+    CHECK(emerick::engine::correlation(tone, std::vector<float>(tone.size(), 0.0F)) == 0.0);
 }
 
 TEST_CASE("true peak finds the crest between samples that the sample peak misses") {

@@ -37,6 +37,10 @@ struct SilentRegion {
     double end = 0;
 };
 
+// The normalized dot product of two signals over their shared length: 1 for identical audio, 0 for unrelated audio and
+// 0 when either is silent.
+double correlation(std::span<const float> first, std::span<const float> second);
+
 struct StereoImage {
     double correlation = 0;
     // Positive when the left channel is louder.

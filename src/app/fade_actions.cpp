@@ -1,7 +1,6 @@
 #include <sndfile.h>
 
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <optional>
 #include <ranges>
@@ -13,6 +12,7 @@
 #include "emerick/app/project_actions.hpp"
 #include "emerick/core/fade.hpp"
 #include "emerick/core/overloaded.hpp"
+#include "emerick/engine/audio_analysis.hpp"
 #include "emerick/engine/sound_file.hpp"
 #include "emerick/model/clip_edit.hpp"
 
@@ -20,6 +20,7 @@ namespace emerick::app {
 
 namespace {
 
+// Two clips this correlated over a crossfade hold the same audio, so equal-power fades would add it up louder.
 constexpr double kCorrelatedAbove = 0.9;
 
 std::string shapeIds() {
@@ -129,16 +130,7 @@ bool correlatedOverTheOverlap(const ProjectController& controller, const model::
     const core::Frames length = tempo.ticksToFrames(later.start + overlap, rate) - from;
     const std::vector<float> a = clipSpan(controller, earlier, from, length);
     const std::vector<float> b = clipSpan(controller, later, from, length);
-    const std::size_t count = std::min(a.size(), b.size());
-    double ab = 0.0;
-    double aa = 0.0;
-    double bb = 0.0;
-    for (std::size_t at = 0; at < count; ++at) {
-        ab += static_cast<double>(a[at]) * static_cast<double>(b[at]);
-        aa += static_cast<double>(a[at]) * static_cast<double>(a[at]);
-        bb += static_cast<double>(b[at]) * static_cast<double>(b[at]);
-    }
-    return aa > 0.0 && bb > 0.0 && ab / std::sqrt(aa * bb) >= kCorrelatedAbove;
+    return engine::correlation(a, b) >= kCorrelatedAbove;
 }
 
 void crossfade(ProjectController& controller, const model::ClipId& id) {

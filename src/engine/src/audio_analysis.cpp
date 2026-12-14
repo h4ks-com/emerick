@@ -221,17 +221,28 @@ std::vector<SilentRegion> silentRegions(const Channels& channels, const Analysis
 StereoImage stereoImage(const std::vector<float>& left, const std::vector<float>& right) {
     double leftPower = 0;
     double rightPower = 0;
-    double product = 0;
     for (std::size_t frame = 0; frame < left.size(); ++frame) {
         leftPower += static_cast<double>(left[frame]) * left[frame];
         rightPower += static_cast<double>(right[frame]) * right[frame];
-        product += static_cast<double>(left[frame]) * right[frame];
     }
-    const double scale = std::sqrt(leftPower * rightPower);
-    return {.correlation = scale == 0 ? 0 : product / scale, .balanceDb = powerDb(leftPower) - powerDb(rightPower)};
+    return {.correlation = correlation(left, right), .balanceDb = powerDb(leftPower) - powerDb(rightPower)};
 }
 
 }  // namespace
+
+double correlation(std::span<const float> first, std::span<const float> second) {
+    const std::size_t count = std::min(first.size(), second.size());
+    double firstPower = 0;
+    double secondPower = 0;
+    double product = 0;
+    for (std::size_t frame = 0; frame < count; ++frame) {
+        firstPower += static_cast<double>(first[frame]) * first[frame];
+        secondPower += static_cast<double>(second[frame]) * second[frame];
+        product += static_cast<double>(first[frame]) * second[frame];
+    }
+    const double scale = std::sqrt(firstPower * secondPower);
+    return scale == 0 ? 0 : product / scale;
+}
 
 double activeRmsDb(std::span<const double> stepSquares, std::size_t frames, std::size_t stepFrames,
                    std::size_t channels) {

@@ -117,6 +117,8 @@ const engine::EffectParam& describedParam(const model::Insert& insert, const std
     return effectParamNamed(*spec, name);
 }
 
+bool namesMaster(const Json& params) { return optionalParam<std::string>(params, "track") == model::kMasterTrackId; }
+
 model::TrackId audioTrack(const Registry& registry, const ProjectController& controller, const Nav& nav,
                           const Json& params) {
     const model::TrackId track = targetTrack(controller, nav, params);
@@ -285,6 +287,10 @@ void registerInsertActions(Registry& registry, ProjectController& controller, Na
     registry.addAction(
         {.id = "insert.add",
          .title = "Add insert",
+         .description =
+             "Adds a built-in effect, or a plugin effect with plugin, to the track or bus. track master adds "
+             "a built-in effect to the master strip, which plays on the first two outputs after every track "
+             "and before the master fader.",
          .aliases = {"add effect", "insert plugin", "add eq", "add compressor", "add delay", "add reverb",
                      "add limiter", "add gate", "add filter", "add saturation", "add chorus", "add utility", "add amp"},
          .category = kCategory,
@@ -299,7 +305,8 @@ void registerInsertActions(Registry& registry, ProjectController& controller, Na
                  if (params.contains("plugin")) {
                      return registry.run("insert.addPlugin", params);
                  }
-                 const model::TrackId track = audioTrack(registry, controller, nav, params);
+                 const model::TrackId track = namesMaster(params) ? model::TrackId{model::kMasterTrackId}
+                                                                  : audioTrack(registry, controller, nav, params);
                  const auto type = param<std::string>(params, "type");
                  const engine::EffectSpec& spec = effectType(type);
                  model::Insert insert{
@@ -358,6 +365,9 @@ void registerPluginInsertActions(Registry& registry, ProjectController& controll
                       {"index", {{"type", "integer"}}}}}},
          .run =
              [&registry, &controller, &nav, &catalog](const Json& params) {
+                 if (namesMaster(params)) {
+                     throw AppError("the master plays built-in effects only, add the plugin to a track or a bus");
+                 }
                  const model::TrackId track = audioTrack(registry, controller, nav, params);
                  const auto id = param<std::string>(params, "plugin");
                  const auto formatId = optionalParam<std::string>(params, "format");

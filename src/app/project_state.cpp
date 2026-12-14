@@ -256,6 +256,10 @@ Json projectState(ProjectController& controller) {
                 {"tracks", document.tracks | std::views::transform([&](const model::Track& track) {
                                return trackState(track, document.tempo, controller.engine().audioDevices());
                            }) | std::ranges::to<Json::array_t>()}};
+    if (!document.master.inserts.empty()) {
+        result["masterInserts"] =
+            document.master.inserts | std::views::transform(insertState) | std::ranges::to<Json::array_t>();
+    }
     if (!controller.sessionError().empty()) {
         result["sessionError"] = controller.sessionError();
     }

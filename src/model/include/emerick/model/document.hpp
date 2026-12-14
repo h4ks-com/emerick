@@ -253,6 +253,17 @@ struct Track {
     bool operator==(const Track&) const = default;
 };
 
+inline constexpr const char* kMasterTrackId = "master";
+
+// The master strip is a track that only holds inserts, which play on the main output before the master fader.
+inline Track masterTrack() {
+    Track master;
+    master.id = TrackId{kMasterTrackId};
+    master.name = "Master";
+    master.kind = "master";
+    return master;
+}
+
 // A stinger plays once over the part that is playing, and the other roles play one after another.
 enum class PartRole : std::uint8_t { none, loop, fill, stinger, intro, ending };
 
@@ -317,6 +328,7 @@ struct Document {
     nlohmann::json view = nlohmann::json::object();
     double masterGainDb = 0.0;
     std::vector<GameParam> gameParams;
+    Track master = masterTrack();
 
     bool operator==(const Document&) const = default;
 };
@@ -337,7 +349,7 @@ void setClipTakeGroup(Clip& clip, TakeGroupId group);
 Track* findTrack(Document& document, const TrackId& id);
 const Track* findTrack(const Document& document, const TrackId& id);
 std::optional<ClipRef> findClip(const Document& document, const ClipId& id);
-// The track whose inserts hold the insert.
+// The track whose inserts hold the insert, the master strip included.
 const Track* trackWithInsert(const Document& document, const InsertId& id);
 const Marker* findMarker(const Document& document, const MarkerId& id);
 // The buses a track plays into through its output bus and its sends. Disabled sends count too, so enabling one never

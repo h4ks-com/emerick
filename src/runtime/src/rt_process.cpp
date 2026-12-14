@@ -1070,6 +1070,16 @@ std::optional<std::pair<BlockTime, InstrumentTransport>> playBlock(RealtimeState
     return std::pair{time, transport};
 }
 
+void applyMasterInserts(Snapshot& snapshot, const AudioBlock& block) {
+    const std::size_t channels = std::min<std::size_t>(block.outputs.size(), 2);
+    for (InsertState& insert : snapshot.masterInserts) {
+        if (insert.effect != nullptr) {
+            insert.effect->process(block.outputs.first(channels), block.frames, insert.params, insert.bypass,
+                                   snapshot.tempo.bpm);
+        }
+    }
+}
+
 void applyMasterGain(RealtimeState& state, const AudioBlock& block) {
     const float target = state.current->masterGain;
     const float from = state.masterGain.value_or(target);
@@ -1084,6 +1094,7 @@ void applyMasterGain(RealtimeState& state, const AudioBlock& block) {
 
 void publish(RealtimeState& state, const AudioBlock& block) {
     if (state.current != nullptr) {
+        applyMasterInserts(*state.current, block);
         applyMasterGain(state, block);
         for (const std::shared_ptr<SignalTap>& tap : state.current->masterTaps) {
             const auto frames = static_cast<std::size_t>(block.frames);

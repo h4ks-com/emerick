@@ -111,6 +111,7 @@ engine::Session renderSession(const engine::Session& session, std::vector<engine
             .takeFolder = {},
             .metronome = {},
             .panLaw = session.panLaw,
+            .masterInserts = {},
             .parts = {},
             .gameParams = session.gameParams,
             .taps = {}};
@@ -158,9 +159,12 @@ engine::Session stemSession(const engine::Session& session, const engine::Track&
                                                                        : trackStemTracks(session.tracks, track));
 }
 
-// Only a session that plays the mix on its first two outputs keeps the master gain, so stems stay before the master.
-engine::Session withMasterGain(engine::Session render, float masterGain) {
+// Only a session that plays the mix on its first two outputs keeps the master gain and inserts, so stems stay before
+// the master.
+engine::Session withMasterGain(engine::Session render, float masterGain,
+                               std::vector<engine::Insert> masterInserts = {}) {
     render.masterGain = masterGain;
+    render.masterInserts = std::move(masterInserts);
     return render;
 }
 
@@ -179,7 +183,8 @@ engine::Session captureSession(const engine::Session& session, const std::vector
             track.captureOut = {kRenderDevice, {first, first + 1}};
         }
     }
-    return withMasterGain(renderSession(session, std::move(tracks)), mixOf != nullptr ? session.masterGain : 1.0F);
+    return withMasterGain(renderSession(session, std::move(tracks)), mixOf != nullptr ? session.masterGain : 1.0F,
+                          mixOf != nullptr ? session.masterInserts : std::vector<engine::Insert>{});
 }
 
 // The buses a track feeds, in the order the engine feeds them: its sends, then its output bus.
@@ -644,7 +649,7 @@ engine::Session mixSession(const engine::Session& session, const model::Document
     for (engine::Track& track : tracks) {
         track.audioOut = mixRoute(track, document);
     }
-    return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain);
+    return withMasterGain(renderSession(session, std::move(tracks)), session.masterGain, session.masterInserts);
 }
 
 void renderFromPart(ProjectController& controller, const Registry& registry, const model::Document& document,
@@ -1179,7 +1184,8 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
     };
     std::deque<Stage> stages;
     const auto addStage = [&](std::vector<engine::Track> members, std::vector<std::size_t> reads,
-                              std::vector<std::size_t> writes, float masterGain = 1.0F) -> Stage& {
+                              std::vector<std::size_t> writes, float masterGain = 1.0F,
+                              std::vector<engine::Insert> masterInserts = {}) -> Stage& {
         const std::vector<std::string> frozenIds =
             reads | std::views::transform([&](std::size_t index) { return tracks[index].id; }) |
             std::ranges::to<std::vector>();
@@ -1187,7 +1193,7 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
             Stage{.render = nullptr, .reads = std::move(reads), .writes = std::move(writes), .shift = 0});
         const model::Document frozenDocumentOf = frozenDocument(document, frozenIds);
         stage.render = std::make_unique<OfflineRender>(
-            withMasterGain(renderSession(capture, std::move(members)), masterGain), registry,
+            withMasterGain(renderSession(capture, std::move(members)), masterGain, std::move(masterInserts)), registry,
             PlaybackContext{.tempo = context.tempo, .folder = context.folder, .document = &frozenDocumentOf},
             sampleRate, false, static_cast<int>(2 * stage.reads.size()));
         return stage;
@@ -1321,7 +1327,7 @@ void renderMixAndTracks(const engine::Session& session, const Registry& registry
         }
     }
     const std::size_t mixStage = stages.size();
-    addStage(std::move(mixTracks), mixed, {}, capture.masterGain);
+    addStage(std::move(mixTracks), mixed, {}, capture.masterGain, capture.masterInserts);
 
     std::vector<std::size_t> readers(count);
     for (const Stage& stage : stages) {

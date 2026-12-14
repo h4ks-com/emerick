@@ -165,12 +165,18 @@ engine::Session toSession(const model::Document& document, const Registry& regis
         .metronome = {},
         .panLaw = panLawFromSettings(registry),
         .masterGain = gainFromDb(document.masterGainDb),
+        .masterInserts = {},
         .parts = {},
         .gameParams = document.gameParams | std::views::transform([&](const model::GameParam& param) {
                           return engine::GameValue{.id = param.id.value, .value = static_cast<float>(gameValue(param))};
                       }) |
                       std::ranges::to<std::vector>(),
         .taps = {}};
+    for (const model::Insert& insert : document.master.inserts) {
+        if (auto mapped = toEngine(insert)) {
+            session.masterInserts.push_back(std::move(*mapped));
+        }
+    }
     if (cache.tempo != document.tempo || cache.folder != folder) {
         cache = {.tempo = document.tempo, .folder = folder, .tracks = {}};
     }

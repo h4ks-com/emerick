@@ -244,6 +244,7 @@ struct Snapshot {
     std::vector<std::shared_ptr<SignalTap>> masterTaps;
     std::shared_ptr<LevelMeter> masterMeter;
     float masterGain = 1.0F;
+    std::vector<InsertState> masterInserts;
     // Set while an offline render's pipeline mixes the buses of one block as the tracks play the next.
     bool pipelined = false;
 };

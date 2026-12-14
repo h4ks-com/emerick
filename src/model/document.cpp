@@ -38,11 +38,17 @@ void setClipTakeGroup(Clip& clip, TakeGroupId group) {
 }
 
 Track* findTrack(Document& document, const TrackId& id) {
+    if (id.value == kMasterTrackId) {
+        return &document.master;
+    }
     const auto found = std::ranges::find(document.tracks, id, &Track::id);
     return found == document.tracks.end() ? nullptr : &*found;
 }
 
 const Track* findTrack(const Document& document, const TrackId& id) {
+    if (id.value == kMasterTrackId) {
+        return &document.master;
+    }
     const auto found = std::ranges::find(document.tracks, id, &Track::id);
     return found == document.tracks.end() ? nullptr : &*found;
 }
@@ -83,6 +89,9 @@ bool reaches(const Document& document, const TrackId& from, const TrackId& to) {
 }
 
 const Track* trackWithInsert(const Document& document, const InsertId& id) {
+    if (std::ranges::contains(document.master.inserts, id, &Insert::id)) {
+        return &document.master;
+    }
     const auto found = std::ranges::find_if(
         document.tracks, [&](const Track& track) { return std::ranges::contains(track.inserts, id, &Insert::id); });
     return found == document.tracks.end() ? nullptr : &*found;

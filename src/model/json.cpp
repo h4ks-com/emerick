@@ -478,7 +478,7 @@ nlohmann::json toJson(const Document& document) {
     for (const Track& track : document.tracks) {
         tracks.push_back(trackToJson(track));
     }
-    return {
+    nlohmann::json json{
         {"format", kFormatVersion},
         {"tempo",
          {{"bpm", document.tempo.bpm},
@@ -495,6 +495,11 @@ nlohmann::json toJson(const Document& document) {
         {"masterGainDb", document.masterGainDb},
         {"gameParams",
          document.gameParams | std::views::transform(gameParamToJson) | std::ranges::to<nlohmann::json::array_t>()}};
+    if (!document.master.inserts.empty()) {
+        json["master"] = {{"inserts", document.master.inserts | std::views::transform(insertToJson) |
+                                          std::ranges::to<nlohmann::json::array_t>()}};
+    }
+    return json;
 }
 
 Document documentFromJson(const nlohmann::json& json) {
@@ -516,6 +521,8 @@ Document documentFromJson(const nlohmann::json& json) {
                       json.value("gameParams", nlohmann::json::array()) | std::views::transform(gameParamFromJson) |
                           std::ranges::to<std::vector>()};
     keepTriggersOnParts(document.markers);
+    document.master.inserts = json.value("master", nlohmann::json::object()).value("inserts", nlohmann::json::array()) |
+                              std::views::transform(insertFromJson) | std::ranges::to<std::vector>();
     for (const auto& track : json.at("tracks")) {
         document.tracks.push_back(trackFromJson(track));
     }

@@ -23,6 +23,7 @@
 #include "emerick/app/stem_export.hpp"
 #include "emerick/engine/audio_analysis.hpp"
 #include "emerick/model/document.hpp"
+#include "emerick/model/json.hpp"
 #include "project_rig.hpp"
 
 using Catch::Approx;
@@ -376,6 +377,37 @@ TEST_CASE("a lone gain automation point holds its level over the fader and the t
     rig.run("automation.addPoint", {{"track", held}, {"tick", 9000}, {"value", -3.0}});
     rig.controller->flush();
     CHECK_FALSE(rig.controller->trackErrors().contains(qs(held)));
+}
+
+TEST_CASE("master inserts play on the mix before the master fader, survive a save, and undo") {
+    ProjectRig rig;
+    addTrack(rig, "Vox", sine(1000, 0.1, 2));
+    const double plain = rig.run("render.analyze").at("samplePeakDbfs");
+
+    const std::string insert = rig.run("insert.add", {{"track", "master"}, {"type", "utility"}}).at("id");
+    rig.run("insert.setParam", {{"insert", insert}, {"param", "gain"}, {"value", 6.0}});
+    CHECK(projectState(*rig.controller).at("masterInserts").at(0).at("type") == "utility");
+    CHECK(rig.run("render.analyze").at("samplePeakDbfs").get<double>() == Approx(plain + 6.0).margin(0.1));
+    CHECK_THROWS_AS(rig.run("insert.add", {{"track", "master"}, {"plugin", "none"}}), AppError);
+
+    rig.run("insert.setBypass", {{"insert", insert}, {"value", true}});
+    CHECK(rig.run("render.analyze").at("samplePeakDbfs").get<double>() == Approx(plain).margin(0.1));
+    rig.run("insert.setBypass", {{"insert", insert}, {"value", false}});
+
+    const emerick::model::Document saved =
+        emerick::model::documentFromJson(emerick::model::toJson(rig.controller->project().document()));
+    REQUIRE(saved.master.inserts.size() == 1);
+    CHECK(saved.master.inserts.front().params.at("gain") == 6.0);
+
+    rig.run("insert.remove", {{"insert", insert}});
+    CHECK_FALSE(projectState(*rig.controller).contains("masterInserts"));
+    CHECK(rig.run("render.analyze").at("samplePeakDbfs").get<double>() == Approx(plain).margin(0.1));
+    rig.run("project.undo");
+    CHECK(rig.run("render.analyze").at("samplePeakDbfs").get<double>() == Approx(plain + 6.0).margin(0.1));
+
+    emerick::model::Document old = emerick::model::documentFromJson(emerick::model::toJson(emerick::model::Document{}));
+    CHECK(old.master.inserts.empty());
+    CHECK_FALSE(emerick::model::toJson(old).contains("master"));
 }
 
 TEST_CASE("analyzing all tracks lists each audio track and bus with its levels and bands") {

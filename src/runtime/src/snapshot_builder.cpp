@@ -345,6 +345,12 @@ BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout&
     snapshot.sampleRate = layout.sampleRate;
     snapshot.panLaw = session.panLaw;
     snapshot.masterGain = session.masterGain;
+    const auto masterChannels = static_cast<std::size_t>(std::clamp(layout.outputChannels, 0, 2));
+    if (masterChannels > 0) {
+        std::vector<Insert> effects = session.masterInserts;
+        std::erase_if(effects, [](const Insert& insert) { return insert.plugin != nullptr; });
+        addInserts(snapshot.masterInserts, "master", effects, masterChannels, layout, built.errors);
+    }
     snapshot.sendStart = session.sendStart;
     snapshot.parts = session.parts;
     snapshot.gameValues = session.gameParams;
@@ -407,7 +413,7 @@ BuiltSnapshot SnapshotBuilder::build(const Session& session, const StreamLayout&
                     state.pending | std::views::transform([](std::vector<float>& channel) { return channel.data(); }) |
                     std::ranges::to<std::vector>();
             }
-            addInserts(state, track, layout, built.errors);
+            addInserts(state.inserts, track.id, track.inserts, state.mix.size(), layout, built.errors);
         }
         if (track.instrument && track.instrument->activate(layout.sampleRate, layout.maxFrames)) {
             state.instrument = track.instrument;
@@ -467,29 +473,29 @@ Frames SnapshotBuilder::compensateLatency(Snapshot& snapshot) {
     return slowest;
 }
 
-void SnapshotBuilder::addInserts(TrackState& state, const Track& track, const StreamLayout& layout,
+void SnapshotBuilder::addInserts(std::vector<InsertState>& inserts, const std::string& owner,
+                                 const std::vector<Insert>& sources, std::size_t channels, const StreamLayout& layout,
                                  std::vector<SessionError>& errors) {
-    for (const Insert& insert : track.inserts) {
+    for (const Insert& insert : sources) {
         if (insert.plugin) {
             if (insert.plugin->activate(layout.sampleRate, layout.maxFrames)) {
-                state.inserts.push_back(
-                    {.effect = nullptr, .plugin = insert.plugin, .params = {}, .bypass = insert.bypass});
+                inserts.push_back({.effect = nullptr, .plugin = insert.plugin, .params = {}, .bypass = insert.bypass});
             } else {
-                errors.push_back({track.id, insert.plugin->name() + " cannot play at " +
-                                                std::to_string(std::lround(layout.sampleRate)) + " Hz"});
+                errors.push_back({owner, insert.plugin->name() + " cannot play at " +
+                                             std::to_string(std::lround(layout.sampleRate)) + " Hz"});
             }
             continue;
         }
-        const std::string key = track.id + "/" + insert.id + "/" + std::to_string(static_cast<int>(insert.type)) + "/" +
-                                std::to_string(state.mix.size()) + "/" + std::to_string(layout.sampleRate) + "/" +
+        const std::string key = owner + "/" + insert.id + "/" + std::to_string(static_cast<int>(insert.type)) + "/" +
+                                std::to_string(channels) + "/" + std::to_string(layout.sampleRate) + "/" +
                                 std::to_string(layout.maxFrames);
         std::shared_ptr<Effect> effect = cached(effects_, key, [&] {
-            return std::make_shared<Effect>(insert.type, state.mix.size(), layout.sampleRate, layout.maxFrames);
+            return std::make_shared<Effect>(insert.type, channels, layout.sampleRate, layout.maxFrames);
         });
         if (effectSpec(insert.type).reportsReduction) {
             meteredInserts_[insert.id] = effect;
         }
-        state.inserts.push_back(
+        inserts.push_back(
             {.effect = std::move(effect), .plugin = nullptr, .params = insert.params, .bypass = insert.bypass});
     }
 }

@@ -59,8 +59,8 @@ private:
                                                      double sampleRate);
     void addRecorder(TrackState& state, const Track& track, const Session& session, const StreamLayout& layout,
                      Frames captureOffset);
-    void addInserts(TrackState& state, const Track& track, const StreamLayout& layout,
-                    std::vector<SessionError>& errors);
+    void addInserts(std::vector<InsertState>& inserts, const std::string& owner, const std::vector<Insert>& sources,
+                    std::size_t channels, const StreamLayout& layout, std::vector<SessionError>& errors);
     Frames compensateLatency(Snapshot& snapshot);
     void addMetronome(Snapshot& snapshot, const Session& session, const StreamLayout& layout,
                       std::vector<SessionError>& errors);

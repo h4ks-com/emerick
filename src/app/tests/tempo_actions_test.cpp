@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <string>
 #include <variant>
 #include <vector>
@@ -73,6 +74,22 @@ TEST_CASE("audio detectTempo reads a file, a clip and a track, and applies the t
     CHECK(byTrack.at("bpm") == byFile.at("bpm"));
     CHECK(rig.controller->project().document().tempo.bpm == byTrack.at("bpm").get<double>());
     CHECK_THROWS_AS(rig.run("audio.detectTempo"), AppError);
+}
+
+TEST_CASE("audio detectTempo labels its confidence and applies a tempo near a whole BPM as that whole BPM") {
+    ProjectRig rig;
+    writeWav(rig.path("near.wav"), {clickTrack(100.12, 20)}, kRate);
+    writeWav(rig.path("between.wav"), {clickTrack(100.5, 20)}, kRate);
+
+    const Json near = rig.run("audio.detectTempo", {{"path", rig.path("near.wav").string()}, {"apply", true}});
+    CHECK(near.at("message").get<std::string>().starts_with(std::format(
+        "{:.1f} BPM, confidence {:.2f}", near.at("bpm").get<double>(), near.at("confidence").get<double>())));
+    CHECK(near.at("message").get<std::string>().ends_with(", project tempo set to 100 BPM"));
+    CHECK(rig.controller->project().document().tempo.bpm == 100);
+
+    const Json between = rig.run("audio.detectTempo", {{"path", rig.path("between.wav").string()}, {"apply", true}});
+    CHECK(std::abs(between.at("bpm").get<double>() - 100.5) < 0.1);
+    CHECK(rig.controller->project().document().tempo.bpm == between.at("bpm").get<double>());
 }
 
 TEST_CASE("midi detectTempo reads the tempo a part was played at") {

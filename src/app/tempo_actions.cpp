@@ -29,6 +29,8 @@ namespace emerick::app {
 namespace {
 
 constexpr double kBpmStep = 0.1;
+constexpr double kHundredths = 100;
+constexpr long kWholeBpmReachHundredths = 15;
 constexpr double kSecondsStep = 0.001;
 constexpr double kMaxVelocity = 127;
 
@@ -46,6 +48,12 @@ std::string relationName(engine::TempoRelation relation) {
     std::unreachable();
 }
 
+double appliedBpm(double bpm) {
+    const double whole = std::round(bpm);
+    return std::lround(std::abs(bpm - whole) * kHundredths) <= kWholeBpmReachHundredths ? whole
+                                                                                        : rounded(bpm, kBpmStep);
+}
+
 Json tempoJson(const engine::TempoEstimate& estimate) {
     if (estimate.candidates.empty()) {
         throw AppError("no steady beat to read a tempo from");
@@ -57,7 +65,7 @@ Json tempoJson(const engine::TempoEstimate& estimate) {
                             }) |
                             std::ranges::to<Json::array_t>();
     const engine::TempoCandidate& best = estimate.candidates.front();
-    std::string message = std::format("{:.1f} BPM ({:.2f})", rounded(best.bpm, kBpmStep), best.confidence);
+    std::string message = std::format("{:.1f} BPM, confidence {:.2f}", rounded(best.bpm, kBpmStep), best.confidence);
     for (const engine::TempoCandidate& candidate : estimate.candidates) {
         if (candidate.relation == engine::TempoRelation::half || candidate.relation == engine::TempoRelation::twice) {
             message += std::format(", or {:.1f} at {} time", rounded(candidate.bpm, kBpmStep),
@@ -125,11 +133,14 @@ Json audioTempo(ProjectController& controller, const Registry& registry, const J
         }
     }
     const AudioSection section = audioSection(audio, sectionParams);
-    Json result = tempoJson(
-        engine::estimateTempo(engine::onsetStrength(section.audio.channels, section.audio.sampleRate, section.from)));
+    const engine::TempoEstimate estimate =
+        engine::estimateTempo(engine::onsetStrength(section.audio.channels, section.audio.sampleRate, section.from));
+    Json result = tempoJson(estimate);
     if (optionalParam<bool>(params, "apply").value_or(false)) {
-        project.setTempo(tempoFromParams({{"bpm", result.at("bpm")}}, project.document().tempo));
-        result["message"] = result.at("message").get<std::string>() + ", set as the project tempo";
+        const double bpm = appliedBpm(estimate.candidates.front().bpm);
+        project.setTempo(tempoFromParams({{"bpm", bpm}}, project.document().tempo));
+        result["message"] =
+            result.at("message").get<std::string>() + std::format(", project tempo set to {:g} BPM", bpm);
     }
     return result;
 }
@@ -163,7 +174,8 @@ void registerTempoActions(Registry& registry, ProjectController& controller, Nav
              "to five candidates ranked by confidence weighted toward {:g} BPM, each with a relation to the best: "
              "best, half, double or other. The best tempo's half and double are listed whenever the audio is long "
              "enough to measure them, since slow songs read as either. With apply true it also sets the project "
-             "tempo to bpm.",
+             "tempo to the best tempo, rounded to a whole BPM when it is within 0.15 BPM of one and to 0.1 BPM "
+             "otherwise.",
              engine::kMinDetectedBpm, engine::kMaxDetectedBpm, engine::kTempoPriorBpm),
          .aliases = {"find tempo", "what tempo", "bpm finder"},
          .keywords = {"beat", "bpm", "onset"},

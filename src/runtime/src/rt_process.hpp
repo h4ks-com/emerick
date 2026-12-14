@@ -128,6 +128,19 @@ struct RealtimeState {
     bool recordEnabled = false;
     bool taking = false;
     Frames takeStartFrame = 0;
+    // Recording with the cycle on crosses the cycle end up to kMaxTakeWraps times in a block. A wrap keeps its offset
+    // in the block and where it falls on the timeline as if playback ran straight on, so a MIDI event tells which pass
+    // it belongs to.
+    struct TakeWrap {
+        Frames offset = 0;
+        Frames frame = 0;
+    };
+    static constexpr std::size_t kMaxTakeWraps = 16;
+    std::array<TakeWrap, kMaxTakeWraps> takeWraps{};
+    std::size_t takeWrapCount = 0;
+    std::uint32_t takePass = 0;
+    Frames takeLoopStart = 0;
+    Frames takeLoopEnd = 0;
     Frames countInLeft = 0;
     Frames metronomePreviewLeft = 0;
     // Counts frames while stopped, so the clock we send then keeps its pulse spacing.

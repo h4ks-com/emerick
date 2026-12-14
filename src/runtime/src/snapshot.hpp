@@ -232,6 +232,8 @@ struct Snapshot {
     // The cycle on frames; an end at or before start plays straight on.
     Frames cycleStart = 0;
     Frames cycleEnd = 0;
+    Ticks cycleStartTick = 0;
+    Ticks cycleEndTick = 0;
     std::vector<RestartMessage> cycleRestart;
     std::vector<SessionPart> parts;
     std::vector<std::uint8_t> incoming = std::vector<std::uint8_t>(kMaxIncomingMessage);

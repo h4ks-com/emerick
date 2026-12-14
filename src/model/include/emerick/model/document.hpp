@@ -23,12 +23,14 @@ struct TrackTag {};
 struct ClipTag {};
 struct MarkerTag {};
 struct NoteTag {};
+struct TakeGroupTag {};
 struct InsertTag {};
 struct AutomationPointTag {};
 using TrackId = core::Id<TrackTag>;
 using ClipId = core::Id<ClipTag>;
 using MarkerId = core::Id<MarkerTag>;
 using NoteId = core::Id<NoteTag>;
+using TakeGroupId = core::Id<TakeGroupTag>;
 using InsertId = core::Id<InsertTag>;
 using AutomationPointId = core::Id<AutomationPointTag>;
 struct GameParamTag {};
@@ -69,6 +71,7 @@ struct AudioClip {
     double fadeOutCurve = 0.0;
     bool muted = false;
     std::string name;
+    TakeGroupId takeGroup;
 
     bool operator==(const AudioClip&) const = default;
 };
@@ -108,10 +111,14 @@ struct MidiClip {
     Ticks loopLength = 0;
     std::string name;
     nlohmann::json data;  // owned by the plugin of the track kind, such as a drummer region's settings
+    TakeGroupId takeGroup;
 
     bool operator==(const MidiClip&) const = default;
 };
 
+// Clips with the same take group are the takes of one slot, recorded over each other. Only the unmuted take of a group
+// plays, which is its active take. A clip with no group is no take.
+//
 // Clips may overlap; overlapping clips stack as takes and nothing is overwritten. A later clip in the list plays over
 // earlier ones wherever it plays at full gain, so its fades crossfade with the clips beneath it. A muted clip plays
 // nothing, so the clips beneath it play there.
@@ -324,6 +331,8 @@ bool clipMuted(const Clip& clip);
 void setClipMuted(Clip& clip, bool muted);
 const std::string& clipName(const Clip& clip);
 void setClipName(Clip& clip, std::string name);
+const TakeGroupId& clipTakeGroup(const Clip& clip);
+void setClipTakeGroup(Clip& clip, TakeGroupId group);
 
 Track* findTrack(Document& document, const TrackId& id);
 const Track* findTrack(const Document& document, const TrackId& id);

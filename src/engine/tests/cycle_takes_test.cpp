@@ -1,0 +1,211 @@
+#include <sndfile.h>
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <numeric>
+
+#include "emerick/engine/engine.hpp"
+#include "emerick/engine/sound_file.hpp"
+#include "rig.hpp"
+
+using namespace emerick::engine;
+using namespace emerick::engine::test;
+
+namespace {
+
+// At 120 BPM a beat of 960 ticks lasts 24000 frames, so a pass of the cycle from beat 2 to beat 3 is 24000 frames.
+const emerick::core::TempoMap kTempo{120.0, {4, 4}};
+constexpr Ticks kCycleStart = 960;
+constexpr Ticks kCycleEnd = 1920;
+constexpr Frames kPass = 24000;
+using Bytes = std::vector<std::uint8_t>;
+
+std::vector<float> readWav(const std::filesystem::path& path) {
+    SF_INFO info{};
+    SNDFILE* file = openSoundFile(path, SFM_READ, &info);
+    REQUIRE(file != nullptr);
+    std::vector<float> samples(static_cast<std::size_t>(info.frames * info.channels));
+    sf_readf_float(file, samples.data(), info.frames);
+    sf_close(file);
+    return samples;
+}
+
+Track vocalTrack(double recordDelayMs = 0.0) {
+    Track track{.id = "vox", .kind = TrackKind::audio, .armed = true, .recordDelayMs = recordDelayMs};
+    track.audioIn = {"interface", {2}};
+    return track;
+}
+
+Track keysTrack() {
+    Track track{.id = "keys", .kind = TrackKind::midi, .armed = true};
+    track.midiIn = {kPort1, 0};
+    return track;
+}
+
+Session cycleSession(const Track& track, const std::filesystem::path& folder) {
+    return {.tempo = kTempo,
+            .tracks = {track},
+            .takeFolder = folder,
+            .cycle = {.start = kCycleStart, .end = kCycleEnd, .restart = {}}};
+}
+
+void startRecordingAtCycle(Rig& rig) {
+    rig.engine.locate(kCycleStart);
+    rig.audio.process(kBlock);
+    rig.engine.setRecording(true);
+    rig.engine.play();
+}
+
+std::vector<RecordedTake> stopAndCollect(Rig& rig, std::size_t count) {
+    rig.engine.stop();
+    rig.audio.process(kBlock);
+    std::vector<RecordedTake> takes;
+    REQUIRE(waitFor([&] {
+        for (RecordedTake& take : rig.engine.takeRecordings()) {
+            takes.push_back(std::move(take));
+        }
+        return takes.size() >= count;
+    }));
+    std::ranges::stable_sort(takes, {}, &RecordedTake::pass);
+    return takes;
+}
+
+std::vector<float> ramp(Frames frames) {
+    std::vector<float> samples(static_cast<std::size_t>(frames));
+    std::iota(samples.begin(), samples.end(), 0.0F);
+    return samples;
+}
+
+}  // namespace
+
+TEST_CASE("recording over three cycle passes makes three takes of the cycle's length with no gap at the wraps") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(vocalTrack(), folder.path));
+    rig.audio.setInput("interface", 2, ramp(kPass * 4));
+    startRecordingAtCycle(rig);
+    rig.audio.process(kPass * 3);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 3);
+
+    REQUIRE(takes.size() == 3);
+    float expected = readWav(takes[0].audioFile).front();
+    for (std::uint32_t pass = 0; pass < takes.size(); ++pass) {
+        INFO(pass);
+        CHECK(takes[pass].cycled);
+        CHECK(takes[pass].pass == pass);
+        CHECK(takes[pass].startTick == kCycleStart);
+        const std::vector<float> samples = readWav(takes[pass].audioFile);
+        REQUIRE(samples.size() == static_cast<std::size_t>(kPass));
+        for (const float sample : samples) {
+            REQUIRE(sample == expected);
+            expected += 1.0F;
+        }
+    }
+}
+
+TEST_CASE("a take cut at a wrap keeps the input latency each pass skips, so every pass lines up") {
+    constexpr Frames kLatency = 100;
+    Rig rig(kBlock, 0, kLatency);
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(vocalTrack(), folder.path));
+    rig.audio.setInput("interface", 2, ramp(kPass * 4));
+    startRecordingAtCycle(rig);
+    rig.audio.process(kPass * 2 + kBlock * 10);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 3);
+
+    REQUIRE(takes.size() == 3);
+    const std::vector<float> first = readWav(takes[0].audioFile);
+    REQUIRE(first.size() == static_cast<std::size_t>(kPass));
+    float expected = first.front();
+    CHECK(expected >= static_cast<float>(kLatency));
+    std::vector<float> all = first;
+    for (std::size_t pass = 1; pass < takes.size(); ++pass) {
+        const std::vector<float> samples = readWav(takes[pass].audioFile);
+        all.insert(all.end(), samples.begin(), samples.end());
+    }
+    CHECK(readWav(takes[1].audioFile).size() == static_cast<std::size_t>(kPass));
+    for (const float sample : all) {
+        REQUIRE(sample == expected);
+        expected += 1.0F;
+    }
+}
+
+TEST_CASE("a record delay that moves takes later hands the end of each pass to the next take") {
+    constexpr Frames kDelay = 96;
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(vocalTrack(2.0), folder.path));
+    rig.audio.setInput("interface", 2, ramp(kPass * 4));
+    startRecordingAtCycle(rig);
+    rig.audio.process(kPass * 2 + kBlock * 10);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 3);
+
+    REQUIRE(takes.size() == 3);
+    std::vector<float> all;
+    for (std::size_t pass = 0; pass < takes.size(); ++pass) {
+        const std::vector<float> samples = readWav(takes[pass].audioFile);
+        if (pass < 2) {
+            CHECK(samples.size() == static_cast<std::size_t>(kPass));
+        }
+        all.insert(all.end(), samples.begin(), samples.end());
+    }
+    CHECK(std::all_of(all.begin(), all.begin() + kDelay, [](float sample) { return sample == 0.0F; }));
+    float expected = all[kDelay];
+    for (std::size_t index = kDelay; index < all.size(); ++index) {
+        REQUIRE(all[index] == expected);
+        expected += 1.0F;
+    }
+}
+
+TEST_CASE("a MIDI note held across a wrap ends at the cycle end and starts the next take from its start") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(keysTrack(), folder.path));
+    startRecordingAtCycle(rig);
+    const Frames start = rig.audio.processedFrames();
+    const auto playAt = [&](Frames frame, const Bytes& bytes) {
+        rig.audio.process(start + frame - rig.audio.processedFrames());
+        rig.midi.inject(kPort1, bytes, rig.audio.hostTimeAt(rig.audio.processedFrames()));
+    };
+    playAt(12800, {0x90, 60, 100});
+    playAt(kPass + 6400, {0x80, 60, 0});
+    playAt(kPass + 12800, {0x90, 62, 90});
+    playAt(kPass * 2 + 6400, {0x80, 62, 0});
+    rig.audio.process(kBlock);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 3);
+
+    REQUIRE(takes.size() == 3);
+    const auto event = [](Ticks tick, Bytes bytes) { return MidiEvent{tick, std::move(bytes)}; };
+    CHECK(takes[0].startTick == kCycleStart);
+    CHECK(takes[0].endTick == kCycleEnd);
+    CHECK(takes[0].midiEvents == std::vector{event(512, {0x90, 60, 100}), event(960, {0x80, 60, 0})});
+    CHECK(takes[1].startTick == kCycleStart);
+    CHECK(takes[1].endTick == kCycleEnd);
+    CHECK(takes[1].midiEvents == std::vector{event(0, {0x90, 60, 100}), event(256, {0x80, 60, 0}),
+                                             event(512, {0x90, 62, 90}), event(960, {0x80, 62, 0})});
+    CHECK(takes[2].startTick == kCycleStart);
+    CHECK(takes[2].endTick == 0);
+    CHECK(takes[2].midiEvents == std::vector{event(0, {0x90, 62, 90}), event(256, {0x80, 62, 0})});
+}
+
+TEST_CASE("recording without the cycle on makes one plain take") {
+    Rig rig;
+    const TempFolder folder;
+    Session session = cycleSession(vocalTrack(), folder.path);
+    session.cycle = {};
+    rig.engine.setSession(session);
+    rig.audio.setInput("interface", 2, ramp(kPass * 3));
+    rig.engine.setRecording(true);
+    rig.engine.play();
+    rig.audio.process(kPass * 2);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 1);
+
+    REQUIRE(takes.size() == 1);
+    CHECK_FALSE(takes[0].cycled);
+    CHECK(readWav(takes[0].audioFile).size() == static_cast<std::size_t>(kPass * 2));
+}

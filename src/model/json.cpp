@@ -207,7 +207,8 @@ MidiClip midiClipFromJson(const nlohmann::json& json) {
                   json.value("muted", false),
                   json.value("loopLength", Ticks{0}),
                   json.value("name", std::string{}),
-                  json.value("data", nlohmann::json{})};
+                  json.value("data", nlohmann::json{}),
+                  TakeGroupId{json.value("takeGroup", std::string{})}};
     const auto notes = json.find("notes");
     if (notes == json.end()) {
         gatherNotes(clip);
@@ -239,7 +240,8 @@ constexpr std::array kClipTypes{
                                   json.value("fadeInCurve", 0.0),
                                   json.value("fadeOutCurve", 0.0),
                                   json.value("muted", false),
-                                  json.value("name", std::string{})};
+                                  json.value("name", std::string{}),
+                                  TakeGroupId{json.value("takeGroup", std::string{})}};
              }},
     ClipType{"midi", [](const nlohmann::json& json) -> Clip { return midiClipFromJson(json); }},
 };
@@ -280,6 +282,9 @@ nlohmann::json clipToJson(const Clip& clip) {
     json["type"] = kClipTypes.at(clip.index()).name;
     if (!clipName(clip).empty()) {
         json["name"] = clipName(clip);
+    }
+    if (!clipTakeGroup(clip).empty()) {
+        json["takeGroup"] = clipTakeGroup(clip).value;
     }
     return json;
 }

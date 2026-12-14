@@ -206,7 +206,7 @@ struct PortMessage {
     bool operator==(const PortMessage&) const = default;
 };
 
-// While playback without recording crosses end, it jumps to start sample-accurately. At each jump we send Stop to the
+// While playback crosses end, it jumps to start sample-accurately. At each jump we send Stop to the
 // clock ports, release held notes, send restart, chase MIDI at start and send Start, so a device that ignores Song
 // Position Pointer starts over in its state at start.
 struct Cycle {
@@ -255,6 +255,11 @@ inline constexpr float kFullScale = 1.0F;
 struct RecordedTake {
     std::string trackId;
     Ticks startTick = 0;
+    // Recording with the cycle on ends a take at each cycle end and starts the next at the cycle start. Pass counts the
+    // takes since the recording began, and endTick is where a take that a cycle end closed stops.
+    bool cycled = false;
+    std::uint32_t pass = 0;
+    Ticks endTick = 0;
     std::filesystem::path audioFile;    // set for audio tracks whose file we could write
     std::vector<MidiEvent> midiEvents;  // set for MIDI tracks, ticks relative to startTick
     std::string error;                  // set when part or all of the take was lost

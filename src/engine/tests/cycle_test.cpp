@@ -113,14 +113,16 @@ TEST_CASE("audio plays the cycle start right after the jump while the stream rea
     }
 }
 
-TEST_CASE("recording and a playhead past the cycle end play straight on") {
+TEST_CASE("recording loops the cycle, and a playhead past the cycle end plays straight on") {
     Rig rig;
     rig.engine.setSession({.tempo = kTempo, .cycle = cycle()});
     SECTION("recording") {
+        rig.engine.locate(kCycleStart);
+        rig.audio.process(kBlock);
         rig.engine.setRecording(true);
         rig.engine.play();
-        rig.audio.process(kEndFrame + 1000);
-        CHECK(rig.engine.position().frames == kEndFrame + 1000);
+        rig.audio.process(kEndFrame - kStartFrame + 1000);
+        CHECK(rig.engine.position().frames == kStartFrame + 1000);
     }
     SECTION("past the end") {
         rig.engine.locate(kCycleEnd);

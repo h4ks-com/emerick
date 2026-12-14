@@ -52,6 +52,8 @@ std::pair<Clip, Clip> splitLooped(const MidiClip& clip, Ticks at) {
     }
     MidiClip right = offset % clip.length == 0 ? clip : cutMidi(unrolled(clip), offset, clip.loopLength);
     right.id = ClipId::make();
+    right.takeGroup = {};
+    left.takeGroup = {};
     right.start = at;
     if (offset % clip.length == 0) {
         right.loopLength = end - at > clip.length ? end - at : 0;
@@ -93,7 +95,12 @@ Clip moveClip(Clip clip, Ticks start) {
 }
 
 Clip duplicateClip(Clip clip, Ticks start) {
-    std::visit([](auto& value) { value.id = ClipId::make(); }, clip);
+    std::visit(
+        [](auto& value) {
+            value.id = ClipId::make();
+            value.takeGroup = {};
+        },
+        clip);
     return moveClip(std::move(clip), start);
 }
 
@@ -164,6 +171,7 @@ std::expected<std::pair<Clip, Clip>, std::string> split(const Clip& clip, Ticks 
     if (!left || !right) {
         return std::unexpected(left ? right.error() : left.error());
     }
+    setClipTakeGroup(*left, {});
     std::visit(core::Overloaded{[](AudioClip& audio) { audio.fadeOut = 0; }, [](MidiClip&) {}}, *left);
     std::visit(core::Overloaded{[](AudioClip& audio) { audio.fadeIn = 0; }, [](MidiClip&) {}}, *right);
     return std::pair{std::move(*left), std::move(*right)};
@@ -219,6 +227,85 @@ std::expected<void, std::string> crossfade(Track& track, const ClipId& id) {
     later->fadeInShape = core::FadeShape::equalPower;
     later->fadeInCurve = 0.0;
     later->fadeOut = std::min(later->fadeOut, later->length - overlap);
+    return {};
+}
+
+namespace {
+
+std::expected<Clip*, std::string> findTake(Track& track, const TakeGroupId& group, const ClipId& take) {
+    const auto found = std::ranges::find_if(track.clips, [&](const Clip& clip) {
+        return clipId(clip) == take && !group.empty() && clipTakeGroup(clip) == group;
+    });
+    if (found == track.clips.end()) {
+        return std::unexpected("clip " + take.value + " is no take of group " + group.value);
+    }
+    return &*found;
+}
+
+void ungroup(Clip& clip) {
+    setClipTakeGroup(clip, {});
+    setClipMuted(clip, false);
+}
+
+}  // namespace
+
+std::vector<const Clip*> takesOf(const Track& track, const TakeGroupId& group) {
+    std::vector<const Clip*> takes;
+    for (const Clip& clip : track.clips) {
+        if (!group.empty() && clipTakeGroup(clip) == group) {
+            takes.push_back(&clip);
+        }
+    }
+    return takes;
+}
+
+const Clip* activeTake(const Track& track, const TakeGroupId& group) {
+    const std::vector<const Clip*> takes = takesOf(track, group);
+    const auto active =
+        std::ranges::find_if(takes | std::views::reverse, [](const Clip* clip) { return !clipMuted(*clip); });
+    return active == takes.rend() ? nullptr : *active;
+}
+
+std::expected<void, std::string> activateTake(Track& track, const TakeGroupId& group, const ClipId& take) {
+    if (auto found = findTake(track, group, take); !found) {
+        return std::unexpected(found.error());
+    }
+    for (Clip& clip : track.clips) {
+        if (clipTakeGroup(clip) == group) {
+            setClipMuted(clip, clipId(clip) != take);
+        }
+    }
+    return {};
+}
+
+std::expected<void, std::string> keepTake(Track& track, const TakeGroupId& group, const ClipId& take) {
+    auto found = findTake(track, group, take);
+    if (!found) {
+        return std::unexpected(found.error());
+    }
+    ungroup(**found);
+    std::erase_if(track.clips, [&](const Clip& clip) { return clipTakeGroup(clip) == group; });
+    return {};
+}
+
+std::expected<void, std::string> deleteTake(Track& track, const TakeGroupId& group, const ClipId& take) {
+    auto found = findTake(track, group, take);
+    if (!found) {
+        return std::unexpected(found.error());
+    }
+    const bool played = !clipMuted(**found);
+    std::erase_if(track.clips, [&](const Clip& clip) { return clipId(clip) == take; });
+    std::vector<Clip*> left;
+    for (Clip& clip : track.clips) {
+        if (clipTakeGroup(clip) == group) {
+            left.push_back(&clip);
+        }
+    }
+    if (left.size() == 1) {
+        ungroup(*left.front());
+    } else if (played && !left.empty()) {
+        setClipMuted(*left.back(), false);
+    }
     return {};
 }
 

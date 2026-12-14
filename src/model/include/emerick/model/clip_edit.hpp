@@ -40,4 +40,16 @@ std::expected<std::pair<Clip, Clip>, std::string> split(const Clip& clip, Ticks 
 // fades out and the later one fades in over the overlap, both with equal power.
 std::expected<void, std::string> crossfade(Track& track, const ClipId& id);
 
+// The takes of a group on a track, oldest first.
+std::vector<const Clip*> takesOf(const Track& track, const TakeGroupId& group);
+// The take of the group that plays, the newest one unmuted, or none when every take is muted.
+const Clip* activeTake(const Track& track, const TakeGroupId& group);
+// Each of these returns why the take is no take of the group.
+// Plays the take and mutes the other takes of its group.
+std::expected<void, std::string> activateTake(Track& track, const TakeGroupId& group, const ClipId& take);
+// Removes the other takes of the group and leaves the kept take as a plain clip that plays.
+std::expected<void, std::string> keepTake(Track& track, const TakeGroupId& group, const ClipId& take);
+// Removes the take. The newest take left plays when the removed take played, and a group down to one take dissolves.
+std::expected<void, std::string> deleteTake(Track& track, const TakeGroupId& group, const ClipId& take);
+
 }  // namespace emerick::model

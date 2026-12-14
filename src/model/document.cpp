@@ -29,6 +29,14 @@ void setClipName(Clip& clip, std::string name) {
     std::visit([&name](auto& value) { value.name = std::move(name); }, clip);
 }
 
+const TakeGroupId& clipTakeGroup(const Clip& clip) {
+    return std::visit([](const auto& value) -> const TakeGroupId& { return value.takeGroup; }, clip);
+}
+
+void setClipTakeGroup(Clip& clip, TakeGroupId group) {
+    std::visit([&group](auto& value) { value.takeGroup = std::move(group); }, clip);
+}
+
 Track* findTrack(Document& document, const TrackId& id) {
     const auto found = std::ranges::find(document.tracks, id, &Track::id);
     return found == document.tracks.end() ? nullptr : &*found;

@@ -313,6 +313,8 @@ void addCycle(Snapshot& snapshot, const Session& session) {
     }
     snapshot.cycleStart = session.tempo.ticksToFrames(session.cycle.start, snapshot.sampleRate);
     snapshot.cycleEnd = session.tempo.ticksToFrames(session.cycle.end, snapshot.sampleRate);
+    snapshot.cycleStartTick = session.cycle.start;
+    snapshot.cycleEndTick = session.cycle.end;
     for (const PortMessage& message : session.cycle.restart) {
         if (!message.trackId.empty()) {
             const auto track = std::ranges::find(snapshot.tracks, message.trackId, &TrackState::id);

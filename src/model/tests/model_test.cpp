@@ -51,7 +51,8 @@ Document sampleDocument() {
                                        0.25,
                                        -0.5,
                                        false,
-                                       {}});
+                                       {},
+                                       TakeGroupId{"take-group"}});
     track.clips.emplace_back(MidiClip{ClipId::make(),
                                       0,
                                       1920,
@@ -60,7 +61,8 @@ Document sampleDocument() {
                                       false,
                                       0,
                                       {},
-                                      {{"seed", 7}}});
+                                      {{"seed", 7}},
+                                      TakeGroupId{"take-group"}});
     document.tracks.push_back(track);
     document.tracks.push_back(named("Bass"));
     document.markers = {{.name = "Intro", .at = 0}, {.name = "Chorus", .at = 7680, .color = 3}};

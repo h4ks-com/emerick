@@ -95,6 +95,28 @@ void releaseTrackNotes(TrackState& track, std::int64_t timestampNs) {
     }
 }
 
+struct TakePoint {
+    Frames frame = 0;
+    std::uint32_t pass = 0;
+};
+
+// Where an event at eventFrame, on the timeline as if playback ran straight on, falls in the take: the pass and the
+// frame in the cycle, moved by the track's record delay and kept inside the pass.
+TakePoint takePoint(const RealtimeState& state, Frames eventFrame, Frames delay) {
+    std::uint32_t passes = 0;
+    Frames frame = eventFrame;
+    for (std::size_t wrap = 0; wrap < state.takeWrapCount; ++wrap) {
+        if (state.takeWraps[wrap].frame <= eventFrame) {
+            passes = static_cast<std::uint32_t>(wrap) + 1;
+            frame = state.takeLoopStart + (eventFrame - state.takeWraps[wrap].frame);
+        }
+    }
+    const std::uint32_t pass = state.takePass + passes;
+    const Frames first = pass == 0 ? state.takeStartFrame : state.takeLoopStart;
+    const Frames last = state.takeLoopEnd > state.takeLoopStart ? state.takeLoopEnd - 1 : frame + delay;
+    return {.frame = std::min(std::max(frame + delay, first), std::max(first, last)), .pass = pass};
+}
+
 // A sysex from a port goes to the tracks that claim it, or to the first recording track; a sysex from an instrument
 // goes to every track that takes all its channels.
 void route(Snapshot& snapshot, const RealtimeState& state, const MidiFrom& from, std::span<const std::uint8_t> bytes,
@@ -121,8 +143,8 @@ void route(Snapshot& snapshot, const RealtimeState& state, const MidiFrom& from,
         return;
     }
     const auto record = [&](TrackState& track) {
-        const Frames frame = std::max(eventFrame + track.recordDelay, state.takeStartFrame);
-        track.recorder->writeMidi(snapshot.tempo.framesToTicks(frame, snapshot.sampleRate), bytes);
+        const TakePoint point = takePoint(state, eventFrame, track.recordDelay);
+        track.recorder->writeMidi(snapshot.tempo.framesToTicks(point.frame, snapshot.sampleRate), point.pass, bytes);
     };
     const auto recording = [&](const TrackState& track) {
         return track.kind == TrackKind::midi && listensTo(track, from) && track.recorder && track.recorder->recording();

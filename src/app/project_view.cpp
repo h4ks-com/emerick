@@ -261,6 +261,10 @@ Json insertState(const model::Insert& insert) {
     return state;
 }
 
+Json insertsState(const std::vector<model::Insert>& inserts) {
+    return inserts | std::views::transform(insertState) | std::ranges::to<Json::array_t>();
+}
+
 namespace {
 
 constexpr model::Control kSustain{.kind = model::ControlKind::controller, .number = core::midi::kSustainCc};

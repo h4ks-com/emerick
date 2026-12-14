@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "emerick/app/variant.hpp"
 #include "emerick/core/time.hpp"
@@ -54,6 +55,7 @@ double gameParamValue(const model::GameParam& param, const std::map<std::string,
 QVariantList gameParamsList(const model::Document& document, const std::map<std::string, double>& live);
 // The insert with its effect's title and every param by id; automation names a param as "<insert id>.<param id>".
 Json insertState(const model::Insert& insert);
+Json insertsState(const std::vector<model::Insert>& inserts);
 
 inline constexpr std::string_view kVelocityLane = "velocity";
 

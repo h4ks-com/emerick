@@ -240,9 +240,7 @@ QVariantList sendList(const model::Track& track, const model::Document& document
            std::ranges::to<QVariantList>();
 }
 
-QVariantList insertList(const std::vector<model::Insert>& inserts) {
-    return toVariant(inserts | std::views::transform(insertState) | std::ranges::to<Json::array_t>()).toList();
-}
+QVariantList insertList(const std::vector<model::Insert>& inserts) { return toVariant(insertsState(inserts)).toList(); }
 
 QList<double> controlPointList(const model::MidiClip& clip, const QString& lane) {
     const auto control = model::parseControl(lane.toStdString());

@@ -133,9 +133,7 @@ Json ownerResult(const ProjectController& controller, const model::TrackId& owne
     if (owner.value != model::kMasterInsertOwner) {
         return trackResult(controller, owner);
     }
-    return {{"track", owner.value},
-            {"inserts", controller.project().document().master.inserts | std::views::transform(insertState) |
-                            std::ranges::to<Json::array_t>()}};
+    return {{"track", owner.value}, {"inserts", insertsState(controller.project().document().master.inserts)}};
 }
 
 model::TrackId audioTrack(const Registry& registry, const ProjectController& controller, const Nav& nav,

@@ -233,7 +233,7 @@ Json trackState(const model::Track& track, const core::TempoMap& tempo,
                       return Json{
                           {"bus", send.bus.value}, {"db", send.levelDb}, {"pre", send.pre}, {"enabled", send.enabled}};
                   }) | std::ranges::to<Json::array_t>()},
-        {"inserts", track.inserts | std::views::transform(insertState) | std::ranges::to<Json::array_t>()},
+        {"inserts", insertsState(track.inserts)},
         {"clips", std::move(clips)},
         {"stretchMode", model::stretchModeId(track.stretchMode)},
         {"automationMode", model::automationModeId(track.automationMode)},
@@ -266,8 +266,7 @@ Json projectState(ProjectController& controller) {
                                return trackState(track, document.tempo, controller.engine().audioDevices());
                            }) | std::ranges::to<Json::array_t>()}};
     if (!document.master.inserts.empty()) {
-        result["masterInserts"] =
-            document.master.inserts | std::views::transform(insertState) | std::ranges::to<Json::array_t>();
+        result["masterInserts"] = insertsState(document.master.inserts);
     }
     if (!controller.sessionError().empty()) {
         result["sessionError"] = controller.sessionError();

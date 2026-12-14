@@ -131,15 +131,42 @@ TEST_CASE("writing a project's peaks writes one peak file per audio file its cli
     CHECK(std::filesystem::exists(peakFile(file.path)));
 }
 
-TEST_CASE("a take's live peaks can come and go while its file is still loading") {
+TEST_CASE("live peaks added while a file loads stand, and the finished load does not replace them") {
+    ensureApplication();
     const QTemporaryDir dir;
-    const TestFile file = writeTestFile(dir);
-    for (int round = 0; round < 50; ++round) {
+    const std::vector<float> samples(static_cast<std::size_t>(20 * kRate), 0.1F);
+    writeWav(dir.filePath("long.wav").toStdString(), {samples, samples}, kRate);
+    for (int round = 0; round < 10; ++round) {
         PeakCache cache;
-        const std::filesystem::path path = dir.filePath(QString::number(round) + ".wav").toStdString();
-        writeWav(path, {file.left, file.right}, kRate);
+        int loaded = 0;
+        QObject::connect(&cache, &PeakSource::loaded, [&] { ++loaded; });
+        const std::filesystem::path path = dir.filePath("long.wav").toStdString();
+        CHECK(cache.levels(path) == nullptr);
+        cache.addLive(path, Peaks{{0.0F}, {1.0F}});
+        REQUIRE(processUntil([&] { return loaded == 2; }));
+        const PeakLevels* levels = cache.levels(path);
+        REQUIRE(levels != nullptr);
+        CHECK(levels->levels.front().maximum.size() == 1);
+    }
+}
+
+TEST_CASE("a take's live peaks can be dropped and added again while its file is still loading") {
+    ensureApplication();
+    const QTemporaryDir dir;
+    const std::vector<float> samples(static_cast<std::size_t>(20 * kRate), 0.1F);
+    writeWav(dir.filePath("long.wav").toStdString(), {samples, samples}, kRate);
+    for (int round = 0; round < 10; ++round) {
+        PeakCache cache;
+        int loaded = 0;
+        QObject::connect(&cache, &PeakSource::loaded, [&] { ++loaded; });
+        const std::filesystem::path path = dir.filePath("long.wav").toStdString();
         CHECK(cache.levels(path) == nullptr);
         cache.addLive(path, Peaks{{0.0F}, {1.0F}});
         cache.forgetLive(path);
+        cache.addLive(path, Peaks{{0.0F}, {1.0F}});
+        REQUIRE(processUntil([&] { return loaded == 3; }));
+        const PeakLevels* levels = cache.levels(path);
+        REQUIRE(levels != nullptr);
+        CHECK(levels->levels.front().maximum.size() == 1);
     }
 }

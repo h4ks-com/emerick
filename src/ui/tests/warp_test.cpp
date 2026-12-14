@@ -82,6 +82,41 @@ TEST_CASE("the warp view button shows a track's onsets and its stretch mode, and
     CHECK_FALSE(main.rig.nav.warpTracks().contains(qid(take.track)));
 }
 
+TEST_CASE("a track header in warp view fits its name, buttons and stretch mode picker side by side") {
+    MainWindow& main = MainWindow::instance();
+    const Take take = addTake(main, {0.5});
+    main.rig.registry.setSetting("view.headerWidth", 240);
+    main.rig.run("track.toggleWarpView", {{"track", take.track}});
+    MainWindow::settle();
+
+    QQuickItem* header = main.item("track.name:" + qid(take.track));
+    MainWindow::scrollIntoView(header);
+    main.hover(header);
+    MainWindow::settle();
+    while (!header->property("warpView").isValid()) {
+        header = header->parentItem();
+    }
+    REQUIRE(header->width() == 240);
+    std::vector<QRectF> boxes;
+    for (const char* name : {"track.select", "track.name", "clip.setStretchMode", "track.toggleWarpView",
+                             "track.showMenu", "track.setMute", "track.setSolo", "track.setArm", "track.setMonitor"}) {
+        QQuickItem* item = MainWindow::find(header, QString{name} + ":" + qid(take.track));
+        REQUIRE(item != nullptr);
+        CAPTURE(name);
+        CHECK(item->isVisible());
+        const QRectF box = item->mapRectToItem(header, QRectF{0, 0, item->width(), item->height()});
+        CHECK(box.left() >= 0);
+        CHECK(box.right() <= header->width());
+        for (const QRectF& other : boxes) {
+            CHECK_FALSE(box.intersects(other));
+        }
+        boxes.push_back(box);
+    }
+    CHECK(boxes.at(1).width() >= 30);
+
+    main.rig.run("track.toggleWarpView", {{"track", take.track}});
+}
+
 TEST_CASE("dragging a warp marker stretches its neighbors in one undo step, and Alt-drag slides the audio under it") {
     MainWindow& main = MainWindow::instance();
     const Take take = addTake(main, {0.5, 1.0, 1.5});

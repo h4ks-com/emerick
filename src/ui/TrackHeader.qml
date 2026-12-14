@@ -221,15 +221,6 @@ Rectangle {
                 implicitHeight: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
             }
-            AutomationPicker {
-                actionId: "clip.setStretchMode"
-                trackId: header.trackId
-                enabled: !Registry.readOnly
-                visible: header.audio && header.warpView
-                current: header.stretchModes.find(mode => mode.id === header.stretchMode)?.title ?? ""
-                choices: header.stretchModes
-                ToolTip.text: "Set stretch mode"
-            }
             ChromeButton {
                 objectName: "track.toggleWarpView:" + header.trackId
                 actionId: "track.toggleWarpView"
@@ -288,13 +279,23 @@ Rectangle {
         }
 
         RowLayout {
-            visible: header.roomy && header.showsAutomation
-            spacing: Theme.space1
+            visible: header.roomy
+            spacing: header.showsAutomation ? Theme.space1 : Theme.space2
             Layout.fillWidth: true
             Layout.leftMargin: Theme.iconSize + Theme.space2
 
             AutomationPicker {
+                actionId: "clip.setStretchMode"
+                trackId: header.trackId
+                enabled: !Registry.readOnly
+                visible: header.audio && header.warpView
+                current: header.stretchModes.find(mode => mode.id === header.stretchMode)?.title ?? ""
+                choices: header.stretchModes
+                ToolTip.text: "Set stretch mode"
+            }
+            AutomationPicker {
                 actionId: "automation.setMode"
+                visible: header.showsAutomation
                 enabled: !Registry.readOnly
                 trackId: header.trackId
                 current: header.automationModes.find(mode => mode.id === header.automationMode)?.title ?? ""
@@ -304,6 +305,7 @@ Rectangle {
             }
             AutomationPicker {
                 actionId: "automation.showLane"
+                visible: header.showsAutomation
                 trackId: header.trackId
                 current: header.automationParams.find(param => param.id === header.automationParam)?.title ?? ""
                 choices: header.automationParams.map(param => ({id: param.id, title: param.title,
@@ -317,7 +319,7 @@ Rectangle {
                 choices: header.automationParams.filter(param => header.shownLanes.indexOf(param.id) < 0)
                                                 .map(param => ({id: param.id, title: param.title,
                                                                 params: {param: param.id, add: true}}))
-                visible: choices.length > 0
+                visible: header.showsAutomation && choices.length > 0
                 iconName: "plus"
                 implicitWidth: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
@@ -327,22 +329,16 @@ Rectangle {
                 actionId: "paramLane.add"
                 trackId: header.trackId
                 choices: header.paramLaneChoices
-                visible: choices.length > 0
+                visible: header.showsAutomation && choices.length > 0
                 iconName: "sliders"
                 iconColor: Theme.inkDim
                 implicitWidth: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
                 ToolTip.text: "Add param lane"
             }
-        }
-
-        RowLayout {
-            visible: header.roomy && !header.showsAutomation
-            spacing: Theme.space2
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.iconSize + Theme.space2
 
             GainSlider {
+                visible: !header.showsAutomation
                 enabled: !Registry.readOnly
                 trackId: header.trackId
                 gainDb: header.gainDb
@@ -351,12 +347,14 @@ Rectangle {
             }
 
             GainReadout {
+                visible: !header.showsAutomation
                 enabled: !Registry.readOnly
                 trackId: header.trackId
                 gainDb: header.gainDb
             }
 
             PanKnob {
+                visible: !header.showsAutomation
                 enabled: !Registry.readOnly
                 trackId: header.trackId
                 pan: header.pan

@@ -214,8 +214,7 @@ public:
     void setDisplayPosition(std::optional<core::Ticks> ticks);
     [[nodiscard]] bool playing() const { return engine_.playing(); }
     [[nodiscard]] bool recording() const { return recording_; }
-    // Whether the recording that runs makes takes of the cycle.
-    [[nodiscard]] bool recordingCycle() const { return recording_ && recordingCycle_; }
+    [[nodiscard]] bool recordsCycleTakes() const { return recording_ && recordingCycle_; }
     // Set while the audio device stopped calling back, until it runs again.
     [[nodiscard]] QString streamError() const;
     [[nodiscard]] QString tempoText() const;

@@ -53,8 +53,8 @@ std::expected<void, std::string> activateTake(Track& track, const TakeGroupId& g
 TakeGroupId overlappedTakeGroup(const Track& track, Ticks start, Ticks end);
 // The take title of a take of a group, else the clip's own name, which can be empty.
 std::string clipTitle(const Track& track, const Clip& clip);
-// The take's name, else "Take N" by its place on the track.
-std::string takeTitle(const Track& track, const Clip& take);
+// The take title a clip recorded next onto the track gets.
+std::string nextTakeTitle(const Track& track);
 // Removes the other takes of the group and leaves the kept take as a plain clip that plays, named with its take title.
 std::expected<void, std::string> keepTake(Track& track, const TakeGroupId& group, const ClipId& take);
 // Removes the take. The newest take left plays when the removed take played, and a group down to one take dissolves.

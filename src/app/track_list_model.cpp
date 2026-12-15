@@ -112,8 +112,8 @@ QVariantMap TrackListModel::previewEntry(const model::TrackId& id, ClipType type
     entry["highKey"] = keys.first <= keys.second ? keys.second : -1;
     const model::Track& track = *project_.track(id);
     const core::Ticks end = preview->start + std::max<core::Ticks>(1, entry["length"].toLongLong());
-    if (controller_.recordingCycle() || !model::overlappedTakeGroup(track, preview->start, end).empty()) {
-        entry["title"] = qs("Take " + std::to_string(track.clips.size() + 1));
+    if (controller_.recordsCycleTakes() || !model::overlappedTakeGroup(track, preview->start, end).empty()) {
+        entry["title"] = qs(model::nextTakeTitle(track));
     }
     return entry;
 }

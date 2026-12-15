@@ -601,7 +601,7 @@ void ProjectController::record() {
     }
     recordingGroups_.clear();
     const model::Cycle& cycle = project_.document().cycle;
-    recordingCycle_ = cycle.active();
+    recordingCycle_ = cycle.active() && (!engine_.playing() || engine_.position().ticks < cycle.end);
     if (!engine_.playing()) {
         if (recordingCycle_ && (engine_.position().ticks < cycle.start || engine_.position().ticks >= cycle.end)) {
             locate(cycle.start);

@@ -30,6 +30,7 @@ struct CycleRecording {
 
     void recordThreePasses() {
         rig.run("transport.record");
+        CHECK(rig.controller->recordsCycleTakes());
         rig.audio->process(kBlock);
         const core::Frames start = rig.audio->processedFrames() - rig.controller->engine().position().frames;
         playAt(start + 12000, {0x90, 60, 100});
@@ -176,6 +177,26 @@ TEST_CASE("a recording without the cycle on makes a plain clip and no take group
     REQUIRE(clips.size() == 1);
     CHECK_FALSE(clips[0].contains("takeGroup"));
     CHECK(rig.run("take.list").at("groups").empty());
+}
+
+TEST_CASE("recording while playing past the cycle end makes a plain clip") {
+    CycleRecording recording;
+    ProjectRig& rig = recording.rig;
+    rig.run("transport.locate", {{"at", 3840}});
+    rig.run("transport.play");
+    rig.audio->process(kBlock);
+    rig.run("transport.record");
+    CHECK_FALSE(rig.controller->recordsCycleTakes());
+    rig.audio->process(kBlock);
+    rig.midi->inject(kMidiPort, std::vector<std::uint8_t>{0x90, 60, 100},
+                     rig.audio->hostTimeAt(rig.audio->processedFrames()));
+    rig.audio->process(kPass);
+    rig.run("transport.stop");
+    REQUIRE(rig.waitForTakes(1) == 1);
+
+    const Json clips = projectState(*rig.controller).at("tracks").at(0).at("clips");
+    REQUIRE(clips.size() == 1);
+    CHECK_FALSE(clips[0].contains("takeGroup"));
 }
 
 TEST_CASE("recording from outside the cycle starts at the cycle start") {

@@ -253,6 +253,17 @@ void ungroup(Clip& clip) {
     setClipMuted(clip, false);
 }
 
+std::string numberedTakeTitle(std::size_t place) { return "Take " + std::to_string(place + 1); }
+
+std::string takeTitle(const Track& track, const Clip& take) {
+    const std::string& name = clipName(take);
+    if (!name.empty()) {
+        return name;
+    }
+    const auto place = std::ranges::find_if(track.clips, [&](const Clip& clip) { return &clip == &take; });
+    return numberedTakeTitle(static_cast<std::size_t>(place - track.clips.begin()));
+}
+
 }  // namespace
 
 std::vector<const Clip*> takesOf(const Track& track, const TakeGroupId& group) {
@@ -295,14 +306,7 @@ std::string clipTitle(const Track& track, const Clip& clip) {
     return clipTakeGroup(clip).empty() ? clipName(clip) : takeTitle(track, clip);
 }
 
-std::string takeTitle(const Track& track, const Clip& take) {
-    const std::string& name = clipName(take);
-    if (!name.empty()) {
-        return name;
-    }
-    const auto place = std::ranges::find_if(track.clips, [&](const Clip& clip) { return &clip == &take; });
-    return "Take " + std::to_string(place - track.clips.begin() + 1);
-}
+std::string nextTakeTitle(const Track& track) { return numberedTakeTitle(track.clips.size()); }
 
 // A take's title comes from its place on the track, which removing the other takes changes, so we name the kept clip.
 std::expected<void, std::string> keepTake(Track& track, const TakeGroupId& group, const ClipId& take) {

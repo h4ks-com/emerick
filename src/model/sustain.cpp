@@ -89,7 +89,7 @@ void splitChordsAndBass(const std::vector<Cluster>& clusters, std::vector<Cluste
                         std::vector<Cluster>& bass) {
     for (const Cluster& cluster : clusters) {
         if (cluster.notes.size() == 1) {
-            bass.push_back(cluster);
+            bass.push_back({.at = cluster.at, .notes = {cluster.notes.front()}});
             continue;
         }
         const auto lowest = std::ranges::min_element(cluster.notes, {}, &Note::pitch);

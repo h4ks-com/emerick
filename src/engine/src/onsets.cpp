@@ -124,9 +124,9 @@ std::int64_t attackStart(std::span<const float> mono, std::int64_t from, std::in
 
 std::optional<PitchReading> pitchAfter(std::span<const float> mono, std::int64_t frame, std::int64_t next,
                                        double sampleRate) {
-    const auto start = frame + std::llround(kPitchDelaySeconds * sampleRate);
-    const auto end =
-        std::min({start + std::llround(kPitchSeconds * sampleRate), next, static_cast<std::int64_t>(mono.size())});
+    const std::int64_t start = frame + static_cast<std::int64_t>(std::llround(kPitchDelaySeconds * sampleRate));
+    const std::int64_t end = std::min({start + static_cast<std::int64_t>(std::llround(kPitchSeconds * sampleRate)),
+                                       next, static_cast<std::int64_t>(mono.size())});
     if (end - start < static_cast<std::int64_t>(kFrame)) {
         return std::nullopt;
     }

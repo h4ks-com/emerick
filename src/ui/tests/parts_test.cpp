@@ -205,4 +205,5 @@ TEST_CASE("the parts view has a slider for each game parameter that sets its liv
     CHECK(params.empty());
     CHECK(processUntil(
         [&] { return MainWindow::find(main.window->contentItem(), "dynamic.setParam:" + qid(danger)) == nullptr; }));
+    MainWindow::settle();
 }

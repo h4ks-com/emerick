@@ -458,7 +458,7 @@ DockPanel {
             anchors.right: tools.left
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: Theme.space3
-            text: roll.hasClip ? [...new Set([roll.clip.trackName, roll.clip.title])].filter(Boolean).join("   ") : ""
+            text: roll.hasClip ? Theme.clipHeading(roll.clip.trackName, roll.clip.title) : ""
             color: Theme.ink
             font.pixelSize: Theme.textSmall
             font.weight: Font.Medium

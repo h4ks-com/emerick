@@ -439,7 +439,7 @@ Rectangle {
 
                     Label {
                         objectName: "inspector.clipTitle"
-                        text: panel.severalClips ? Nav.selectedClips.length + " clips" : panel.clip ? [...new Set([panel.name, panel.clip.title])].filter(Boolean).join("   ") : ""
+                        text: panel.severalClips ? Nav.selectedClips.length + " clips" : panel.clip ? Theme.clipHeading(panel.name, panel.clip.title) : ""
                         color: Theme.ink
                         font.pixelSize: Theme.textBody
                         font.weight: Font.Medium

@@ -265,6 +265,10 @@ QtObject {
     }
 
     // A right click, or a Control click on macOS, where Qt reports the Control key as Meta.
+    function clipHeading(trackName, clipTitle) {
+        return [...new Set([trackName, clipTitle])].filter(Boolean).join("   ")
+    }
+
     function isContextClick(mouse) {
         return mouse.button === Qt.RightButton
             || (Qt.platform.os === "osx" && mouse.button === Qt.LeftButton && (mouse.modifiers & Qt.MetaModifier))

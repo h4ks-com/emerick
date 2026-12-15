@@ -19,6 +19,24 @@ const model::Track& trackOf(const MainWindow& main, const std::string& id) {
     return *main.rig.controller->project().track(model::TrackId{id});
 }
 
+// Adds a muted take and then the playing take, named playingName, to one group, and returns their ids in that order.
+std::vector<model::ClipId> addTakes(MainWindow& main, const std::string& track, const std::string& group,
+                                    core::Ticks length, const std::string& playingName = "") {
+    std::vector<model::ClipId> clips;
+    main.rig.controller->project().editTrack(model::TrackId{track}, "add takes", [&](model::Track& edited) {
+        for (const bool muted : {true, false}) {
+            model::MidiClip clip;
+            clip.length = length;
+            clip.muted = muted;
+            clip.name = muted ? "" : playingName;
+            clip.takeGroup = model::TakeGroupId{group};
+            clips.push_back(clip.id);
+            edited.clips.emplace_back(std::move(clip));
+        }
+    });
+    return clips;
+}
+
 // Finds hidden items too, which MainWindow::find skips.
 QQuickItem* findHidden(QQuickItem* root, const QString& objectName) {
     if (root->objectName() == objectName) {
@@ -111,17 +129,7 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     MainWindow& main = MainWindow::instance();
     const std::string keys = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");
     const model::TakeGroupId group{"take-group"};
-    std::vector<model::ClipId> clips;
-    main.rig.controller->project().editTrack(model::TrackId{keys}, "add takes", [&](model::Track& track) {
-        for (const bool muted : {true, false}) {
-            model::MidiClip clip;
-            clip.length = 1920;
-            clip.muted = muted;
-            clip.takeGroup = group;
-            clips.push_back(clip.id);
-            track.clips.emplace_back(std::move(clip));
-        }
-    });
+    const std::vector<model::ClipId> clips = addTakes(main, keys, group.value, 1920);
     MainWindow::settle();
 
     QQuickItem* badge = main.item("take.setActive:" + qid(clips[1].value));
@@ -148,17 +156,7 @@ TEST_CASE("only a take of a group shows a take title, and the inspector names a 
     const std::string lead = main.rig.run("track.addMidi", {{"name", "Lead"}}).at("id");
     const std::string plain = main.rig.run("midi.addClip", {{"track", lead}, {"at", 7680}, {"length", 1920}}).at("id");
     const model::TakeGroupId group{"kept-group"};
-    std::vector<model::ClipId> clips;
-    main.rig.controller->project().editTrack(model::TrackId{lead}, "add takes", [&](model::Track& track) {
-        for (const bool muted : {true, false}) {
-            model::MidiClip clip;
-            clip.length = 1920;
-            clip.muted = muted;
-            clip.takeGroup = group;
-            clips.push_back(clip.id);
-            track.clips.emplace_back(std::move(clip));
-        }
-    });
+    const std::vector<model::ClipId> clips = addTakes(main, lead, group.value, 1920);
     MainWindow::settle();
     CHECK(main.item("clip.name:" + qid(plain))->property("text").toString() == "Lead");
     CHECK(main.item("clip.name:" + qid(clips[1].value))->property("text").toString() == "Take 3");
@@ -170,18 +168,7 @@ TEST_CASE("only a take of a group shows a take title, and the inspector names a 
     CHECK(main.item("inspector.clipTitle")->property("text").toString() == "Lead   Take 3");
 
     const std::string riff = main.rig.run("track.addMidi", {{"name", "Riff"}}).at("id");
-    model::ClipId named;
-    main.rig.controller->project().editTrack(model::TrackId{riff}, "add takes", [&](model::Track& track) {
-        for (const bool muted : {true, false}) {
-            model::MidiClip clip;
-            clip.length = 1920;
-            clip.muted = muted;
-            clip.name = muted ? "" : "Riff";
-            clip.takeGroup = model::TakeGroupId{"named-group"};
-            named = clip.id;
-            track.clips.emplace_back(std::move(clip));
-        }
-    });
+    const model::ClipId named = addTakes(main, riff, "named-group", 1920, "Riff").back();
     main.rig.run("selection.set", {{"clips", {named.value}}});
     MainWindow::settle();
     CHECK(main.item("inspector.clipTitle")->property("text").toString() == "Riff");
@@ -192,17 +179,7 @@ TEST_CASE("only a take of a group shows a take title, and the inspector names a 
 TEST_CASE("the takes badge of stacked takes opens one menu, and picking a take closes it") {
     MainWindow& main = MainWindow::instance();
     const std::string pad = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");
-    std::vector<model::ClipId> clips;
-    main.rig.controller->project().editTrack(model::TrackId{pad}, "add takes", [&](model::Track& track) {
-        for (const bool muted : {true, false}) {
-            model::MidiClip clip;
-            clip.length = 1920;
-            clip.muted = muted;
-            clip.takeGroup = model::TakeGroupId{"picked-group"};
-            clips.push_back(clip.id);
-            track.clips.emplace_back(std::move(clip));
-        }
-    });
+    const std::vector<model::ClipId> clips = addTakes(main, pad, "picked-group", 1920);
     MainWindow::settle();
     const auto menuOf = [&](const model::ClipId& clip) {
         const QString badge = "take.setActive:" + qid(clip.value);
@@ -247,16 +224,8 @@ TEST_CASE("the takes badge of stacked takes opens one menu, and picking a take c
 
 TEST_CASE("the recording preview over a take group shows the title of the take it becomes") {
     MainWindow& main = MainWindow::instance();
-    const std::string lead = main.rig.run("track.addMidi", {{"name", "Group"}}).at("id");
-    main.rig.controller->project().editTrack(model::TrackId{lead}, "add takes", [&](model::Track& track) {
-        for (const bool muted : {true, false}) {
-            model::MidiClip clip;
-            clip.length = 3840;
-            clip.muted = muted;
-            clip.takeGroup = model::TakeGroupId{"preview-group"};
-            track.clips.emplace_back(std::move(clip));
-        }
-    });
+    const std::string lead = main.rig.run("track.addMidi", {{"name", "Lead"}}).at("id");
+    addTakes(main, lead, "preview-group", 3840);
     main.rig.run("transport.locate", {{"at", 0}});
     main.rig.run("track.setArm", {{"track", lead}, {"value", true}});
     main.rig.run("transport.record");
@@ -278,17 +247,7 @@ TEST_CASE("the recording preview over a take group shows the title of the take i
 TEST_CASE("the playing take draws under the recording preview and under every clip of a drag") {
     MainWindow& main = MainWindow::instance();
     const std::string keys = main.rig.run("track.addMidi", {{"name", "Pad"}}).at("id");
-    model::ClipId playing;
-    main.rig.controller->project().editTrack(model::TrackId{keys}, "add takes", [&](model::Track& track) {
-        for (const bool muted : {true, false}) {
-            model::MidiClip clip;
-            clip.length = 3840;
-            clip.muted = muted;
-            clip.takeGroup = model::TakeGroupId{"group"};
-            playing = clip.id;
-            track.clips.emplace_back(std::move(clip));
-        }
-    });
+    const model::ClipId playing = addTakes(main, keys, "group", 3840).back();
     const std::string lead = main.rig.run("midi.addClip", {{"track", keys}, {"at", 7680}, {"length", 1920}}).at("id");
     const std::string follower =
         main.rig.run("midi.addClip", {{"track", keys}, {"at", 1920}, {"length", 1920}}).at("id");

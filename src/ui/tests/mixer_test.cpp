@@ -65,6 +65,8 @@ TEST_CASE("X opens the mixer, whose strips mute, solo, arm and set gain through 
     CHECK(inMixer(main, "mixer.output:" + qid(vox))->property("text").toString().startsWith("Interface"));
 
     QQuickItem* knob = inMixer(main, "track.setPan:" + qid(vox) + ":knob");
+    main.hover(knob);
+    MainWindow::settle();
     main.drag(knob, {0, -40});
     CHECK(trackOf(main, vox).pan == Catch::Approx(0.2));
     CHECK(knob->property("toolTip").toString() == "Set track pan   R 20");

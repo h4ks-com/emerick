@@ -81,6 +81,7 @@ TEST_CASE("the warp view button shows a track's onsets and its stretch mode, and
 
     main.click(main.item("track.toggleWarpView:" + qid(take.track)));
     CHECK_FALSE(main.rig.nav.warpTracks().contains(qid(take.track)));
+    MainWindow::settle();
 }
 
 TEST_CASE("a track header in warp view fits its name, buttons and stretch mode picker side by side") {

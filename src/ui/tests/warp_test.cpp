@@ -125,6 +125,8 @@ TEST_CASE("a track header in warp view fits its name, buttons and stretch mode p
     CHECK(boxes.at(1).width() >= (trackHeight < kDefaultTrackHeight ? 20 : 30));
     CHECK(boxes.at(2).width() >= 30);
 
+    // The window outlives the test, so we wait for the onset analysis here before the process can exit under it.
+    CHECK_FALSE(onsetIds(main, take.clip).isEmpty());
     main.rig.run("track.toggleWarpView", {{"track", take.track}});
     main.rig.nav.setTrackHeight(kDefaultTrackHeight);
 }

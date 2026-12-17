@@ -515,13 +515,15 @@ std::optional<StartAlignment> ProjectController::earliestAlignment(core::Ticks a
     return earliest;
 }
 
-void ProjectController::alignStart() {
+core::Ticks ProjectController::alignStart() {
     const core::Ticks at = engine_.position().ticks;
     const std::optional<StartAlignment> earliest = earliestAlignment(at);
     startReason_ = earliest ? qs(earliest->reason) : QString{};
     if (earliest && earliest->position != at) {
         locate(earliest->position);
+        return earliest->position;
     }
+    return at;
 }
 
 engine::Cycle ProjectController::engineCycle() {
@@ -559,8 +561,7 @@ engine::Cycle ProjectController::engineCycle() {
 void ProjectController::play() {
     flush();
     if (!engine_.playing()) {
-        alignStart();
-        chaseTrackTypes(engine_.position().ticks);
+        chaseTrackTypes(alignStart());
     }
     emit aboutToPlay();
     startEngine();

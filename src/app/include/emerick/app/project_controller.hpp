@@ -328,7 +328,8 @@ private:
     void sendTrackMidi(const model::Track& track, const std::vector<MidiMessage>& messages);
     void chaseTrackTypes(core::Ticks at);
     [[nodiscard]] std::optional<StartAlignment> earliestAlignment(core::Ticks at) const;
-    void alignStart();
+    // We return where play starts, since the engine may report the locate there only later.
+    core::Ticks alignStart();
     // The cycle the engine plays: its start moved where an audible track aligns it, and the track types' chase at that
     // start as its restart messages.
     engine::Cycle engineCycle();

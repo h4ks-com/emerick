@@ -47,6 +47,15 @@ if(EMERICK_VIEWER)
 endif()
 
 find_package(PkgConfig REQUIRED)
+if(APPLE)
+    find_program(BREW_EXECUTABLE brew)
+endif()
+if(BREW_EXECUTABLE)
+    # We add readline's pkg-config folder because fluidsynth.pc requires readline and Homebrew keeps it off that path.
+    execute_process(COMMAND "${BREW_EXECUTABLE}" --prefix readline
+        OUTPUT_VARIABLE readline_prefix OUTPUT_STRIP_TRAILING_WHITESPACE)
+    set(ENV{PKG_CONFIG_PATH} "${readline_prefix}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+endif()
 pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
 pkg_check_modules(FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth)
 

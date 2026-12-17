@@ -39,8 +39,6 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install qt ninja ccache libsndfile fluid-synth pkgconf "llvm@${LLVM_VERSION}"
-          # fluidsynth.pc requires readline, which Homebrew keeps off the pkg-config path.
-          echo "PKG_CONFIG_PATH=$(brew --prefix readline)/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'

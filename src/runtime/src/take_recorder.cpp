@@ -237,7 +237,7 @@ void TakeRecorder::addMidi(Ticks tick, std::span<const std::uint8_t> bytes) {
 }
 
 // A cycle end stops what the take holds, and the next take starts it again. A pass that plays nothing keeps only the
-// notes still sounding, so a parked controller makes no take of its own.
+// notes still sounding with the controllers they sound with, so a parked controller makes no take of its own.
 void TakeRecorder::advanceMidiPass(std::uint32_t to) {
     while (pass_ < to) {
         for (const MidiMessage3& message : held_.noteReleases()) {
@@ -254,8 +254,14 @@ void TakeRecorder::advanceMidiPass(std::uint32_t to) {
         finish();
         ++pass_;
         start(cycleStart_);
-        controllersInTake_ = false;
-        for (const MidiMessage3& message : held_.noteRestores()) {
+        const std::vector<MidiMessage3> notes = held_.noteRestores();
+        controllersInTake_ = !notes.empty();
+        if (controllersInTake_) {
+            for (const MidiMessage3& message : held_.controllerRestores()) {
+                addMidi(cycleStart_, message);
+            }
+        }
+        for (const MidiMessage3& message : notes) {
             addMidi(cycleStart_, message);
         }
     }

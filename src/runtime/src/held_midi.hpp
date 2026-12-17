@@ -22,7 +22,7 @@ constexpr std::uint8_t notePitch(std::size_t index) { return static_cast<std::ui
 
 // What a MIDI take holds down at a point: the notes still on, the sustain pedal, the modulation wheel and the pitch
 // bend of each channel. A take that a cycle end cuts ends all of it there and the next take starts it again, the
-// controllers only once the take plays something.
+// controllers only once the take plays or holds a note.
 class HeldMidi {
 public:
     void observe(std::span<const std::uint8_t> bytes) {

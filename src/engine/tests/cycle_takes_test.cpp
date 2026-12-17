@@ -345,6 +345,25 @@ TEST_CASE("a held sustain pedal and pitch bend stop at the cycle end and start a
           std::vector{event(0, {0xB0, 64, 127}), event(0, {0xE0, 0, 96}), event(60, {0x90, 60, 100})});
 }
 
+TEST_CASE("a note held with the sustain pedal through a pass that plays nothing keeps its pedal in that take") {
+    Rig rig;
+    const TempFolder folder;
+    rig.engine.setSession(cycleSession(keysTrack(), folder.path));
+    startRecordingAtCycle(rig);
+    const Frames start = rig.audio.processedFrames();
+    injectAt(rig, start, 1000, {0xB0, 64, 127});
+    injectAt(rig, start, 2000, {0x90, 60, 100});
+    injectAt(rig, start, (kPass * 2) + 6400, {0x80, 60, 0});
+    rig.audio.process(kBlock * 2);
+
+    const std::vector<RecordedTake> takes = stopAndCollect(rig, 3);
+
+    REQUIRE(takes.size() == 3);
+    CHECK(takes[1].midiEvents == std::vector{event(0, {0xB0, 64, 127}), event(0, {0x90, 60, 100}),
+                                             event(960, {0x80, 60, 0}), event(960, {0xB0, 64, 0})});
+    CHECK(takes[2].midiEvents.front() == event(0, {0xB0, 64, 127}));
+}
+
 TEST_CASE("a wrap before the latency frames are used up still cuts the pass at its length") {
     constexpr Frames kShortPass = 12000;
     Rig rig(kBlock, 0, 15000);

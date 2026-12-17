@@ -190,10 +190,7 @@ void TakeRecorder::poll() {
                 readInto(ring_, std::span(bytes_));
                 advanceMidiPass(body.pass);
                 if (!controllersInTake_) {
-                    controllersInTake_ = true;
-                    for (const MidiMessage3& message : held_.controllerRestores()) {
-                        addMidi(cycleStart_, message);
-                    }
+                    restoreControllers();
                 }
                 held_.observe(bytes_);
                 addMidi(body.tick, bytes_);
@@ -255,15 +252,20 @@ void TakeRecorder::advanceMidiPass(std::uint32_t to) {
         ++pass_;
         start(cycleStart_);
         const std::vector<MidiMessage3> notes = held_.noteRestores();
-        controllersInTake_ = !notes.empty();
-        if (controllersInTake_) {
-            for (const MidiMessage3& message : held_.controllerRestores()) {
-                addMidi(cycleStart_, message);
-            }
+        controllersInTake_ = false;
+        if (!notes.empty()) {
+            restoreControllers();
         }
         for (const MidiMessage3& message : notes) {
             addMidi(cycleStart_, message);
         }
+    }
+}
+
+void TakeRecorder::restoreControllers() {
+    controllersInTake_ = true;
+    for (const MidiMessage3& message : held_.controllerRestores()) {
+        addMidi(cycleStart_, message);
     }
 }
 

@@ -109,6 +109,7 @@ private:
     void emit(Frames frames);
     void writeToFile(std::uint32_t frames);
     void advanceMidiPass(std::uint32_t to);
+    void restoreControllers();
     void addMidi(Ticks tick, std::span<const std::uint8_t> bytes);
     void flushWraps();
     void addPeaks(std::uint32_t frames, std::vector<float>& channelPeaks);

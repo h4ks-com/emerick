@@ -56,14 +56,15 @@ void registerProjectEditActions(Registry& registry, ProjectController& controlle
                                     {{"bpm", {{"type", "number"}}},
                                      {"numerator", {{"type", "integer"}}},
                                      {"denominator", {{"type", "integer"}}}}}},
-                        .run =
-                            [&controller](const Json& params) {
-                                const core::TempoMap tempo =
-                                    tempoFromParams(params, controller.project().document().tempo);
-                                controller.project().setTempo(tempo);
-                                return tempoState(tempo);
-                            },
-                        .editsInField = true});
+                        .run = [&controller](const Json& params) {
+                            if (!params.contains("bpm") && !params.contains("numerator") &&
+                                !params.contains("denominator")) {
+                                throw AppError("set bpm, numerator or denominator");
+                            }
+                            const core::TempoMap tempo = tempoFromParams(params, controller.project().document().tempo);
+                            controller.project().setTempo(tempo);
+                            return tempoState(tempo);
+                        }});
 }
 
 void registerTransportActions(Registry& registry, ProjectController& controller) {
@@ -262,6 +263,17 @@ void registerProjectActions(Registry& registry, ProjectController& controller, N
     registry.addStateProvider("project", [&controller] { return projectState(controller); });
     registry.addStateProvider("transport", [&controller] { return transportState(controller); });
     registry.addStateProvider("live", [&controller] { return liveState(controller); });
+    registry.addAction({.id = "project.beginTempoEdit",
+                        .title = "Type tempo",
+                        .aliases = {"set tempo", "edit tempo", "bpm"},
+                        .category = "Project",
+                        .run =
+                            [&nav](const Json&) {
+                                nav.setEditingTempo(true);
+                                return Json::object();
+                            },
+                        .menus = {kTransportMenu},
+                        .windowOnly = true});
     registry.addAction(
         {.id = "project.document",
          .title = "Read project document",

@@ -12,7 +12,7 @@ Item {
     // The takes of a group stack on one spot, so only the playing take, or else the newest, shows the badge.
     readonly property var topTake: takes.find(take => take.active) ?? takes[takes.length - 1]
     // The width between the clip's resize grips. We hide the badge on a narrower clip, whose menu still lists the takes.
-    property real room: Infinity
+    required property real room
 
     objectName: "take.setActive:" + clip.id
     visible: takes.length > 1 && topTake.id === clip.id && width <= room

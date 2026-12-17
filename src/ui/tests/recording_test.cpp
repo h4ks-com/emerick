@@ -162,6 +162,7 @@ TEST_CASE("a clip too narrow for the takes badge between its grips hides the bad
     REQUIRE(badge != nullptr);
     CHECK(clip->width() < badge->width() + 16);
     CHECK_FALSE(badge->isVisible());
+    main.rig.run("track.remove", {{"track", keys}});
     MainWindow::settle();
 }
 

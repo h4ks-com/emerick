@@ -6,6 +6,7 @@
 
 #include "emerick/app/core_actions.hpp"
 #include "emerick/app/qml_exposure.hpp"
+#include "emerick/app/registry.hpp"
 #include "project_rig.hpp"
 
 using namespace emerick;
@@ -106,9 +107,10 @@ TEST_CASE("clicking the tempo edits it in place, and Return there keeps the play
     CHECK(main.rig.controller->positionTicks() > 0);
 }
 
-TEST_CASE("running Set tempo from the palette edits the tempo field") {
+TEST_CASE("Type tempo from the palette edits the tempo field, and a Set tempo with no values is an error") {
     MainWindow& main = MainWindow::instance();
-    main.rig.registry.activate("project.setTempo", {});
+    CHECK_THROWS_AS(main.rig.run("project.setTempo"), AppError);
+    main.rig.registry.activate("project.beginTempoEdit", {});
     REQUIRE(processUntil([&] { return main.item("project.setTempo.bpm:text")->hasActiveFocus(); }));
     QTest::keyClick(main.window, '8');
     QTest::keyClick(main.window, '4');

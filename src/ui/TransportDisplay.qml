@@ -10,9 +10,9 @@ Rectangle {
     border.color: Theme.rule
 
     Connections {
-        target: Registry
-        function onEditRequested(id) {
-            if (id === "project.setTempo" && bpmField.enabled) {
+        target: Nav
+        function onChanged() {
+            if (Nav.editingTempo && !bpmField.editing) {
                 bpmField.startEditing()
             }
         }
@@ -119,6 +119,7 @@ Rectangle {
                 font.pixelSize: Theme.textCounter
                 font.weight: Font.Light
                 onCommitted: bpm => Registry.runAction("project.setTempo", {bpm: bpm})
+                onEditingChanged: Nav.editingTempo = editing
             }
         }
         Field {

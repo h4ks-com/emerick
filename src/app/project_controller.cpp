@@ -519,11 +519,7 @@ core::Ticks ProjectController::alignStart() {
     const core::Ticks at = engine_.position().ticks;
     const std::optional<StartAlignment> earliest = earliestAlignment(at);
     startReason_ = earliest ? qs(earliest->reason) : QString{};
-    if (earliest && earliest->position != at) {
-        locate(earliest->position);
-        return earliest->position;
-    }
-    return at;
+    return earliest && earliest->position != at ? locate(earliest->position) : at;
 }
 
 engine::Cycle ProjectController::engineCycle() {
@@ -604,10 +600,8 @@ void ProjectController::record() {
     const model::Cycle& cycle = project_.document().cycle;
     recordingCycle_ = cycle.active() && (!engine_.playing() || engine_.position().ticks < cycle.end);
     if (!engine_.playing()) {
-        if (recordingCycle_ && (engine_.position().ticks < cycle.start || engine_.position().ticks >= cycle.end)) {
-            locate(cycle.start);
-        }
-        chaseTrackTypes(engine_.position().ticks);
+        const core::Ticks at = engine_.position().ticks;
+        chaseTrackTypes(recordingCycle_ && (at < cycle.start || at >= cycle.end) ? locate(cycle.start) : at);
     }
     engine_.setRecording(true);
     emit aboutToPlay();
@@ -622,7 +616,7 @@ void ProjectController::record() {
     waitForEngine([this] { return engine_.playing(); });
 }
 
-void ProjectController::locate(core::Ticks ticks) {
+core::Ticks ProjectController::locate(core::Ticks ticks) {
     flush();
     const core::Ticks target = std::max<core::Ticks>(ticks, 0);
     const double rate = engine_.layout().sampleRate;
@@ -636,6 +630,7 @@ void ProjectController::locate(core::Ticks ticks) {
         const core::Frames at = engine_.position().frames;
         return at >= frames && at - frames < window;
     });
+    return target;
 }
 
 void ProjectController::playPart(const model::Marker& part, const engine::PartChange& change) {

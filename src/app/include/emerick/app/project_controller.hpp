@@ -145,7 +145,8 @@ public:
     void play();
     void stop();
     void record();
-    void locate(core::Ticks ticks);
+    // We return the position it moves to, since a busy engine can report the move only after the wait.
+    core::Ticks locate(core::Ticks ticks);
     // While playing, the change waits in the engine for its sync; while stopped, playback starts at the part.
     void playPart(const model::Marker& part, const engine::PartChange& change);
     // The part the engine's waiting change leads to, whether a part.play, a trigger, a via part or a follow action
@@ -328,7 +329,6 @@ private:
     void sendTrackMidi(const model::Track& track, const std::vector<MidiMessage>& messages);
     void chaseTrackTypes(core::Ticks at);
     [[nodiscard]] std::optional<StartAlignment> earliestAlignment(core::Ticks at) const;
-    // We return where play starts, since the engine may report the locate there only later.
     core::Ticks alignStart();
     // The cycle the engine plays: its start moved where an audible track aligns it, and the track types' chase at that
     // start as its restart messages.

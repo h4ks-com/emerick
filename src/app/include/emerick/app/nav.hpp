@@ -31,6 +31,7 @@ class Nav : public QObject {
     Q_PROPERTY(QString selectedTrack READ selectedTrack WRITE setSelectedTrack NOTIFY changed)
     Q_PROPERTY(QStringList selectedTracks READ selectedTracks WRITE setSelectedTracks NOTIFY changed)
     Q_PROPERTY(QString renamingTrack READ renamingTrack WRITE setRenamingTrack NOTIFY changed)
+    Q_PROPERTY(bool editingTempo READ editingTempo WRITE setEditingTempo NOTIFY changed)
     Q_PROPERTY(QString selectedMarker READ selectedMarker WRITE setSelectedMarker NOTIFY selectionChanged)
     Q_PROPERTY(QString renamingMarker READ renamingMarker WRITE setRenamingMarker NOTIFY changed)
     Q_PROPERTY(QString renamingClip READ renamingClip WRITE setRenamingClip NOTIFY changed)
@@ -80,6 +81,8 @@ public:
     [[nodiscard]] QStringList selectedTracks() const { return selectedTracks_; }
     // The track whose header shows its name field.
     [[nodiscard]] QString renamingTrack() const { return renamingTrack_; }
+    // Whether the transport display's tempo shows its text field.
+    [[nodiscard]] bool editingTempo() const { return editingTempo_; }
     // Selecting clips deselects the marker and selecting a marker deselects the clips, so Delete removes what was
     // picked last.
     [[nodiscard]] QString selectedMarker() const { return selectedMarker_; }
@@ -156,6 +159,7 @@ public:
         assign(selectedTrack_, tracks.contains(primary) ? primary : QString{}, &Nav::changed);
     }
     void setRenamingTrack(const QString& value) { assign(renamingTrack_, value, &Nav::changed); }
+    void setEditingTempo(bool value) { assign(editingTempo_, value, &Nav::changed); }
     void setSelectedMarker(const QString& value) {
         if (!value.isEmpty()) {
             assign(selectedClips_, {}, &Nav::selectionChanged);
@@ -375,6 +379,7 @@ private:
     QString selectedTrack_;
     QStringList selectedTracks_;
     QString renamingTrack_;
+    bool editingTempo_ = false;
     QString selectedMarker_;
     QString renamingMarker_;
     QString renamingClip_;

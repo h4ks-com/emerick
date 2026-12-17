@@ -151,6 +151,20 @@ TEST_CASE("a clip with takes shows how many there are, and its menu plays anothe
     MainWindow::settle();
 }
 
+TEST_CASE("a clip too narrow for the takes badge between its grips hides the badge") {
+    MainWindow& main = MainWindow::instance();
+    const std::string keys = main.rig.run("track.addMidi", {{"name", "Short"}}).at("id");
+    const std::vector<model::ClipId> clips = addTakes(main, keys, "short-group", 60);
+    MainWindow::settle();
+
+    QQuickItem* clip = main.item("clip:" + qid(clips[1].value));
+    QQuickItem* badge = findHidden(clip, "take.setActive:" + qid(clips[1].value));
+    REQUIRE(badge != nullptr);
+    CHECK(clip->width() < badge->width() + 16);
+    CHECK_FALSE(badge->isVisible());
+    MainWindow::settle();
+}
+
 TEST_CASE("only a take of a group shows a take title, and the inspector names a kept take as its clip does") {
     MainWindow& main = MainWindow::instance();
     const std::string lead = main.rig.run("track.addMidi", {{"name", "Lead"}}).at("id");

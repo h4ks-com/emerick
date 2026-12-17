@@ -834,6 +834,10 @@ void Registry::activate(const QString& id, const QVariantMap& params) {
         emit pickerRequested({{"id", id}, {"title", qs(found->title)}, {"entries", entries}});
         return;
     }
+    if (found != nullptr && found->editsInField && params.isEmpty()) {
+        emit editRequested(id);
+        return;
+    }
     if (found != nullptr && !found->confirm.empty() && params.isEmpty()) {
         emit confirmRequested({{"id", id}, {"title", qs(found->title)}, {"text", qs(found->confirm)}});
         return;

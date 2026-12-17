@@ -9,6 +9,15 @@ Rectangle {
     radius: Theme.radiusClip
     border.color: Theme.rule
 
+    Connections {
+        target: Registry
+        function onEditRequested(id) {
+            if (id === "project.setTempo" && bpmField.enabled) {
+                bpmField.startEditing()
+            }
+        }
+    }
+
     Rectangle {
         anchors.top: parent.top
         anchors.topMargin: Theme.hairline
@@ -93,6 +102,7 @@ Rectangle {
             label: "tempo"
             widest: "000.0"
             DragNumber {
+                id: bpmField
                 objectName: "project.setTempo.bpm"
                 anchors.fill: parent
                 actionId: "project.setTempo"

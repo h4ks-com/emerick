@@ -348,7 +348,6 @@ Rectangle {
                 choices: header.paramLaneChoices
                 visible: header.showsAutomation && choices.length > 0
                 iconName: "sliders"
-                iconColor: Theme.inkDim
                 implicitWidth: Theme.headerButton
                 Layout.preferredWidth: Theme.headerButton
                 ToolTip.text: "Add param lane"

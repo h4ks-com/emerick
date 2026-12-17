@@ -137,6 +137,8 @@ struct Action {
     std::function<std::string(const Json& params)> current = {};
     // A command that turns something on or off, which its menu marks while it is on.
     std::function<bool()> checked = {};
+    // A UI activation without params starts editing the action's field, so a palette run can type the value.
+    bool editsInField = false;
     // The action log skips a quiet action and logs the actions it runs instead, as for the console's own actions.
     bool quiet = false;
     // An action that runs Lua, which MCP refuses when it serves without lua.eval.
@@ -448,6 +450,7 @@ signals:
     void fileDialogRequested(const QVariantMap& request);
     void confirmRequested(const QVariantMap& request);
     void pickerRequested(const QVariantMap& request);
+    void editRequested(const QString& id);
     void toastRaised(const QString& text) const;
     // issues are the result's issues, which the notice lists so a click can go to each one.
     void noticeRaised(const QString& title, const QString& text, const QVariantList& issues) const;

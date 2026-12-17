@@ -317,6 +317,7 @@ Item {
     ClipTakes {
         id: takeBadge
         clip: content.clipItem.clip
+        room: content.width - 2 * Theme.clipGrip
         z: 1
         x: content.width - width - Theme.clipGrip
         y: Theme.clipInset

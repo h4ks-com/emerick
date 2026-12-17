@@ -56,11 +56,14 @@ void registerProjectEditActions(Registry& registry, ProjectController& controlle
                                     {{"bpm", {{"type", "number"}}},
                                      {"numerator", {{"type", "integer"}}},
                                      {"denominator", {{"type", "integer"}}}}}},
-                        .run = [&controller](const Json& params) {
-                            const core::TempoMap tempo = tempoFromParams(params, controller.project().document().tempo);
-                            controller.project().setTempo(tempo);
-                            return tempoState(tempo);
-                        }});
+                        .run =
+                            [&controller](const Json& params) {
+                                const core::TempoMap tempo =
+                                    tempoFromParams(params, controller.project().document().tempo);
+                                controller.project().setTempo(tempo);
+                                return tempoState(tempo);
+                            },
+                        .editsInField = true});
 }
 
 void registerTransportActions(Registry& registry, ProjectController& controller) {

@@ -106,6 +106,17 @@ TEST_CASE("clicking the tempo edits it in place, and Return there keeps the play
     CHECK(main.rig.controller->positionTicks() > 0);
 }
 
+TEST_CASE("running Set tempo from the palette edits the tempo field") {
+    MainWindow& main = MainWindow::instance();
+    main.rig.registry.activate("project.setTempo", {});
+    REQUIRE(processUntil([&] { return main.item("project.setTempo.bpm:text")->hasActiveFocus(); }));
+    QTest::keyClick(main.window, '8');
+    QTest::keyClick(main.window, '4');
+    QTest::keyClick(main.window, Qt::Key_Return);
+    CHECK(processUntil([&] { return main.rig.controller->project().document().tempo.bpm == 84.0; }));
+    main.rig.run("project.undo");
+}
+
 TEST_CASE("the metronome button toggles the click, lights up and opens its menu on a right click") {
     MainWindow& main = MainWindow::instance();
     const bool before = main.rig.registry.settingValue("metronome.enabled").get<bool>();

@@ -23,6 +23,7 @@ constexpr int kMultiples = 4;
 constexpr double kBaselineSeconds = 1;
 constexpr double kSameTempo = 0.03;
 constexpr double kStrongOnset = 0.3;
+constexpr double kPulsingLowBand = 0.3;
 constexpr double kHitStrengthRate = 200;
 constexpr double kHitWidthSeconds = 0.025;
 constexpr double kHitReachWidths = 3;
@@ -133,6 +134,18 @@ TempoRelation relationOf(double bpm, double best) {
     return TempoRelation::other;
 }
 
+// The kick and bass band when it pulses at the tempo, so a kick on the beat outweighs a louder snare or hat between.
+std::span<const double> beatStrength(const OnsetStrength& onsetStrength, double bpm, std::size_t longestLag) {
+    const std::span<const double> low = onsetStrength.lowValues;
+    if (low.size() != onsetStrength.values.size()) {
+        return onsetStrength.values;
+    }
+    const double rate = onsetStrength.valuesPerSecond;
+    const std::vector<double> centered = pulses(low, rate);
+    const std::vector<double> correlation = autocorrelation(centered, std::min(longestLag, centered.size() / 2));
+    return !correlation.empty() && periodicity(correlation, rate, bpm) >= kPulsingLowBand ? low : onsetStrength.values;
+}
+
 std::optional<double> firstBeat(std::span<const double> strength, const std::vector<double>& centered, double rate,
                                 double bpm) {
     const double strongest = std::ranges::max(strength);
@@ -206,8 +219,9 @@ TempoEstimate estimateTempo(const OnsetStrength& onsetStrength, std::size_t coun
         }) |
         std::ranges::to<std::vector>();
     candidates.front().relation = TempoRelation::best;
+    const std::span<const double> beats = beatStrength(onsetStrength, best, longest);
     return {.candidates = std::move(candidates),
-            .firstBeatSeconds = firstBeat(strength, centered, rate, best).transform([&](double seconds) {
+            .firstBeatSeconds = firstBeat(beats, pulses(beats, rate), rate, best).transform([&](double seconds) {
                 return onsetStrength.startSeconds + seconds;
             })};
 }
@@ -231,7 +245,7 @@ OnsetStrength strengthFromHits(std::span<const Hit> hits) {
             values[i] += hit.weight * std::exp(-0.5 * distance * distance);
         }
     }
-    return {.values = std::move(values), .valuesPerSecond = kHitStrengthRate, .startSeconds = start};
+    return {.values = std::move(values), .lowValues = {}, .valuesPerSecond = kHitStrengthRate, .startSeconds = start};
 }
 
 }  // namespace emerick::engine

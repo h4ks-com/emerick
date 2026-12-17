@@ -24,6 +24,7 @@ constexpr std::size_t kHop = 256;
 // Log compression weight on magnitudes scaled so a full scale sine reads 1, so quiet partials count as well as loud
 // ones.
 constexpr double kCompression = 1000.0;
+constexpr double kLowBandHz = 150.0;
 constexpr double kThresholdSeconds = 0.1;
 constexpr std::size_t kPeakRadius = 2;
 constexpr double kRiseBlockSeconds = 0.001;
@@ -39,11 +40,18 @@ bool cancelled(const OnsetOptions& options) {
     return options.cancel != nullptr && options.cancel->load(std::memory_order_relaxed);
 }
 
-// The flux of frame i, centered on sample i * kHop: the sum of the rises of the compressed magnitude of every bin. We
-// stop before a frame runs past the end, since the cut to silence there spreads into every bin and reads as an attack.
-std::vector<double> spectralFlux(std::span<const float> mono, const OnsetOptions& options) {
+struct SpectralFlux {
+    std::vector<double> all;
+    std::vector<double> low;
+};
+
+// The flux of frame i, centered on sample i * kHop: the sum of the rises of the compressed magnitude of every bin, and
+// of the bins below kLowBandHz alone. We stop before a frame runs past the end, since the cut to silence there spreads
+// into every bin and reads as an attack.
+SpectralFlux spectralFlux(std::span<const float> mono, double sampleRate, const OnsetOptions& options) {
     const std::size_t frames = mono.size() > kFrame / 2 ? ((mono.size() - kFrame / 2) / kHop) + 1 : 1;
-    std::vector<double> flux(frames, 0.0);
+    const auto lowBins = static_cast<std::size_t>(std::ceil(kLowBandHz * static_cast<double>(kFrame) / sampleRate));
+    SpectralFlux flux{.all = std::vector<double>(frames, 0.0), .low = std::vector<double>(frames, 0.0)};
     std::vector<float> frame(kFrame);
     std::vector<double> previous(kFrame / 2 + 1, 0.0);
     const double scale = 4.0 / static_cast<double>(kFrame);
@@ -55,13 +63,15 @@ std::vector<double> spectralFlux(std::span<const float> mono, const OnsetOptions
             frame[i] = at < 0 || std::cmp_greater_equal(at, mono.size()) ? 0.0F : mono[static_cast<std::size_t>(at)];
         }
         const std::vector<double> power = powerSpectrum(frame);
-        double sum = 0.0;
         for (std::size_t bin = 0; bin < power.size(); ++bin) {
             const double level = std::log1p(kCompression * scale * std::sqrt(power[bin]));
-            sum += std::max(0.0, level - previous[bin]);
+            const double rise = std::max(0.0, level - previous[bin]);
+            flux.all[index] += rise;
+            if (bin < lowBins) {
+                flux.low[index] += rise;
+            }
             previous[bin] = level;
         }
-        flux[index] = sum;
     }
     return flux;
 }
@@ -141,7 +151,7 @@ std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, con
         return {};
     }
     const std::vector<float> mono = monoMix(channels);
-    std::vector<double> flux = spectralFlux(mono, options);
+    std::vector<double> flux = spectralFlux(mono, sampleRate, options).all;
     const double strongest = std::ranges::max(flux);
     if (strongest <= 0.0 || cancelled(options)) {
         return {};
@@ -201,7 +211,9 @@ std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, con
 }
 
 OnsetStrength onsetStrength(const Channels& channels, double sampleRate, double startSeconds) {
-    return {.values = spectralFlux(monoMix(channels), {}),
+    SpectralFlux flux = spectralFlux(monoMix(channels), sampleRate, {});
+    return {.values = std::move(flux.all),
+            .lowValues = std::move(flux.low),
             .valuesPerSecond = sampleRate / static_cast<double>(kHop),
             .startSeconds = startSeconds};
 }

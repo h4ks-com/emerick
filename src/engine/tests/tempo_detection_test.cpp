@@ -5,6 +5,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 #include "emerick/engine/onsets.hpp"
@@ -89,6 +90,32 @@ TEST_CASE("a beat whose first click is at sample 0 reads its first beat at 0") {
     CAPTURE(offbeat);
     REQUIRE(estimate.firstBeatSeconds.has_value());
     CHECK(*estimate.firstBeatSeconds < 0.03);
+}
+
+TEST_CASE("low thumps on the beat set the first beat over louder broadband clicks between them") {
+    constexpr double kBeat = 0.5;
+    constexpr double kFirstThump = 0.4;
+    std::vector<float> signal = noise(0.001F);
+    Noise burst{.state = 11};
+    for (double at = kFirstThump; at < kSeconds; at += kBeat) {
+        const auto thump = static_cast<std::size_t>(at * kRate);
+        for (std::size_t i = 0; i < 8000 && thump + i < signal.size(); ++i) {
+            const double seconds = static_cast<double>(i) / kRate;
+            signal[thump + i] +=
+                static_cast<float>(0.4 * std::exp(-seconds / 0.06) * std::sin(2 * std::numbers::pi * 55 * seconds));
+        }
+        const auto click = static_cast<std::size_t>((at + (kBeat / 2)) * kRate);
+        for (std::size_t i = 0; i < 400 && click + i < signal.size(); ++i) {
+            signal[click + i] += static_cast<float>(0.9 * std::exp(-static_cast<double>(i) / 80.0) * burst.nextUnit());
+        }
+    }
+
+    const TempoEstimate estimate = tempoOf(signal);
+
+    REQUIRE_FALSE(estimate.candidates.empty());
+    CHECK(readsAs(estimate, 60 / kBeat));
+    REQUIRE(estimate.firstBeatSeconds.has_value());
+    CHECK(std::abs(*estimate.firstBeatSeconds - kFirstThump) < 0.03);
 }
 
 TEST_CASE("a click at 123 BPM reads as 123 and lists 61.5 as its half") {

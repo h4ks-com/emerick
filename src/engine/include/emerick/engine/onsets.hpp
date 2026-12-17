@@ -34,11 +34,13 @@ std::vector<Onset> detectOnsets(const Channels& channels, double sampleRate, con
 
 struct OnsetStrength {
     std::vector<double> values;
+    // The same flux from the kick and bass band alone, or empty when the strength has no bands.
+    std::vector<double> lowValues;
     double valuesPerSecond = 0;
     double startSeconds = 0;
 };
 
-// The spectral flux detectOnsets picks its peaks from.
+// The spectral flux detectOnsets picks its peaks from, and its kick and bass band.
 OnsetStrength onsetStrength(const Channels& channels, double sampleRate, double startSeconds = 0);
 
 // The stretch mode that suits the signal: slice for unpitched hits, mono for one clean voice, poly otherwise.

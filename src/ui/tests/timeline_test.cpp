@@ -171,6 +171,21 @@ TEST_CASE("dragging a clip shows where it lands until the drag ends") {
     Timeline::settle();
 }
 
+TEST_CASE("a clip's hover handles go away when the pointer leaves the window") {
+    Timeline& timeline = Timeline::instance();
+    const std::string id = timeline.addClip();
+    timeline.rig.run("selection.set", {{"clips", Json::array()}});
+    QQuickItem* body = timeline.item(QString::fromStdString("clip.move:" + id));
+    QQuickItem* handle = timeline.item(QString::fromStdString("clip.setFade:" + id + ":in"))->parentItem();
+
+    QTest::mouseMove(&timeline.view, body->mapToScene(body->boundingRect().center()).toPoint());
+    REQUIRE(processUntil([&] { return handle->isVisible(); }));
+    QEvent leave{QEvent::Leave};
+    QCoreApplication::sendEvent(&timeline.view, &leave);
+    CHECK(processUntil([&] { return !handle->isVisible(); }));
+    Timeline::settle();
+}
+
 TEST_CASE("dragging a fade handle snaps the fade's edge to the beat grid, and Ctrl places it freely") {
     Timeline& timeline = Timeline::instance();
     const std::string id = timeline.addClip();

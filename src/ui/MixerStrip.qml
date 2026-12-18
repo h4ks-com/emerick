@@ -118,7 +118,7 @@ Rectangle {
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 acceptedModifiers: Qt.NoModifier
-                onWheel: event => lists.contentY = Wheel.scrolled(lists.contentY, Wheel.scroll(event.pixelDelta, event.angleDelta, false).y,
+                onWheel: event => lists.contentY = Wheel.scrolled(lists.contentY, Wheel.scroll(event.pixelDelta, event.angleDelta, false, false).y,
                                                                 lists.contentHeight, lists.height)
             }
 

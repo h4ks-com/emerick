@@ -18,6 +18,7 @@
 
 #include "emerick/app/core_actions.hpp"
 #include "emerick/app/qml_exposure.hpp"
+#include "emerick/app/wheel.hpp"
 #include "emerick/model/clip_edit.hpp"
 #include "project_rig.hpp"
 
@@ -29,6 +30,7 @@ namespace {
 
 constexpr int kViewWidth = 1000;
 constexpr int kViewHeight = 400;
+constexpr QPoint kWheelRight{kWheelFlipsSideways ? 120 : -120, 0};
 
 // QML singletons are registered once per process, so every test shares one view over one project.
 struct Timeline {
@@ -383,7 +385,7 @@ TEST_CASE("the wheel scrolls sideways with Shift or a horizontal swipe, zooms wi
     timeline.wheel({0, -120}, Qt::ShiftModifier);
     CHECK(nav.scrollTicks() > 0);
     const double scrolled = nav.scrollTicks();
-    timeline.wheel({-120, 0}, Qt::NoModifier);
+    timeline.wheel(kWheelRight, Qt::NoModifier);
     CHECK(nav.scrollTicks() > scrolled);
 
     const double zoom = nav.pixelsPerTick();
@@ -407,7 +409,7 @@ TEST_CASE("a horizontal wheel over a clip scrolls sideways, and with Alt zooms a
     QQuickItem* clip = timeline.item(QString::fromStdString("clip:" + id));
     const QPointF over = clip->mapToScene({clip->width() / 2, clip->height() / 2});
 
-    timeline.wheel({-120, 0}, Qt::NoModifier, over);
+    timeline.wheel(kWheelRight, Qt::NoModifier, over);
     CHECK(nav.scrollTicks() > 0);
 
     const std::string track = timeline.rig.controller->project().findClip(model::ClipId{id})->track->id.value;

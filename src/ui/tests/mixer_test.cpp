@@ -4,6 +4,7 @@
 #include <string>
 
 #include "emerick/app/track_rows.hpp"
+#include "emerick/app/wheel.hpp"
 #include "main_window.hpp"
 
 using namespace emerick;
@@ -11,6 +12,8 @@ using namespace emerick::app;
 using namespace emerick::app::test;
 
 namespace {
+
+constexpr QPoint kWheelRight{kWheelFlipsSideways ? 120 : -120, 0};
 
 QString qid(const std::string& id) { return QString::fromStdString(id); }
 
@@ -359,12 +362,12 @@ TEST_CASE(
     main.wheel(over, {0, -120}, Qt::ShiftModifier);
     const double shifted = strips->property("contentX").toDouble();
     CHECK(shifted > 0);
-    main.wheel(over, {-120, 0});
+    main.wheel(over, kWheelRight);
     CHECK(strips->property("contentX").toDouble() > shifted);
-    main.wheel(over, {120, 0});
+    main.wheel(over, -kWheelRight);
     CHECK(strips->property("contentX").toDouble() == shifted);
 
-    main.wheel(over, {-120000, 0});
+    main.wheel(over, kWheelRight * 1000);
     const double reach = strips->property("contentWidth").toDouble() - strips->width();
     CHECK(strips->property("contentX").toDouble() == Catch::Approx(reach));
     CHECK(inMixer(main, "mixer.master")->mapToItem(strips, QPointF{0, 0}).x() +

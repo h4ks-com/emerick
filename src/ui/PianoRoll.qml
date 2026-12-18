@@ -170,7 +170,7 @@ DockPanel {
         acceptedButtons: Qt.NoButton
         onWheel: event => {
             const shift = (event.modifiers & Qt.ShiftModifier) !== 0
-            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift)
+            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift, event.phase === Qt.NoScrollPhase)
             if (event.modifiers & Qt.AltModifier) {
                 roll.zoomKeys(Nav.keyHeight + Wheel.sizeSteps(delta.y))
                 roll.zoomAround(Wheel.zoom(event.angleDelta.x, event.inverted), event.x)

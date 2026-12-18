@@ -44,7 +44,8 @@ DockPanel {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: event => {
-            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, (event.modifiers & Qt.ShiftModifier) !== 0)
+            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, (event.modifiers & Qt.ShiftModifier) !== 0,
+                                       event.phase === Qt.NoScrollPhase)
             panel.scrollBy(delta.x, delta.y)
         }
     }

@@ -195,7 +195,7 @@ Rectangle {
         acceptedButtons: Qt.NoButton
         onWheel: event => {
             const shift = (event.modifiers & Qt.ShiftModifier) !== 0
-            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift)
+            const delta = Wheel.scroll(event.pixelDelta, event.angleDelta, shift, event.phase === Qt.NoScrollPhase)
             if (event.modifiers & Qt.AltModifier) {
                 Nav.trackHeight = Nav.trackHeight + Wheel.sizeSteps(delta.y)
                 area.zoomAround(Wheel.zoom(event.angleDelta.x, event.inverted), event.x)

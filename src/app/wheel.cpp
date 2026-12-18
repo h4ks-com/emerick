@@ -5,11 +5,14 @@
 
 namespace emerick::app {
 
-QPointF Wheel::scroll(QPointF pixelDelta, QPointF angleDelta, bool shift) {
+QPointF Wheel::scroll(QPointF pixelDelta, QPointF angleDelta, bool shift, bool mouseWheel) {
     const auto axis = [](double pixels, double angle) { return pixels != 0 ? pixels : angle * kWheelPixelsPerAngle; };
     const QPointF delta{axis(pixelDelta.x(), angleDelta.x()), axis(pixelDelta.y(), angleDelta.y())};
     if (shift) {
         return {delta.x() != 0 ? delta.x() : delta.y(), 0};
+    }
+    if (mouseWheel && kWheelFlipsSideways) {
+        return {-delta.x(), delta.y()};
     }
     return delta;
 }

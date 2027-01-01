@@ -4,7 +4,7 @@ version = "1"
 description = "Builds the readings Emerick's singers use for Japanese kanji and Chinese characters"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
-dependencies = ["pypinyin==0.55.0"]
+dependencies = ["pypinyin==0.56.0"]
 
 [dependency-groups]
 dev = ["ruff>=0.14"]

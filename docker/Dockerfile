@@ -86,7 +86,7 @@ RUN set -e; app=build/release/app; qt=$(readlink -f /opt/qt/current); \
         | xargs -I{} cp -L {} "/out$qt/lib/"
 
 FROM ubuntu:24.04 AS service
-COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON=/usr/bin/python3 UV_PROJECT_ENVIRONMENT=/opt/service UV_COMPILE_BYTECODE=1
 WORKDIR /src/service
